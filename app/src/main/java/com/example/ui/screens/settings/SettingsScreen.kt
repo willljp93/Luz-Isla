@@ -244,6 +244,7 @@ fun SettingsScreen(
                                         onSetEnableElectricAnimations = viewModel::setEnableElectricAnimations,
                                         onSetBottomBarBehavior = viewModel::setBottomBarBehavior,
                                         onSetCenterTimelineOnNow = viewModel::setCenterTimelineOnNow,
+                                        onSetShowProgrammingInfoDefault = viewModel::setShowProgrammingCategoryInfoByDefault,
                                         onSetWidgetCardStyle = viewModel::setWidgetCardStyle,
                                         onOpenDayNightDialog = { showDayNightDialog = true },
                                         onSyncSolarNow = viewModel::syncSolarTimesNow,

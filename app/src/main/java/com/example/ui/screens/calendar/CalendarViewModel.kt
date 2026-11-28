@@ -28,7 +28,8 @@ enum class CalendarViewMode(val label: String) {
     DAILY_COMPARATIVE("Diario"),
     WEEKLY_7_DAYS("Semanal"),
     BY_CIRCUIT("Detallado"),
-    GROUPS("Grupos")
+    GROUPS("Rotativos"),
+    FIXED("Fijos")
 }
 
 enum class CalendarCircuitFilter(val label: String) {
@@ -50,6 +51,14 @@ data class GroupTimelineRow(
     val segments: List<TimelineSegment>
 )
 
+data class FixedScheduleGroupRow(
+    val key: String,
+    val title: String,
+    val subtitle: String,
+    val circuits: List<Circuit>,
+    val segments: List<TimelineSegment>
+)
+
 data class CalendarUiState(
     val isLoading: Boolean = true,
     val selectedDate: LocalDate = LocalDate.now(ScheduleEngine.HAVANA_ZONE),
@@ -67,6 +76,7 @@ data class CalendarUiState(
     val filteredCircuits: List<Circuit> = emptyList(),
     val circuitTimelines: List<CircuitTimelineRow> = emptyList(),
     val groupTimelines: List<GroupTimelineRow> = emptyList(),
+    val fixedTimelines: List<FixedScheduleGroupRow> = emptyList(),
     val weeklyTimeline: Map<LocalDate, List<TimelineSegment>> = emptyMap(),
     val hasAnyForecastOnSelectedDate: Boolean = false,
     val use24h: Boolean = false,
@@ -161,11 +171,17 @@ class CalendarViewModel(
             activeCircuits.count { circuit -> matchesFilter(circuit, filter) }
         }
 
-        val effectiveFilter = if (controls.filter == CalendarCircuitFilter.UNKNOWN && (counts[CalendarCircuitFilter.UNKNOWN] ?: 0) == 0) {
-            selectedFilter.value = CalendarCircuitFilter.ALL
-            CalendarCircuitFilter.ALL
-        } else {
-            controls.filter
+        val modeUsesStatusFilter = controls.mode == CalendarViewMode.DAILY_COMPARATIVE
+        val effectiveFilter = when {
+            !modeUsesStatusFilter &&
+                controls.filter != CalendarCircuitFilter.ALL &&
+                controls.filter != CalendarCircuitFilter.FAVORITES -> CalendarCircuitFilter.ALL
+            controls.filter == CalendarCircuitFilter.UNKNOWN &&
+                (counts[CalendarCircuitFilter.UNKNOWN] ?: 0) == 0 -> {
+                selectedFilter.value = CalendarCircuitFilter.ALL
+                CalendarCircuitFilter.ALL
+            }
+            else -> controls.filter
         }
 
         val visibleCircuits = activeCircuits.filter { circuit ->
@@ -207,6 +223,66 @@ class CalendarViewModel(
             )
         }
 
+        val fixedCircuitEntries = activeCircuits
+            .filter { it.scheduleType == ScheduleType.FIXED }
+            .map { circuit ->
+                val segs = if (windowStart != null && windowEnd != null) {
+                    ScheduleEngine.buildTimelineForRange(
+                        circuitCode = circuit.code,
+                        snapshot = snapshot,
+                        rangeStartMillis = windowStart,
+                        rangeEndMillis = windowEnd,
+                        zoneId = zoneId
+                    )
+                } else {
+                    daySegmentsByCode[circuit.code].orEmpty()
+                }
+                val signature = segs.joinToString("|") { "${it.startMillis}:${it.endMillis}:${it.state.name}" }
+                Triple(circuit, segs, signature)
+            }
+
+        val fixedRows = fixedCircuitEntries
+            .groupBy { it.third }
+            .entries
+            .mapIndexed { idx, (signature, entries) ->
+                val circuits = entries.map { it.first }
+                val segs = entries.first().second
+                val serviceSegs = segs.filter { it.state == ScheduledState.SERVICE_SCHEDULED }
+                val hasUnknown = segs.any { it.state == ScheduledState.UNKNOWN }
+                val prefixes = circuits.mapNotNull { c ->
+                    val rules = snapshot.fixedRules.filter { it.circuitCode.equals(c.code, ignoreCase = true) }
+                    val rawLabel = rules.firstOrNull { it.label.isNotBlank() }?.label
+                        ?: c.comment.takeIf { it.isNotBlank() }
+                    rawLabel?.substringBefore(" · ")?.trim()?.takeIf { it.isNotBlank() }
+                }.distinct()
+                val commonPrefix = prefixes.singleOrNull()
+                val timeWindowText = if (serviceSegs.isNotEmpty()) {
+                    serviceSegs.joinToString(", ") { seg ->
+                        val startStr = ScheduleEngine.formatTime(seg.startMillis, prefs.use24HourFormat, zoneId)
+                        val endStr = ScheduleEngine.formatTime(seg.endMillis, prefs.use24HourFormat, zoneId)
+                        "$startStr – $endStr"
+                    }
+                } else {
+                    null
+                }
+                val title = when {
+                    timeWindowText != null && commonPrefix != null -> "$commonPrefix · $timeWindowText"
+                    timeWindowText != null -> "Horario fijo · $timeWindowText"
+                    hasUnknown && serviceSegs.isEmpty() && segs.all { it.state == ScheduledState.UNKNOWN } ->
+                        "Horario fijo sin programación"
+                    else -> commonPrefix ?: "Sin servicio programado"
+                }
+                val circuitWord = if (circuits.size == 1) "Circuito" else "Circuitos (${circuits.size})"
+                val subtitle = "$circuitWord: ${circuits.joinToString(", ") { it.displayTitle() }}"
+                FixedScheduleGroupRow(
+                    key = "fixed_${idx}_${circuits.joinToString("_") { it.code }}_${signature.hashCode()}",
+                    title = title,
+                    subtitle = subtitle,
+                    circuits = circuits,
+                    segments = segs
+                )
+            }
+
         val weekly = if (effectiveCode != null) {
             ScheduleEngine.getTimelineForNextDays(effectiveCode, snapshot, date, 7, zoneId)
         } else {
@@ -223,7 +299,7 @@ class CalendarViewModel(
             windowEndMillis = windowEnd,
             centerTimelineOnNow = centeredWindow,
             viewMode = controls.mode,
-            selectedFilter = controls.filter,
+            selectedFilter = effectiveFilter,
             filterCounts = counts,
             selectedCircuitCode = effectiveCode,
             selectedSegment = controls.pickedSeg?.second,
@@ -232,6 +308,7 @@ class CalendarViewModel(
             filteredCircuits = visibleCircuits,
             circuitTimelines = circuitRows,
             groupTimelines = groupRows,
+            fixedTimelines = fixedRows,
             weeklyTimeline = weekly,
             hasAnyForecastOnSelectedDate = hasData,
             use24h = prefs.use24HourFormat,
@@ -259,6 +336,12 @@ class CalendarViewModel(
 
     fun selectViewMode(mode: CalendarViewMode) {
         viewMode.value = mode
+        if ((mode == CalendarViewMode.WEEKLY_7_DAYS || mode == CalendarViewMode.BY_CIRCUIT) &&
+            selectedFilter.value != CalendarCircuitFilter.ALL &&
+            selectedFilter.value != CalendarCircuitFilter.FAVORITES
+        ) {
+            selectedFilter.value = CalendarCircuitFilter.ALL
+        }
         selectedSegment.value = null
     }
 

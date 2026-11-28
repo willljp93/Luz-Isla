@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Update
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.WbTwilight
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
@@ -295,6 +296,7 @@ fun AppearanceSection(
     onSetEnableElectricAnimations: (Boolean) -> Unit,
     onSetBottomBarBehavior: (BottomBarBehavior) -> Unit,
     onSetCenterTimelineOnNow: (Boolean) -> Unit,
+    onSetShowProgrammingInfoDefault: (Boolean) -> Unit,
     onSetWidgetCardStyle: (WidgetCardStyle) -> Unit,
     onOpenDayNightDialog: () -> Unit,
     onSyncSolarNow: () -> Unit,
@@ -343,6 +345,47 @@ fun AppearanceSection(
                     checked = p.centerTimelineOnNow,
                     onCheckedChange = onSetCenterTimelineOnNow,
                     modifier = Modifier.testTag("settings_center_timeline_switch")
+                )
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .size(20.dp)
+                    )
+                    Column {
+                        Text(
+                            text = "Mostrar info detallada por defecto",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Muestra abierta automáticamente la información de cada categoría en Circuitos > Programación.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Switch(
+                    checked = p.showProgrammingCategoryInfoByDefault,
+                    onCheckedChange = onSetShowProgrammingInfoDefault,
+                    modifier = Modifier.testTag("settings_programming_info_default_switch")
                 )
             }
         }

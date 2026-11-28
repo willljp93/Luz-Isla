@@ -1,5 +1,12 @@
 package com.example.ui.screens.circuits
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -13,9 +20,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,6 +41,7 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GroupAdd
@@ -45,10 +55,10 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -74,6 +84,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -91,9 +102,10 @@ import com.example.domain.model.ManualException
 import com.example.domain.model.RotationCycle
 import com.example.domain.model.ScheduleGroup
 import com.example.domain.model.ScheduleType
-import com.example.ui.components.CenteredScrollableChipRow
 import com.example.ui.components.CompactSearchBar
 import com.example.ui.components.ScreenLoadingCard
+import com.example.ui.components.SingleLineScrollableRow
+import com.example.ui.components.SingleLineScrollableScope
 import com.example.ui.components.StateNoticeCard
 import com.example.ui.theme.LocalBottomOverlayPadding
 import com.example.ui.theme.LocalElectricStatusColors
@@ -116,7 +128,11 @@ fun CircuitsScreen(
     var editingFixed by remember { mutableStateOf<Pair<Boolean, FixedScheduleRule?>?>(null) }
     var editingException by remember { mutableStateOf<Pair<Boolean, ManualException?>?>(null) }
     var editingRelation by remember { mutableStateOf<Pair<Boolean, CircuitRelation?>?>(null) }
-    var pendingDeleteCircuit by remember { mutableStateOf<Circuit?>(null) }
+    var pendingDeleteTarget by remember { mutableStateOf<PendingDeleteTarget?>(null) }
+    var infoVisibilityOverrides by remember(state.showProgrammingInfoByDefault) {
+        mutableStateOf<Map<ProgrammingSubTab, Boolean>>(emptyMap())
+    }
+    var lastTappedFilterScrollKey by remember { mutableStateOf<String?>(null) }
 
     val bottomOverlayPadding = LocalBottomOverlayPadding.current
 
@@ -178,7 +194,8 @@ fun CircuitsScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 840.dp),
+                    .widthIn(max = 840.dp)
+                    .testTag("circuits_lazy_column"),
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
@@ -229,12 +246,6 @@ fun CircuitsScreen(
                             ) {
                                 CircuitsPrimaryTab.entries.forEach { tab ->
                                     val isSelected = state.primaryTab == tab
-                                    val tabCount = when (tab) {
-                                        CircuitsPrimaryTab.CIRCUIT_EDITOR -> state.allCircuits.size
-                                        CircuitsPrimaryTab.PROGRAMMING ->
-                                            state.cycles.size + state.groups.size + state.fixedRules.size +
-                                                state.manualExceptions.size + state.relations.size
-                                    }
                                     val tabIcon = when (tab) {
                                         CircuitsPrimaryTab.CIRCUIT_EDITOR -> Icons.Filled.Tune
                                         CircuitsPrimaryTab.PROGRAMMING -> Icons.Filled.CalendarMonth
@@ -260,7 +271,7 @@ fun CircuitsScreen(
                                                 modifier = Modifier.size(18.dp)
                                             )
                                             Text(
-                                                text = "${tab.label} ($tabCount)",
+                                                text = tab.label,
                                                 style = MaterialTheme.typography.labelLarge,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
@@ -273,60 +284,80 @@ fun CircuitsScreen(
                         }
 
                         if (state.primaryTab == CircuitsPrimaryTab.PROGRAMMING) {
-                            Surface(
-                                shape = MaterialTheme.shapes.medium,
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                            val infoVisible = infoVisibilityOverrides[state.programmingSubTab]
+                                ?: state.showProgrammingInfoByDefault
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Surface(
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text(
-                                        text = "Categoría de programación",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    CenteredScrollableChipRow {
-                                        ProgrammingSubTab.entries.forEach { subTab ->
-                                            val subIcon = when (subTab) {
-                                                ProgrammingSubTab.CYCLES -> Icons.Filled.Autorenew
-                                                ProgrammingSubTab.GROUPS -> Icons.Filled.Groups
-                                                ProgrammingSubTab.FIXED -> Icons.Filled.LockClock
-                                                ProgrammingSubTab.EXCEPTIONS -> Icons.AutoMirrored.Filled.EventNote
-                                                ProgrammingSubTab.RELATIONS -> Icons.Filled.Link
-                                            }
-                                            val subCount = when (subTab) {
-                                                ProgrammingSubTab.CYCLES -> state.cycles.size
-                                                ProgrammingSubTab.GROUPS -> state.groups.size
-                                                ProgrammingSubTab.FIXED -> state.fixedRules.size
-                                                ProgrammingSubTab.EXCEPTIONS -> state.manualExceptions.size
-                                                ProgrammingSubTab.RELATIONS -> state.relations.size
-                                            }
-                                            FilterChip(
-                                                selected = state.programmingSubTab == subTab,
-                                                onClick = { viewModel.selectProgrammingSubTab(subTab) },
-                                                leadingIcon = {
-                                                    Icon(
-                                                        imageVector = subIcon,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(16.dp)
-                                                    )
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "Categoría de programación",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            CategoryInfoToggleIndicator(
+                                                isExpanded = infoVisible,
+                                                categoryLabel = state.programmingSubTab.label,
+                                                onClick = {
+                                                    infoVisibilityOverrides = infoVisibilityOverrides +
+                                                        (state.programmingSubTab to !infoVisible)
                                                 },
-                                                label = {
-                                                    Text(
-                                                        text = "${subTab.label} ($subCount)",
-                                                        maxLines = 1,
-                                                        softWrap = false
-                                                    )
-                                                },
-                                                modifier = Modifier
-                                                    .defaultMinSize(minHeight = 48.dp)
-                                                    .testTag("admin_tab_${subTab.name.lowercase()}")
+                                                modifier = Modifier.testTag("programming_info_toggle")
                                             )
                                         }
+                                        SingleLineScrollableRow(
+                                            spacing = 5.dp,
+                                            selectedKey = state.programmingSubTab
+                                        ) {
+                                            ProgrammingSubTab.entries.forEach { subTab ->
+                                                val isSelected = state.programmingSubTab == subTab
+                                                val subIcon = when (subTab) {
+                                                    ProgrammingSubTab.CYCLES -> Icons.Filled.Autorenew
+                                                    ProgrammingSubTab.GROUPS -> Icons.Filled.Groups
+                                                    ProgrammingSubTab.FIXED -> Icons.Filled.LockClock
+                                                    ProgrammingSubTab.EXCEPTIONS -> Icons.AutoMirrored.Filled.EventNote
+                                                    ProgrammingSubTab.RELATIONS -> Icons.Filled.Link
+                                                }
+                                                CircuitsCompactPill(
+                                                    selected = isSelected,
+                                                    icon = subIcon,
+                                                    label = subTab.label,
+                                                    onClick = { viewModel.selectProgrammingSubTab(subTab) },
+                                                    modifier = Modifier
+                                                        .scrollableItemKey(subTab)
+                                                        .semantics { selected = isSelected }
+                                                        .testTag("admin_tab_${subTab.name.lowercase()}")
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                AnimatedVisibility(
+                                    visible = infoVisible,
+                                    enter = fadeIn() + expandVertically(),
+                                    exit = fadeOut() + shrinkVertically()
+                                ) {
+                                    Box(modifier = Modifier.padding(top = 8.dp)) {
+                                        ProgrammingCategoryInfoCard(
+                                            subTab = state.programmingSubTab,
+                                            onDismiss = {
+                                                infoVisibilityOverrides = infoVisibilityOverrides +
+                                                    (state.programmingSubTab to false)
+                                            }
+                                        )
                                     }
                                 }
                             }
@@ -346,14 +377,14 @@ fun CircuitsScreen(
                     CircuitsPrimaryTab.CIRCUIT_EDITOR -> {
                         item(key = "circuit_filters") {
                             Surface(
-                                shape = MaterialTheme.shapes.large,
+                                shape = MaterialTheme.shapes.medium,
                                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     CompactSearchBar(
                                         query = state.searchQuery,
@@ -363,69 +394,72 @@ fun CircuitsScreen(
                                             .fillMaxWidth()
                                             .testTag("circuits_search_input")
                                     )
-                                    Text(
-                                        text = "Filtrar listado (${state.circuits.size} de ${state.allCircuits.size})",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    CenteredScrollableChipRow(spacing = 6.dp) {
-                                        if (state.favoritesOnly || state.favoritesCount > 0) {
-                                            FilterChip(
-                                                selected = state.favoritesOnly,
-                                                onClick = viewModel::toggleFavoritesOnly,
-                                                leadingIcon = {
-                                                    Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(16.dp))
-                                                },
-                                                label = { Text("Favoritos", maxLines = 1, softWrap = false) }
-                                            )
+                                    val activeFilterScrollKey = if (lastTappedFilterScrollKey == "INACTIVE") {
+                                        "INACTIVE"
+                                    } else {
+                                        when {
+                                            state.fixedOnly -> "FIXED"
+                                            state.selectedGroupFilterId != null -> "GROUP_${state.selectedGroupFilterId}"
+                                            state.favoritesOnly -> "FAV"
+                                            else -> "ALL"
                                         }
-                                        if (state.inactiveCount > 0) {
-                                            FilterChip(
-                                                selected = state.showInactive,
-                                                onClick = viewModel::toggleShowInactive,
-                                                leadingIcon = {
-                                                    Icon(
-                                                        if (state.showInactive) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(16.dp)
-                                                    )
-                                                },
-                                                label = { Text("Mostrar inactivos", maxLines = 1, softWrap = false) }
-                                            )
-                                        }
-                                        FilterChip(
-                                            selected = state.selectedGroupFilterId == null && !state.fixedOnly,
-                                            onClick = { viewModel.filterByGroup(null) },
-                                            leadingIcon = {
-                                                Icon(Icons.Filled.Apps, contentDescription = null, modifier = Modifier.size(16.dp))
-                                            },
-                                            label = { Text("Todos", maxLines = 1, softWrap = false) }
+                                    }
+                                    SingleLineScrollableRow(
+                                        spacing = 5.dp,
+                                        selectedKey = activeFilterScrollKey
+                                    ) {
+                                        CircuitsAllFavoritesSwitch(
+                                            favoritesOnly = state.favoritesOnly,
+                                            onSelectFavoritesOnly = { fav ->
+                                                lastTappedFilterScrollKey = null
+                                                viewModel.setFavoritesOnly(fav)
+                                            }
                                         )
                                         if (state.fixedOnly || state.fixedCount > 0) {
-                                            FilterChip(
+                                            CircuitsCompactPill(
                                                 selected = state.fixedOnly,
-                                                onClick = viewModel::toggleFixedOnly,
-                                                leadingIcon = {
-                                                    Icon(Icons.Filled.LockClock, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                icon = Icons.Filled.LockClock,
+                                                label = "Fijos",
+                                                onClick = {
+                                                    lastTappedFilterScrollKey = null
+                                                    viewModel.toggleFixedOnly()
                                                 },
-                                                label = { Text("Fijos", maxLines = 1, softWrap = false) },
-                                                modifier = Modifier.testTag("circuits_filter_fixed")
+                                                modifier = Modifier
+                                                    .scrollableItemKey("FIXED")
+                                                    .testTag("circuits_filter_fixed")
                                             )
                                         }
                                         state.groups.forEach { grp ->
                                             val memberCount = state.groupMemberCounts[grp.id] ?: 0
                                             val isSelected = !state.fixedOnly && state.selectedGroupFilterId == grp.id
                                             if (isSelected || memberCount > 0) {
-                                                FilterChip(
+                                                CircuitsCompactPill(
                                                     selected = isSelected,
-                                                    onClick = { viewModel.filterByGroup(grp.id) },
-                                                    leadingIcon = {
-                                                        Icon(Icons.Filled.GroupWork, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                    icon = Icons.Filled.GroupWork,
+                                                    label = grp.name,
+                                                    onClick = {
+                                                        lastTappedFilterScrollKey = null
+                                                        viewModel.filterByGroup(grp.id)
                                                     },
-                                                    label = { Text(grp.name, maxLines = 1, softWrap = false) }
+                                                    modifier = Modifier
+                                                        .scrollableItemKey("GROUP_${grp.id}")
+                                                        .testTag("circuits_filter_group_${grp.id}")
                                                 )
                                             }
+                                        }
+                                        if (state.inactiveCount > 0) {
+                                            CircuitsCompactPill(
+                                                selected = state.showInactive,
+                                                icon = if (state.showInactive) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+                                                label = "Inactivos",
+                                                onClick = {
+                                                    lastTappedFilterScrollKey = "INACTIVE"
+                                                    viewModel.toggleShowInactive()
+                                                },
+                                                modifier = Modifier
+                                                    .scrollableItemKey("INACTIVE")
+                                                    .testTag("circuits_filter_inactive")
+                                            )
                                         }
                                     }
                                 }
@@ -452,8 +486,8 @@ fun CircuitsScreen(
                                         onAction = {
                                             viewModel.updateSearch("")
                                             viewModel.filterByGroup(null)
-                                            if (state.favoritesOnly) viewModel.toggleFavoritesOnly()
-                                            if (state.showInactive) viewModel.toggleShowInactive()
+                                            viewModel.setFavoritesOnly(false)
+                                            if (!state.showInactive) viewModel.toggleShowInactive()
                                         },
                                         modifier = Modifier.testTag("circuits_empty_filtered_card")
                                     )
@@ -472,320 +506,262 @@ fun CircuitsScreen(
                                     onToggleFavorite = { viewModel.toggleFavorite(circuit.code) },
                                     onToggleActive = { viewModel.toggleActive(circuit.code) },
                                     onEdit = { editingCircuit = false to circuit },
-                                    onDelete = { pendingDeleteCircuit = circuit }
+                                    onDelete = { pendingDeleteTarget = PendingDeleteTarget.CircuitTarget(circuit) }
                                 )
                             }
                         }
                     }
 
-                    CircuitsPrimaryTab.PROGRAMMING -> when (state.programmingSubTab) {
-                        ProgrammingSubTab.CYCLES -> {
-                            item(key = "cycles_intro") {
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainer,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        text = "Define los tiempos de servicio y afectación de cada ciclo, y ordena los grupos que rotan secuencialmente. La app calcula automáticamente los turnos y desfases sin solapamiento.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(12.dp)
-                                    )
-                                }
-                            }
-                            if (state.cycles.isEmpty()) {
-                                item(key = "cycles_empty") {
-                                    StateNoticeCard(
-                                        icon = Icons.Filled.Autorenew,
-                                        title = "Sin ciclos rotativos",
-                                        subtitle = "Crea un ciclo para definir la duración del servicio y el orden de rotación.",
-                                        actionLabel = "Agregar ciclo",
-                                        onAction = { editingCycle = true to null },
-                                        modifier = Modifier.testTag("circuits_empty_cycles_card")
-                                    )
-                                }
-                            } else {
-                                items(state.cycles, key = { it.id }) { cycle ->
-                                    val orderedNames = cycle.orderedGroupIds.mapIndexed { idx, gid ->
-                                        val gName = state.groups.firstOrNull { it.id == gid }?.name ?: gid
-                                        val offsetH = (idx * cycle.serviceDurationMinutes) / 60f
-                                        val offsetStr = if (offsetH % 1f == 0f) "+${offsetH.toInt()}h" else "+${idx * cycle.serviceDurationMinutes}m"
-                                        "${idx + 1}. $gName ($offsetStr)"
+                    CircuitsPrimaryTab.PROGRAMMING -> {
+                        when (state.programmingSubTab) {
+                            ProgrammingSubTab.CYCLES -> {
+                                if (state.cycles.isEmpty()) {
+                                    item(key = "cycles_empty") {
+                                        StateNoticeCard(
+                                            icon = Icons.Filled.Autorenew,
+                                            title = "Sin ciclos rotativos",
+                                            subtitle = "Crea un ciclo para definir la duración del servicio y el orden de rotación.",
+                                            actionLabel = "Agregar ciclo",
+                                            onAction = { editingCycle = true to null },
+                                            modifier = Modifier.testTag("circuits_empty_cycles_card")
+                                        )
                                     }
-                                    val svcStr = formatMinutesLabel(cycle.serviceDurationMinutes)
-                                    val outStr = formatMinutesLabel(cycle.outageDurationMinutes)
-                                    val totalStr = formatMinutesLabel(cycle.totalCycleMinutes)
-                                    val capText = "Capacidad teórica: ${cycle.maxGroupsSupported} grupo(s) por ciclo ($totalStr total)" +
-                                        if (cycle.remainderMinutes > 0) " • Sobra ${cycle.remainderMinutes}m" else ""
+                                } else {
+                                    items(state.cycles, key = { it.id }) { cycle ->
+                                        val orderedNames = cycle.orderedGroupIds.mapIndexed { idx, gid ->
+                                            val gName = state.groups.firstOrNull { it.id == gid }?.name ?: gid
+                                            val offsetH = (idx * cycle.serviceDurationMinutes) / 60f
+                                            val offsetStr = if (offsetH % 1f == 0f) "+${offsetH.toInt()}h" else "+${idx * cycle.serviceDurationMinutes}m"
+                                            "${idx + 1}. $gName ($offsetStr)"
+                                        }
+                                        val svcStr = formatMinutesLabel(cycle.serviceDurationMinutes)
+                                        val outStr = formatMinutesLabel(cycle.outageDurationMinutes)
+                                        val totalStr = formatMinutesLabel(cycle.totalCycleMinutes)
+                                        val capText = "Capacidad teórica: ${cycle.maxGroupsSupported} grupo(s) por ciclo ($totalStr total)" +
+                                            if (cycle.remainderMinutes > 0) " • Sobra ${cycle.remainderMinutes}m" else ""
 
-                                    AdminItemCard(
-                                        title = cycle.name,
-                                        subtitle = "Servicio: $svcStr • Sin servicio: $outStr • $capText",
-                                        detail = buildString {
-                                            append("Inicio ref.: ${CircuitsViewModel.formatEpochDateStr(cycle.referenceEpochMillis, state.zoneId)} ")
-                                            append(ScheduleEngine.formatTime(cycle.referenceEpochMillis, state.use24h, state.zoneId))
-                                            if (orderedNames.isNotEmpty()) {
-                                                append("\nOrden de rotación: ${orderedNames.joinToString(" → ")}")
-                                            } else {
-                                                append("\nSin grupos asignados en este ciclo")
-                                            }
-                                        },
-                                        onEdit = { editingCycle = false to cycle },
-                                        onDelete = { viewModel.deleteCycle(cycle.id) }
-                                    )
+                                        AdminItemCard(
+                                            title = cycle.name,
+                                            subtitle = "Servicio: $svcStr • Sin servicio: $outStr • $capText",
+                                            detail = buildString {
+                                                append("Inicio ref.: ${CircuitsViewModel.formatEpochDateStr(cycle.referenceEpochMillis, state.zoneId)} ")
+                                                append(ScheduleEngine.formatTime(cycle.referenceEpochMillis, state.use24h, state.zoneId))
+                                                if (orderedNames.isNotEmpty()) {
+                                                    append("\nOrden de rotación: ${orderedNames.joinToString(" → ")}")
+                                                } else {
+                                                    append("\nSin grupos asignados en este ciclo")
+                                                }
+                                            },
+                                            onEdit = { editingCycle = false to cycle },
+                                            onDelete = { pendingDeleteTarget = PendingDeleteTarget.CycleTarget(cycle) }
+                                        )
+                                    }
                                 }
                             }
-                        }
 
-                        ProgrammingSubTab.GROUPS -> {
-                            item(key = "groups_intro") {
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainer,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        text = "Agrupa aquí los circuitos que comparten bloque eléctrico. Luego ordénalos en la pestaña Ciclos para definir su rotación.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(12.dp)
-                                    )
-                                }
-                            }
-                            if (state.groups.isEmpty()) {
-                                item(key = "groups_empty") {
-                                    StateNoticeCard(
-                                        icon = Icons.Filled.Groups,
-                                        title = "Sin grupos definidos",
-                                        subtitle = "Agrupa circuitos que comparten el mismo bloque horario para vincularlos a un ciclo.",
-                                        actionLabel = "Agregar grupo",
-                                        onAction = { editingGroup = true to null },
-                                        modifier = Modifier.testTag("circuits_empty_groups_card")
-                                    )
-                                }
-                            } else {
-                                items(state.groups, key = { it.id }) { grp ->
-                                    val assigned = state.allCircuits.filter { it.groupId == grp.id }
-                                    val parentCycles = state.cycles.filter { grp.id in it.orderedGroupIds }
-                                    Surface(
-                                        shape = MaterialTheme.shapes.large,
-                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(14.dp),
-                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ProgrammingSubTab.GROUPS -> {
+                                if (state.groups.isEmpty()) {
+                                    item(key = "groups_empty") {
+                                        StateNoticeCard(
+                                            icon = Icons.Filled.Groups,
+                                            title = "Sin grupos definidos",
+                                            subtitle = "Agrupa circuitos que comparten el mismo bloque horario para vincularlos a un ciclo.",
+                                            actionLabel = "Agregar grupo",
+                                            onAction = { editingGroup = true to null },
+                                            modifier = Modifier.testTag("circuits_empty_groups_card")
+                                        )
+                                    }
+                                } else {
+                                    items(state.groups, key = { it.id }) { grp ->
+                                        val assigned = state.allCircuits.filter { it.groupId == grp.id }
+                                        val parentCycles = state.cycles.filter { grp.id in it.orderedGroupIds }
+                                        Surface(
+                                            shape = MaterialTheme.shapes.large,
+                                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                                            modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(
-                                                        text = grp.name,
-                                                        style = MaterialTheme.typography.titleMedium,
-                                                        fontWeight = FontWeight.Bold
-                                                    )
-                                                    if (grp.description.isNotBlank()) {
+                                            Column(
+                                                modifier = Modifier.padding(14.dp),
+                                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Column(modifier = Modifier.weight(1f)) {
                                                         Text(
-                                                            text = grp.description,
-                                                            style = MaterialTheme.typography.bodySmall,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                            text = grp.name,
+                                                            style = MaterialTheme.typography.titleMedium,
+                                                            fontWeight = FontWeight.Bold
                                                         )
-                                                    }
-                                                }
-                                                IconButton(
-                                                    onClick = { editingGroup = false to grp },
-                                                    modifier = Modifier.size(48.dp)
-                                                ) {
-                                                    Icon(Icons.Filled.Edit, contentDescription = "Editar grupo ${grp.name}")
-                                                }
-                                                IconButton(
-                                                    onClick = { viewModel.deleteGroup(grp.id) },
-                                                    modifier = Modifier.size(48.dp)
-                                                ) {
-                                                    Icon(
-                                                        Icons.Filled.Delete,
-                                                        contentDescription = "Eliminar grupo ${grp.name}",
-                                                        tint = MaterialTheme.colorScheme.error
-                                                    )
-                                                }
-                                            }
-
-                                            if (parentCycles.isNotEmpty()) {
-                                                Text(
-                                                    text = "En ciclo: ${parentCycles.joinToString { it.name }} (fase +${grp.phaseOffsetMinutes / 60}h)",
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = MaterialTheme.colorScheme.primary
-                                                )
-                                            }
-
-                                            if (assigned.isEmpty()) {
-                                                Text(
-                                                    text = "Sin circuitos agrupados todavía",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            } else {
-                                                FlowRow(
-                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                                ) {
-                                                    assigned.forEach { c ->
-                                                        Surface(
-                                                            shape = MaterialTheme.shapes.small,
-                                                            color = MaterialTheme.colorScheme.secondaryContainer
-                                                        ) {
+                                                        if (grp.description.isNotBlank()) {
                                                             Text(
-                                                                text = c.displayTitle(),
-                                                                style = MaterialTheme.typography.labelMedium,
-                                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                                text = grp.description,
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant
                                                             )
                                                         }
                                                     }
+                                                    IconButton(
+                                                        onClick = { editingGroup = false to grp },
+                                                        modifier = Modifier.size(48.dp)
+                                                    ) {
+                                                        Icon(Icons.Filled.Edit, contentDescription = "Editar grupo ${grp.name}")
+                                                    }
+                                                    IconButton(
+                                                        onClick = { pendingDeleteTarget = PendingDeleteTarget.GroupTarget(grp) },
+                                                        modifier = Modifier.size(48.dp)
+                                                    ) {
+                                                        Icon(
+                                                            Icons.Filled.Delete,
+                                                            contentDescription = "Eliminar grupo ${grp.name}",
+                                                            tint = MaterialTheme.colorScheme.error
+                                                        )
+                                                    }
                                                 }
-                                            }
 
-                                            OutlinedButton(
-                                                onClick = { pickingMembersForGroup = grp },
-                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .defaultMinSize(minHeight = 48.dp)
-                                            ) {
-                                                Icon(Icons.Filled.GroupAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text(
-                                                    text = "Circuitos del grupo (${assigned.size})",
-                                                    maxLines = 1,
-                                                    softWrap = false,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
+                                                if (parentCycles.isNotEmpty()) {
+                                                    Text(
+                                                        text = "En ciclo: ${parentCycles.joinToString { it.name }} (fase +${grp.phaseOffsetMinutes / 60}h)",
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = MaterialTheme.colorScheme.primary
+                                                    )
+                                                }
+
+                                                if (assigned.isEmpty()) {
+                                                    Text(
+                                                        text = "Sin circuitos agrupados todavía",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                } else {
+                                                    FlowRow(
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                    ) {
+                                                        assigned.forEach { c ->
+                                                            Surface(
+                                                                shape = MaterialTheme.shapes.small,
+                                                                color = MaterialTheme.colorScheme.secondaryContainer
+                                                            ) {
+                                                                Text(
+                                                                    text = c.displayTitle(),
+                                                                    style = MaterialTheme.typography.labelMedium,
+                                                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+
+                                                OutlinedButton(
+                                                    onClick = { pickingMembersForGroup = grp },
+                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .defaultMinSize(minHeight = 48.dp)
+                                                ) {
+                                                    Icon(Icons.Filled.GroupAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                    Spacer(modifier = Modifier.width(6.dp))
+                                                    Text(
+                                                        text = "Circuitos del grupo (${assigned.size})",
+                                                        maxLines = 1,
+                                                        softWrap = false,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
                                             }
                                         }
                                     }
                                 }
                             }
-                        }
 
-                        ProgrammingSubTab.FIXED -> {
-                            if (state.fixedRules.isEmpty()) {
-                                item(key = "fixed_empty") {
-                                    StateNoticeCard(
-                                        icon = Icons.Filled.LockClock,
-                                        title = "Sin reglas fijas",
-                                        subtitle = "Agrega reglas recurrentes por día de la semana para circuitos con horario fijo.",
-                                        actionLabel = "Agregar horario fijo",
-                                        onAction = { editingFixed = true to null },
-                                        modifier = Modifier.testTag("circuits_empty_fixed_card")
-                                    )
-                                }
-                            } else {
-                                items(state.fixedRules, key = { it.id }) { rule ->
-                                    FixedRuleCard(
-                                        rule = rule,
-                                        use24h = state.use24h,
-                                        onEdit = { editingFixed = false to rule },
-                                        onDelete = { viewModel.deleteFixedRule(rule.id) }
-                                    )
-                                }
-                            }
-                        }
-
-                        ProgrammingSubTab.EXCEPTIONS -> {
-                            if (state.manualExceptions.isEmpty()) {
-                                item(key = "exceptions_empty") {
-                                    StateNoticeCard(
-                                        icon = Icons.AutoMirrored.Filled.EventNote,
-                                        title = "Sin excepciones manuales",
-                                        subtitle = "Registra cambios puntuales por fecha que tengan prioridad sobre el ciclo habitual.",
-                                        actionLabel = "Agregar excepción",
-                                        onAction = { editingException = true to null },
-                                        modifier = Modifier.testTag("circuits_empty_exceptions_card")
-                                    )
-                                }
-                            } else {
-                                items(state.manualExceptions, key = { it.id }) { ex ->
-                                    val d = LocalDate.ofEpochDay(ex.dateEpochDay)
-                                    val dateRangeLabel = if (ex.isMultiDay()) {
-                                        val endD = LocalDate.ofEpochDay(ex.effectiveEndEpochDay())
-                                        "${ScheduleEngine.formatShortDate(d)} – ${ScheduleEngine.formatShortDate(endD)}"
-                                    } else {
-                                        ScheduleEngine.formatShortDate(d)
+                            ProgrammingSubTab.FIXED -> {
+                                if (state.fixedRules.isEmpty()) {
+                                    item(key = "fixed_empty") {
+                                        StateNoticeCard(
+                                            icon = Icons.Filled.LockClock,
+                                            title = "Sin reglas fijas",
+                                            subtitle = "Agrega reglas recurrentes por día de la semana para circuitos con horario fijo.",
+                                            actionLabel = "Agregar horario fijo",
+                                            onAction = { editingFixed = true to null },
+                                            modifier = Modifier.testTag("circuits_empty_fixed_card")
+                                        )
                                     }
-                                    AdminItemCard(
-                                        title = "${ex.circuitCode} • $dateRangeLabel",
-                                        subtitle = "${ScheduleEngine.formatMinuteOfDay(ex.startMinuteOfDay, state.use24h)}\u2060–\u2060${ScheduleEngine.formatMinuteOfDay(ex.endMinuteOfDay, state.use24h)} • ${if (ex.hasService) "Con servicio" else "Sin servicio"}",
-                                        detail = ex.reason,
-                                        onEdit = { editingException = false to ex },
-                                        onDelete = { viewModel.deleteManualException(ex.id) }
-                                    )
-                                }
-                            }
-                        }
-
-                        ProgrammingSubTab.RELATIONS -> {
-                            item(key = "relations_intro") {
-                                Surface(
-                                    shape = MaterialTheme.shapes.medium,
-                                    color = MaterialTheme.colorScheme.surfaceContainer,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(5.dp)
-                                    ) {
-                                        Text(
-                                            text = "Tipos de relación y cómo afectan el horario",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            text = "• Mismo horario: copia exactamente el estado y las horas del circuito referencia.\n" +
-                                                "• Horario inverso: invierte el estado (con servicio ↔ sin servicio) respecto al circuito referencia.\n" +
-                                                "• Dependiente: el circuito dependiente sigue la disponibilidad eléctrica del referencia.\n" +
-                                                "• Personalizada: replica el horario del circuito referencia permitiendo añadir notas o condiciones propias.\n" +
-                                                "• Informativa: solo muestra el vínculo en el detalle sin alterar el horario propio del circuito.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Text(
-                                            text = "Prioridad: Excepciones manuales > Horarios por fecha > Relación sincronizada > Grupo rotativo / Horario fijo.",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary
+                                } else {
+                                    items(state.fixedRules, key = { it.id }) { rule ->
+                                        FixedRuleCard(
+                                            rule = rule,
+                                            use24h = state.use24h,
+                                            onEdit = { editingFixed = false to rule },
+                                            onDelete = { pendingDeleteTarget = PendingDeleteTarget.FixedRuleTarget(rule) }
                                         )
                                     }
                                 }
                             }
-                            if (state.relations.isEmpty()) {
-                                item(key = "relations_empty") {
-                                    StateNoticeCard(
-                                        icon = Icons.Filled.Link,
-                                        title = "Sin relaciones configuradas",
-                                        subtitle = "Vincula un circuito con otro para seguir su horario, invertirlo o documentar su dependencia.",
-                                        actionLabel = "Agregar relación",
-                                        onAction = { editingRelation = true to null },
-                                        modifier = Modifier.testTag("circuits_empty_relations_card")
-                                    )
-                                }
-                            } else {
-                                items(state.relations, key = { it.id }) { rel ->
-                                    val isSyncActive = rel.syncRuleEnabled &&
-                                        rel.relationType != com.example.domain.model.RelationType.INFORMATIVA
-                                    val typeLabel = when (rel.relationType) {
-                                        com.example.domain.model.RelationType.INFORMATIVA -> "Informativa"
-                                        com.example.domain.model.RelationType.MISMO_HORARIO -> "Mismo horario"
-                                        com.example.domain.model.RelationType.HORARIO_INVERSO -> "Horario inverso"
-                                        com.example.domain.model.RelationType.DEPENDIENTE -> "Dependiente"
-                                        com.example.domain.model.RelationType.PERSONALIZADA -> "Personalizada"
+
+                            ProgrammingSubTab.EXCEPTIONS -> {
+                                if (state.manualExceptions.isEmpty()) {
+                                    item(key = "exceptions_empty") {
+                                        StateNoticeCard(
+                                            icon = Icons.AutoMirrored.Filled.EventNote,
+                                            title = "Sin excepciones manuales",
+                                            subtitle = "Registra cambios puntuales por fecha que tengan prioridad sobre el ciclo habitual.",
+                                            actionLabel = "Agregar excepción",
+                                            onAction = { editingException = true to null },
+                                            modifier = Modifier.testTag("circuits_empty_exceptions_card")
+                                        )
                                     }
-                                    AdminItemCard(
-                                        title = "${rel.sourceCircuitCode} sigue a ${rel.targetCircuitCode}",
-                                        subtitle = "$typeLabel • ${if (isSyncActive) "Activa (anula grupo/fijo)" else "Solo informativa"}",
-                                        detail = rel.notes,
-                                        onEdit = { editingRelation = false to rel },
-                                        onDelete = { viewModel.deleteRelation(rel.id) }
-                                    )
+                                } else {
+                                    items(state.manualExceptions, key = { it.id }) { ex ->
+                                        val d = LocalDate.ofEpochDay(ex.dateEpochDay)
+                                        val dateRangeLabel = if (ex.isMultiDay()) {
+                                            val endD = LocalDate.ofEpochDay(ex.effectiveEndEpochDay())
+                                            "${ScheduleEngine.formatShortDate(d)} – ${ScheduleEngine.formatShortDate(endD)}"
+                                        } else {
+                                            ScheduleEngine.formatShortDate(d)
+                                        }
+                                        AdminItemCard(
+                                            title = "${ex.circuitCode} • $dateRangeLabel",
+                                            subtitle = "${ScheduleEngine.formatMinuteOfDay(ex.startMinuteOfDay, state.use24h)}\u2060–\u2060${ScheduleEngine.formatMinuteOfDay(ex.endMinuteOfDay, state.use24h)} • ${if (ex.hasService) "Con servicio" else "Sin servicio"}",
+                                            detail = ex.reason,
+                                            onEdit = { editingException = false to ex },
+                                            onDelete = { pendingDeleteTarget = PendingDeleteTarget.ExceptionTarget(ex) }
+                                        )
+                                    }
+                                }
+                            }
+
+                            ProgrammingSubTab.RELATIONS -> {
+                                if (state.relations.isEmpty()) {
+                                    item(key = "relations_empty") {
+                                        StateNoticeCard(
+                                            icon = Icons.Filled.Link,
+                                            title = "Sin relaciones configuradas",
+                                            subtitle = "Vincula un circuito con otro para seguir su horario, invertirlo o documentar su dependencia.",
+                                            actionLabel = "Agregar relación",
+                                            onAction = { editingRelation = true to null },
+                                            modifier = Modifier.testTag("circuits_empty_relations_card")
+                                        )
+                                    }
+                                } else {
+                                    items(state.relations, key = { it.id }) { rel ->
+                                        val isSyncActive = rel.syncRuleEnabled &&
+                                            rel.relationType != com.example.domain.model.RelationType.INFORMATIVA
+                                        val typeLabel = when (rel.relationType) {
+                                            com.example.domain.model.RelationType.INFORMATIVA -> "Informativa"
+                                            com.example.domain.model.RelationType.MISMO_HORARIO -> "Mismo horario"
+                                            com.example.domain.model.RelationType.HORARIO_INVERSO -> "Horario inverso"
+                                            com.example.domain.model.RelationType.DEPENDIENTE -> "Dependiente"
+                                            com.example.domain.model.RelationType.PERSONALIZADA -> "Personalizada"
+                                        }
+                                        AdminItemCard(
+                                            title = "${rel.sourceCircuitCode} sigue a ${rel.targetCircuitCode}",
+                                            subtitle = "$typeLabel • ${if (isSyncActive) "Activa (anula grupo/fijo)" else "Solo informativa"}",
+                                            detail = rel.notes,
+                                            onEdit = { editingRelation = false to rel },
+                                            onDelete = { pendingDeleteTarget = PendingDeleteTarget.RelationTarget(rel) }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -800,6 +776,9 @@ fun CircuitsScreen(
             existing = existing,
             groups = state.groups,
             onDismiss = { editingCircuit = null },
+            onRequestDelete = existing?.let { target ->
+                { pendingDeleteTarget = PendingDeleteTarget.CircuitTarget(target) }
+            },
             onSave = viewModel::saveCircuit
         )
     }
@@ -872,21 +851,349 @@ fun CircuitsScreen(
         )
     }
 
-    pendingDeleteCircuit?.let { target ->
+    pendingDeleteTarget?.let { target ->
+        val (title, message) = when (target) {
+            is PendingDeleteTarget.CircuitTarget ->
+                "Eliminar ${target.circuit.code}" to "¿Deseas eliminar permanentemente este circuito? También puedes desactivarlo temporalmente para conservar sus datos."
+            is PendingDeleteTarget.CycleTarget ->
+                "Eliminar ciclo \"${target.cycle.name}\"" to "¿Deseas eliminar este ciclo rotativo? Los grupos vinculados dejarán de rotar automáticamente."
+            is PendingDeleteTarget.GroupTarget ->
+                "Eliminar grupo \"${target.group.name}\"" to "¿Deseas eliminar este grupo? Sus circuitos quedarán sin grupo asignado."
+            is PendingDeleteTarget.FixedRuleTarget ->
+                "Eliminar horario fijo" to "¿Deseas eliminar la regla fija del circuito ${target.rule.circuitCode}?"
+            is PendingDeleteTarget.ExceptionTarget ->
+                "Eliminar excepción" to "¿Deseas eliminar esta excepción manual del circuito ${target.exception.circuitCode}?"
+            is PendingDeleteTarget.RelationTarget ->
+                "Eliminar relación" to "¿Deseas eliminar el vínculo ${target.relation.sourceCircuitCode} → ${target.relation.targetCircuitCode}?"
+        }
         AlertDialog(
-            onDismissRequest = { pendingDeleteCircuit = null },
-            title = { Text("Eliminar ${target.code}") },
-            text = { Text("¿Deseas eliminar permanentemente este circuito? También puedes desactivarlo temporalmente para conservar sus datos.") },
+            onDismissRequest = { pendingDeleteTarget = null },
+            title = { Text(title) },
+            text = {
+                Text(
+                    text = message,
+                    modifier = Modifier.testTag("circuits_delete_confirm_dialog")
+                )
+            },
             confirmButton = {
-                TextButton(onClick = {
-                    viewModel.deleteCircuit(target.code)
-                    pendingDeleteCircuit = null
-                }) { Text("Eliminar", color = MaterialTheme.colorScheme.error) }
+                TextButton(
+                    onClick = {
+                        when (target) {
+                            is PendingDeleteTarget.CircuitTarget -> viewModel.deleteCircuit(target.circuit.code)
+                            is PendingDeleteTarget.CycleTarget -> viewModel.deleteCycle(target.cycle.id)
+                            is PendingDeleteTarget.GroupTarget -> viewModel.deleteGroup(target.group.id)
+                            is PendingDeleteTarget.FixedRuleTarget -> viewModel.deleteFixedRule(target.rule.id)
+                            is PendingDeleteTarget.ExceptionTarget -> viewModel.deleteManualException(target.exception.id)
+                            is PendingDeleteTarget.RelationTarget -> viewModel.deleteRelation(target.relation.id)
+                        }
+                        pendingDeleteTarget = null
+                    },
+                    modifier = Modifier.testTag("circuits_delete_confirm_button")
+                ) {
+                    Text("Eliminar", color = MaterialTheme.colorScheme.error)
+                }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDeleteCircuit = null }) { Text("Cancelar") }
+                TextButton(
+                    onClick = { pendingDeleteTarget = null },
+                    modifier = Modifier.testTag("circuits_delete_cancel_button")
+                ) {
+                    Text("Cancelar")
+                }
             }
         )
+    }
+}
+
+private sealed interface PendingDeleteTarget {
+    data class CircuitTarget(val circuit: Circuit) : PendingDeleteTarget
+    data class CycleTarget(val cycle: RotationCycle) : PendingDeleteTarget
+    data class GroupTarget(val group: ScheduleGroup) : PendingDeleteTarget
+    data class FixedRuleTarget(val rule: FixedScheduleRule) : PendingDeleteTarget
+    data class ExceptionTarget(val exception: ManualException) : PendingDeleteTarget
+    data class RelationTarget(val relation: CircuitRelation) : PendingDeleteTarget
+}
+
+@Composable
+private fun SingleLineScrollableScope.CircuitsAllFavoritesSwitch(
+    favoritesOnly: Boolean,
+    onSelectFavoritesOnly: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val starYellow = Color(0xFFFFC107)
+    val thumbOffset by animateDpAsState(
+        targetValue = if (favoritesOnly) 28.dp else 0.dp,
+        label = "all_favorites_thumb_offset"
+    )
+    val thumbColor by animateColorAsState(
+        targetValue = if (favoritesOnly) starYellow.copy(alpha = 0.22f) else MaterialTheme.colorScheme.primaryContainer,
+        label = "all_favorites_thumb_color"
+    )
+    val thumbBorder by animateColorAsState(
+        targetValue = if (favoritesOnly) starYellow.copy(alpha = 0.7f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+        label = "all_favorites_thumb_border"
+    )
+
+    Surface(
+        shape = RoundedCornerShape(9.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+        modifier = modifier.height(30.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .width(60.dp)
+                .fillMaxHeight()
+                .padding(2.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(7.dp),
+                color = thumbColor,
+                border = BorderStroke(1.dp, thumbBorder),
+                modifier = Modifier
+                    .offset(x = thumbOffset)
+                    .width(28.dp)
+                    .fillMaxHeight()
+            ) {}
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .scrollableItemKey("ALL")
+                        .width(28.dp)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(7.dp))
+                        .clickable { onSelectFavoritesOnly(false) }
+                        .testTag("circuits_filter_all")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Apps,
+                        contentDescription = "Todos",
+                        tint = if (!favoritesOnly) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .scrollableItemKey("FAV")
+                        .width(28.dp)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(7.dp))
+                        .clickable { onSelectFavoritesOnly(true) }
+                        .testTag("circuits_filter_favorites")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Star,
+                        contentDescription = "Favoritos",
+                        tint = if (favoritesOnly) starYellow else starYellow.copy(alpha = 0.85f),
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CircuitsCompactPill(
+    selected: Boolean,
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(9.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        border = BorderStroke(
+            1.dp,
+            if (selected) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+            }
+        ),
+        modifier = modifier
+            .height(30.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(horizontal = 8.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.primary
+                },
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}
+
+@Composable
+private fun CategoryInfoToggleIndicator(
+    isExpanded: Boolean,
+    categoryLabel: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(7.dp),
+        color = if (isExpanded) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        border = BorderStroke(
+            1.dp,
+            if (isExpanded) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+            }
+        ),
+        modifier = modifier
+            .height(22.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 6.dp)
+        ) {
+            Icon(
+                imageVector = if (isExpanded) Icons.Filled.Close else Icons.Outlined.Info,
+                contentDescription = if (isExpanded) {
+                    "Ocultar información de $categoryLabel"
+                } else {
+                    "Mostrar información de $categoryLabel"
+                },
+                tint = if (isExpanded) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.primary
+                },
+                modifier = Modifier.size(13.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProgrammingCategoryInfoCard(
+    subTab: ProgrammingSubTab,
+    onDismiss: () -> Unit
+) {
+    val title = when (subTab) {
+        ProgrammingSubTab.CYCLES -> "Cómo funcionan los ciclos"
+        ProgrammingSubTab.GROUPS -> "Grupos rotativos"
+        ProgrammingSubTab.FIXED -> "Horarios fijos"
+        ProgrammingSubTab.EXCEPTIONS -> "Excepciones manuales"
+        ProgrammingSubTab.RELATIONS -> "Tipos de relación y cómo afectan el horario"
+    }
+    val body = when (subTab) {
+        ProgrammingSubTab.CYCLES ->
+            "Define los tiempos de servicio y afectación de cada ciclo, y ordena los grupos que rotan secuencialmente. La app calcula automáticamente los turnos y desfases sin solapamiento."
+        ProgrammingSubTab.GROUPS ->
+            "Agrupa aquí los circuitos que comparten bloque eléctrico. Luego ordénalos en la pestaña Ciclos para definir su rotación."
+        ProgrammingSubTab.FIXED ->
+            "Configura horarios fijos recurrentes por días de la semana para circuitos que mantienen una programación estable sin rotación."
+        ProgrammingSubTab.EXCEPTIONS ->
+            "Registra cambios puntuales por fecha (averías, mantenimientos o ajustes temporales). Tienen prioridad máxima sobre el ciclo o regla fija."
+        ProgrammingSubTab.RELATIONS ->
+            "• Mismo horario: copia exactamente el estado y las horas del circuito referencia.\n" +
+                "• Horario inverso: invierte el estado (con servicio ↔ sin servicio) respecto al circuito referencia.\n" +
+                "• Dependiente: el circuito dependiente sigue la disponibilidad eléctrica del referencia.\n" +
+                "• Personalizada: replica el horario del circuito referencia permitiendo añadir notas o condiciones propias.\n" +
+                "• Informativa: solo muestra el vínculo en el detalle sin alterar el horario propio del circuito."
+    }
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("programming_info_card")
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(onClick = onDismiss)
+                        .testTag("programming_info_close")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Cerrar información",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+                }
+            }
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (subTab == ProgrammingSubTab.RELATIONS) {
+                Text(
+                    text = "Prioridad: Excepciones manuales > Horarios por fecha > Relación sincronizada > Grupo rotativo / Horario fijo.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
     }
 }
 

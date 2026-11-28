@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,12 +18,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
@@ -38,9 +41,9 @@ import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PowerOff
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Timeline
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.domain.engine.ScheduleEngine
 import com.example.domain.model.Circuit
+import com.example.domain.model.ScheduledState
 import com.example.ui.components.SingleLineScrollableRow
 import com.example.ui.components.Continuous3DTickerTimeline
 import com.example.ui.components.ScreenLoadingCard
@@ -101,7 +105,8 @@ fun CalendarScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 840.dp),
+                .widthIn(max = 840.dp)
+                .testTag("calendar_lazy_column"),
             contentPadding = PaddingValues(
                 start = 16.dp,
                 top = 12.dp,
@@ -119,7 +124,7 @@ fun CalendarScreen(
                         modifier = Modifier.semantics { heading() }
                     )
                     Text(
-                        text = "Explora horarios por día, semana, circuito o bloque rotativo.",
+                        text = "Explora horarios por día, semana, circuito, rotativos o fijos.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -246,6 +251,50 @@ fun CalendarScreen(
             }
 
             item(key = "calendar_header_controls") {
+                val hasUnknownInCurrentView = remember(
+                    state.viewMode,
+                    state.circuitTimelines,
+                    state.filterCounts,
+                    state.weeklyTimeline,
+                    state.selectedCircuitCode,
+                    state.selectedDate,
+                    state.groupTimelines,
+                    state.fixedTimelines
+                ) {
+                    when (state.viewMode) {
+                        CalendarViewMode.DAILY_COMPARATIVE -> {
+                            state.circuitTimelines.any { row ->
+                                row.segments.any { it.state == ScheduledState.UNKNOWN }
+                            } || (state.filterCounts[CalendarCircuitFilter.UNKNOWN] ?: 0) > 0
+                        }
+                        CalendarViewMode.WEEKLY_7_DAYS -> {
+                            state.weeklyTimeline.values.any { segs ->
+                                segs.any { it.state == ScheduledState.UNKNOWN }
+                            }
+                        }
+                        CalendarViewMode.BY_CIRCUIT -> {
+                            val activeRow = state.circuitTimelines.firstOrNull {
+                                it.circuit.code == state.selectedCircuitCode
+                            } ?: state.activeCircuits.firstOrNull {
+                                it.code == state.selectedCircuitCode
+                            }?.let {
+                                CircuitTimelineRow(it, state.weeklyTimeline[state.selectedDate].orEmpty())
+                            }
+                            activeRow?.segments?.any { it.state == ScheduledState.UNKNOWN } == true
+                        }
+                        CalendarViewMode.GROUPS -> {
+                            state.groupTimelines.any { row ->
+                                row.segments.any { it.state == ScheduledState.UNKNOWN }
+                            }
+                        }
+                        CalendarViewMode.FIXED -> {
+                            state.fixedTimelines.any { row ->
+                                row.segments.any { it.state == ScheduledState.UNKNOWN }
+                            }
+                        }
+                    }
+                }
+
                 Surface(
                     shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -253,56 +302,88 @@ fun CalendarScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.padding(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 text = "Modo de vista",
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = FontWeight.SemiBold
                             )
-                            SingleLineScrollableRow(spacing = 6.dp) {
+                            SingleLineScrollableRow(
+                                spacing = 5.dp,
+                                selectedKey = state.viewMode
+                            ) {
                                 CalendarViewMode.entries.forEach { mode ->
+                                    val selected = state.viewMode == mode
                                     val modeIcon = when (mode) {
                                         CalendarViewMode.DAILY_COMPARATIVE -> Icons.AutoMirrored.Filled.ViewList
                                         CalendarViewMode.WEEKLY_7_DAYS -> Icons.Filled.DateRange
                                         CalendarViewMode.BY_CIRCUIT -> Icons.Filled.Timeline
                                         CalendarViewMode.GROUPS -> Icons.Filled.Groups
+                                        CalendarViewMode.FIXED -> Icons.Filled.Schedule
                                     }
-                                    FilterChip(
-                                        selected = state.viewMode == mode,
-                                        onClick = { viewModel.selectViewMode(mode) },
-                                        leadingIcon = {
+                                    Surface(
+                                        shape = RoundedCornerShape(9.dp),
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainer
+                                        },
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (selected) {
+                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                                            } else {
+                                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                                            }
+                                        ),
+                                        modifier = Modifier
+                                            .scrollableItemKey(mode)
+                                            .height(30.dp)
+                                            .clip(RoundedCornerShape(9.dp))
+                                            .clickable { viewModel.selectViewMode(mode) }
+                                            .testTag("calendar_mode_${mode.name.lowercase()}")
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            modifier = Modifier.padding(horizontal = 8.dp)
+                                        ) {
                                             Icon(
                                                 imageVector = modeIcon,
                                                 contentDescription = null,
-                                                modifier = Modifier.size(16.dp)
+                                                tint = if (selected) {
+                                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.primary
+                                                },
+                                                modifier = Modifier.size(14.dp)
                                             )
-                                        },
-                                        label = { Text(mode.label, maxLines = 1, softWrap = false) },
-                                        modifier = Modifier
-                                            .defaultMinSize(minHeight = 48.dp)
-                                            .testTag("calendar_mode_${mode.name.lowercase()}")
-                                    )
+                                            Text(
+                                                text = mode.label,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                                color = if (selected) {
+                                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                },
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
 
-                        if (state.viewMode != CalendarViewMode.GROUPS) {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(
-                                    text = "Filtrar circuitos",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                val allSelected = state.selectedFilter == CalendarCircuitFilter.ALL
-                                val favSelected = state.selectedFilter == CalendarCircuitFilter.FAVORITES
-                                val starYellow = Color(0xFFFFC107)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
+                        when (state.viewMode) {
+                            CalendarViewMode.DAILY_COMPARATIVE -> {
                                 val statusFilters = listOf(
                                     CalendarCircuitFilter.WITH_SERVICE,
                                     CalendarCircuitFilter.OUTAGE,
@@ -315,98 +396,182 @@ fun CalendarScreen(
                                         state.selectedFilter == filter || count > 0
                                     }
                                 }
+                                val allSelected = state.selectedFilter == CalendarCircuitFilter.ALL
+                                val favSelected = state.selectedFilter == CalendarCircuitFilter.FAVORITES
+                                val starYellow = Color(0xFFFFC107)
 
-                                SingleLineScrollableRow(spacing = 6.dp) {
-                                    // Interruptor Todos | Favoritos, de solo icono
+                                SingleLineScrollableRow(
+                                    spacing = 6.dp,
+                                    selectedKey = state.selectedFilter
+                                ) {
                                     Surface(
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(9.dp),
                                         color = MaterialTheme.colorScheme.surfaceContainer,
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                                        modifier = Modifier.defaultMinSize(minHeight = 44.dp)
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                                        modifier = Modifier.height(30.dp)
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.padding(3.dp)
+                                            modifier = Modifier.padding(2.dp)
                                         ) {
                                             Surface(
-                                                shape = RoundedCornerShape(9.dp),
+                                                shape = RoundedCornerShape(7.dp),
                                                 color = if (allSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                                                 modifier = Modifier
-                                                    .defaultMinSize(minWidth = 38.dp, minHeight = 36.dp)
-                                                    .clip(RoundedCornerShape(9.dp))
+                                                    .scrollableItemKey(CalendarCircuitFilter.ALL)
+                                                    .defaultMinSize(minWidth = 26.dp, minHeight = 26.dp)
+                                                    .clip(RoundedCornerShape(7.dp))
                                                     .clickable { viewModel.selectFilter(CalendarCircuitFilter.ALL) }
                                                     .testTag("calendar_filter_all")
                                             ) {
                                                 Box(
                                                     contentAlignment = Alignment.Center,
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                                    modifier = Modifier.padding(horizontal = 6.dp)
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Filled.Apps,
                                                         contentDescription = "Todos",
-                                                        tint = if (allSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        modifier = Modifier.size(18.dp)
+                                                        tint = if (allSelected) {
+                                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                                        },
+                                                        modifier = Modifier.size(14.dp)
                                                     )
                                                 }
                                             }
 
-                                            Spacer(modifier = Modifier.width(3.dp))
+                                            Spacer(modifier = Modifier.width(2.dp))
 
                                             Surface(
-                                                shape = RoundedCornerShape(9.dp),
+                                                shape = RoundedCornerShape(7.dp),
                                                 color = if (favSelected) starYellow.copy(alpha = 0.22f) else Color.Transparent,
                                                 border = if (favSelected) BorderStroke(1.dp, starYellow.copy(alpha = 0.65f)) else null,
                                                 modifier = Modifier
-                                                    .defaultMinSize(minWidth = 38.dp, minHeight = 36.dp)
-                                                    .clip(RoundedCornerShape(9.dp))
+                                                    .scrollableItemKey(CalendarCircuitFilter.FAVORITES)
+                                                    .defaultMinSize(minWidth = 26.dp, minHeight = 26.dp)
+                                                    .clip(RoundedCornerShape(7.dp))
                                                     .clickable { viewModel.selectFilter(CalendarCircuitFilter.FAVORITES) }
                                                     .testTag("calendar_filter_favorites")
                                             ) {
                                                 Box(
                                                     contentAlignment = Alignment.Center,
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                                    modifier = Modifier.padding(horizontal = 6.dp)
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Filled.Star,
                                                         contentDescription = "Mis favoritos",
                                                         tint = if (favSelected) starYellow else starYellow.copy(alpha = 0.85f),
-                                                        modifier = Modifier.size(18.dp)
+                                                        modifier = Modifier.size(14.dp)
                                                     )
+                                                }
+                                            }
+
+                                            statusFilters.forEach { filter ->
+                                                Spacer(modifier = Modifier.width(2.dp))
+                                                val selected = state.selectedFilter == filter
+                                                val badgeColor = when (filter) {
+                                                    CalendarCircuitFilter.WITH_SERVICE -> statusColors.service
+                                                    CalendarCircuitFilter.OUTAGE -> statusColors.outage
+                                                    CalendarCircuitFilter.UNKNOWN -> statusColors.unknown
+                                                    else -> MaterialTheme.colorScheme.primary
+                                                }
+                                                val filterIcon = when (filter) {
+                                                    CalendarCircuitFilter.WITH_SERVICE -> Icons.Filled.Bolt
+                                                    CalendarCircuitFilter.OUTAGE -> Icons.Filled.PowerOff
+                                                    CalendarCircuitFilter.UNKNOWN -> Icons.AutoMirrored.Filled.HelpOutline
+                                                    else -> Icons.Filled.Apps
+                                                }
+                                                Surface(
+                                                    shape = RoundedCornerShape(7.dp),
+                                                    color = if (selected) {
+                                                        MaterialTheme.colorScheme.primaryContainer
+                                                    } else {
+                                                        Color.Transparent
+                                                    },
+                                                    border = if (selected) {
+                                                        BorderStroke(1.dp, badgeColor.copy(alpha = 0.7f))
+                                                    } else {
+                                                        null
+                                                    },
+                                                    modifier = Modifier
+                                                        .scrollableItemKey(filter)
+                                                        .defaultMinSize(minHeight = 26.dp)
+                                                        .clip(RoundedCornerShape(7.dp))
+                                                        .clickable {
+                                                            val next = if (selected) CalendarCircuitFilter.ALL else filter
+                                                            viewModel.selectFilter(next)
+                                                        }
+                                                        .testTag("calendar_filter_${filter.name.lowercase()}")
+                                                ) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                                    ) {
+                                                        Box(
+                                                            contentAlignment = Alignment.Center,
+                                                            modifier = Modifier
+                                                                .size(14.dp)
+                                                                .clip(CircleShape)
+                                                                .background(badgeColor)
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = filterIcon,
+                                                                contentDescription = null,
+                                                                tint = Color.White,
+                                                                modifier = Modifier.size(9.dp)
+                                                            )
+                                                        }
+                                                        Text(
+                                                            text = filter.label,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                                            color = if (selected) {
+                                                                MaterialTheme.colorScheme.onPrimaryContainer
+                                                            } else {
+                                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                                            },
+                                                            maxLines = 1,
+                                                            softWrap = false
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
                                     }
-
-                                    // Chips de estado: Con servicio, Sin servicio, Sin info
-                                    statusFilters.forEach { filter ->
-                                        val filterIcon = when (filter) {
-                                            CalendarCircuitFilter.WITH_SERVICE -> Icons.Filled.Bolt
-                                            CalendarCircuitFilter.OUTAGE -> Icons.Filled.PowerOff
-                                            CalendarCircuitFilter.UNKNOWN -> Icons.AutoMirrored.Filled.HelpOutline
-                                            else -> Icons.Filled.Apps
-                                        }
-                                        FilterChip(
-                                            selected = state.selectedFilter == filter,
-                                            onClick = { viewModel.selectFilter(filter) },
-                                            leadingIcon = {
-                                                Icon(
-                                                    imageVector = filterIcon,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                            },
-                                            label = { Text(filter.label, maxLines = 1, softWrap = false) },
-                                            modifier = Modifier
-                                                .defaultMinSize(minHeight = 44.dp)
-                                                .testTag("calendar_filter_${filter.name.lowercase()}")
-                                        )
-                                    }
                                 }
                             }
-                        }
 
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-                        TimelineSegmentLegend()
+                            CalendarViewMode.WEEKLY_7_DAYS,
+                            CalendarViewMode.BY_CIRCUIT -> {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    TimelineSegmentLegend(
+                                        showUnknown = hasUnknownInCurrentView,
+                                        compact = true,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    CalendarAllFavoritesSwitch(
+                                        selectedFilter = state.selectedFilter,
+                                        onSelectFilter = viewModel::selectFilter
+                                    )
+                                }
+                            }
+
+                            CalendarViewMode.GROUPS,
+                            CalendarViewMode.FIXED -> {
+                                TimelineSegmentLegend(
+                                    showUnknown = hasUnknownInCurrentView,
+                                    compact = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -772,6 +937,123 @@ fun CalendarScreen(
                             }
                         }
                     }
+
+                    CalendarViewMode.FIXED -> {
+                        if (state.fixedTimelines.isEmpty()) {
+                            item(key = "no_fixed_circuits") {
+                                StateNoticeCard(
+                                    icon = Icons.Filled.Schedule,
+                                    title = "No hay circuitos con horario fijo",
+                                    subtitle = "Asigna horario fijo a circuitos en la pestaña Circuitos para visualizarlos aquí."
+                                )
+                            }
+                        } else {
+                            items(state.fixedTimelines, key = { it.key }) { row ->
+                                val hasPrimary = row.circuits.any { it.isPrimaryHome }
+                                val hasFavorite = row.circuits.any { it.isFavorite }
+                                val targetCircuit = row.circuits.firstOrNull { it.isPrimaryHome }
+                                    ?: row.circuits.firstOrNull { it.isFavorite }
+                                    ?: row.circuits.firstOrNull()
+
+                                Surface(
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = if (hasPrimary) {
+                                        MaterialTheme.colorScheme.surfaceContainerLow
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerLowest
+                                    },
+                                    border = BorderStroke(
+                                        width = if (hasPrimary) 1.6.dp else 1.dp,
+                                        color = if (hasPrimary) statusColors.favorite else MaterialTheme.colorScheme.outlineVariant
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable(enabled = targetCircuit != null) {
+                                            if (targetCircuit != null) {
+                                                viewModel.selectCircuit(targetCircuit.code)
+                                                viewModel.selectViewMode(CalendarViewMode.BY_CIRCUIT)
+                                            }
+                                        }
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                if (hasPrimary) {
+                                                    Icon(
+                                                        Icons.Filled.Home,
+                                                        contentDescription = "Mi vivienda",
+                                                        tint = statusColors.favorite,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
+                                                Text(
+                                                    text = row.title,
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                if (hasFavorite) {
+                                                    Icon(
+                                                        Icons.Filled.Star,
+                                                        contentDescription = "Favorito",
+                                                        tint = statusColors.favorite,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
+                                                Text(
+                                                    text = "Detalles",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = row.subtitle,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Timeline24hBar(
+                                            date = state.selectedDate,
+                                            segments = row.segments,
+                                            barHeight = 28.dp,
+                                            currentTimeMillis = nowMillis,
+                                            windowStartMillis = state.windowStartMillis,
+                                            windowEndMillis = state.windowEndMillis,
+                                            use24h = state.use24h,
+                                            zoneId = state.zoneId,
+                                            sunriseMinutes = state.sunriseMinutes,
+                                            sunsetMinutes = state.sunsetMinutes,
+                                            enableElectricAnimations = state.enableElectricAnimations,
+                                            onSegmentTap = {
+                                                if (targetCircuit != null) {
+                                                    viewModel.selectCircuit(targetCircuit.code)
+                                                    viewModel.selectViewMode(CalendarViewMode.BY_CIRCUIT)
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -810,7 +1092,7 @@ private fun CircuitDropdownStepperBar(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+            modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)
         ) {
             IconButton(
                 onClick = {
@@ -821,7 +1103,7 @@ private fun CircuitDropdownStepperBar(
                 },
                 enabled = circuits.size > 1,
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(42.dp)
                     .testTag("calendar_prev_circuit")
             ) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Circuito anterior")
@@ -831,10 +1113,10 @@ private fun CircuitDropdownStepperBar(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .weight(1f)
-                    .defaultMinSize(minHeight = 48.dp)
+                    .defaultMinSize(minHeight = 42.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .clickable(enabled = circuits.isNotEmpty(), onClick = onOpenPicker)
-                    .padding(horizontal = 8.dp, vertical = 8.dp)
+                    .padding(horizontal = 6.dp, vertical = 4.dp)
                     .testTag("calendar_circuit_picker_button")
             ) {
                 Icon(
@@ -887,10 +1169,84 @@ private fun CircuitDropdownStepperBar(
                 },
                 enabled = circuits.size > 1,
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(42.dp)
                     .testTag("calendar_next_circuit")
             ) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Siguiente circuito")
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalendarAllFavoritesSwitch(
+    selectedFilter: CalendarCircuitFilter,
+    onSelectFilter: (CalendarCircuitFilter) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val allSelected = selectedFilter == CalendarCircuitFilter.ALL
+    val favSelected = selectedFilter == CalendarCircuitFilter.FAVORITES
+    val starYellow = Color(0xFFFFC107)
+
+    Surface(
+        shape = RoundedCornerShape(9.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        modifier = modifier.height(28.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(2.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(7.dp),
+                color = if (allSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                modifier = Modifier
+                    .defaultMinSize(minWidth = 26.dp, minHeight = 24.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .clickable { onSelectFilter(CalendarCircuitFilter.ALL) }
+                    .testTag("calendar_filter_all")
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Apps,
+                        contentDescription = "Todos",
+                        tint = if (allSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(2.dp))
+
+            Surface(
+                shape = RoundedCornerShape(7.dp),
+                color = if (favSelected) starYellow.copy(alpha = 0.22f) else Color.Transparent,
+                border = if (favSelected) BorderStroke(1.dp, starYellow.copy(alpha = 0.65f)) else null,
+                modifier = Modifier
+                    .defaultMinSize(minWidth = 26.dp, minHeight = 24.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .clickable { onSelectFilter(CalendarCircuitFilter.FAVORITES) }
+                    .testTag("calendar_filter_favorites")
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Star,
+                        contentDescription = "Mis favoritos",
+                        tint = if (favSelected) starYellow else starYellow.copy(alpha = 0.85f),
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
             }
         }
     }

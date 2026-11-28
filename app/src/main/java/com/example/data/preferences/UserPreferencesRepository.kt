@@ -45,6 +45,7 @@ data class UserPreferences(
     val dynamicLauncherIconEnabled: Boolean = false,
     val bottomBarBehavior: BottomBarBehavior = BottomBarBehavior.AUTO,
     val centerTimelineOnNow: Boolean = false,
+    val showProgrammingCategoryInfoByDefault: Boolean = false,
     val activeConfigVersion: Int = AppVersionConfig.APP_VERSION_CODE,
     val activeConfigVersionName: String = AppVersionConfig.APP_VERSION_NAME,
     val activeConfigTimestampMillis: Long = 0L,
@@ -113,6 +114,7 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         val DYNAMIC_LAUNCHER_ICON = booleanPreferencesKey("dynamic_launcher_icon")
         val BOTTOM_BAR_BEHAVIOR = stringPreferencesKey("bottom_bar_behavior")
         val CENTER_TIMELINE_ON_NOW = booleanPreferencesKey("center_timeline_on_now")
+        val SHOW_PROGRAMMING_INFO_DEFAULT = booleanPreferencesKey("show_programming_info_default")
         val ACTIVE_CONFIG_VERSION = intPreferencesKey("active_config_version")
         val ACTIVE_CONFIG_VERSION_NAME = stringPreferencesKey("active_config_version_name")
         val ACTIVE_CONFIG_TIMESTAMP = longPreferencesKey("active_config_timestamp")
@@ -212,6 +214,7 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
                 BottomBarBehavior.valueOf(prefs[Keys.BOTTOM_BAR_BEHAVIOR] ?: BottomBarBehavior.AUTO.name)
             }.getOrDefault(BottomBarBehavior.AUTO),
             centerTimelineOnNow = prefs[Keys.CENTER_TIMELINE_ON_NOW] ?: false,
+            showProgrammingCategoryInfoByDefault = prefs[Keys.SHOW_PROGRAMMING_INFO_DEFAULT] ?: false,
             activeConfigVersion = activeNum,
             activeConfigVersionName = activeName,
             activeConfigTimestampMillis = activeTs,
@@ -408,6 +411,10 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setCenterTimelineOnNow(enabled: Boolean) {
         dataStore.edit { it[Keys.CENTER_TIMELINE_ON_NOW] = enabled }
+    }
+
+    suspend fun setShowProgrammingCategoryInfoByDefault(enabled: Boolean) {
+        dataStore.edit { it[Keys.SHOW_PROGRAMMING_INFO_DEFAULT] = enabled }
     }
 
     suspend fun setCheckAllOnAppOpen(enabled: Boolean) {

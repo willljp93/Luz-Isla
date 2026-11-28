@@ -296,6 +296,12 @@ class SettingsViewModel(
         }
     }
 
+    fun setShowProgrammingCategoryInfoByDefault(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setShowProgrammingCategoryInfoByDefault(enabled)
+        }
+    }
+
     fun setCheckAllOnAppOpen(enabled: Boolean) {
         viewModelScope.launch {
             prefsRepo.setCheckAllOnAppOpen(enabled)

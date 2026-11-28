@@ -1,5 +1,6 @@
 package com.example.ui.screens.circuits
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.GroupWork
 import androidx.compose.material.icons.filled.Info
@@ -28,6 +30,7 @@ import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +68,7 @@ fun CircuitEditorDialog(
     existing: Circuit?,
     groups: List<ScheduleGroup>,
     onDismiss: () -> Unit,
+    onRequestDelete: (() -> Unit)? = null,
     onSave: (
         code: String,
         customName: String,
@@ -169,6 +173,29 @@ fun CircuitEditorDialog(
                 SwitchRow("Mi vivienda principal", isPrimaryHome) {
                     isPrimaryHome = it
                     if (it) isFavorite = true
+                }
+                if (existing != null && onRequestDelete != null) {
+                    OutlinedButton(
+                        onClick = {
+                            onDismiss()
+                            onRequestDelete()
+                        },
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("circuit_editor_delete_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Delete,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Eliminar circuito")
+                    }
                 }
             }
         },

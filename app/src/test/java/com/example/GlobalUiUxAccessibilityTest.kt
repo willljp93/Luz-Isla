@@ -17,9 +17,12 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -153,7 +156,11 @@ class GlobalUiUxAccessibilityTest {
             composeRule.waitUntil(3_000) { !viewModel.uiState.value.isLoading }
             composeRule.waitForIdle()
             composeRule.onNodeWithText("Luz Isla").assertIsDisplayed()
+            composeRule.onNodeWithTag("home_lazy_column")
+                .performScrollToNode(hasTestTag("home_sync_error_banner"))
             composeRule.onNodeWithTag("home_sync_error_banner").assertIsDisplayed()
+            composeRule.onNodeWithTag("home_lazy_column")
+                .performScrollToNode(hasTestTag("home_compact_toggle"))
             composeRule.onNodeWithTag("home_compact_toggle").assertIsDisplayed()
 
             val toggleBounds = composeRule.onNodeWithTag("home_compact_toggle")
@@ -264,8 +271,19 @@ class GlobalUiUxAccessibilityTest {
 
         composeRule.onNodeWithTag("calendar_mode_weekly_7_days").performScrollTo().performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("calendar_filter_all").assertIsDisplayed()
+        composeRule.onNodeWithTag("calendar_filter_favorites").assertIsDisplayed()
+        composeRule.onNodeWithText("Rotativos").assertExists()
+        composeRule.onNodeWithText("Fijos").assertExists()
+        composeRule.onNodeWithText("Sin info").assertDoesNotExist()
         composeRule.onNodeWithTag("calendar_mode_groups").performScrollTo().performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("calendar_mode_fixed").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Circuitos (2): A030, A230").assertIsDisplayed()
+        composeRule.onNodeWithTag("calendar_lazy_column")
+            .performScrollToNode(hasText("Circuito: A020"))
+        composeRule.onNodeWithText("Circuito: A020").assertIsDisplayed()
     }
 
     @Test
@@ -305,9 +323,39 @@ class GlobalUiUxAccessibilityTest {
             composeRule.onNodeWithTag("admin_add_fab").assertIsDisplayed()
         }
 
+        composeRule.onNodeWithText("Edición").assertIsDisplayed()
+        composeRule.onNodeWithText("Programación").assertIsDisplayed()
+        composeRule.onNodeWithTag("circuits_filter_all").assertIsDisplayed()
+        composeRule.onNodeWithTag("circuits_filter_favorites").assertIsDisplayed()
+        composeRule.onNodeWithTag("circuits_filter_favorites").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("circuits_filter_all").performClick()
+        composeRule.waitForIdle()
+
+        // Verify delete confirmation dialog when editing/deleting a circuit
+        composeRule.onNodeWithTag("circuits_lazy_column")
+            .performScrollToNode(hasContentDescription("Editar A210"))
+        composeRule.onNodeWithContentDescription("Editar A210").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("circuit_editor_delete_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("circuits_delete_confirm_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("circuits_delete_cancel_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("circuits_delete_confirm_dialog").assertDoesNotExist()
+        composeRule.onNodeWithTag("circuits_lazy_column").performScrollToIndex(0)
+
         composeRule.onNodeWithTag("circuits_primary_tab_programming").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("admin_tab_cycles").assertIsDisplayed()
+        composeRule.onNodeWithTag("programming_info_card").assertDoesNotExist()
+        composeRule.onNodeWithTag("programming_info_toggle").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("programming_info_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("programming_info_close").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("programming_info_card").assertDoesNotExist()
+
         composeRule.onNodeWithTag("admin_tab_groups").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("admin_tab_relations").performClick()
@@ -380,6 +428,9 @@ class GlobalUiUxAccessibilityTest {
         composeRule.onNodeWithTag("settings_tab_appearance").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("settings_tab_appearance").assertIsSelected()
+        composeRule.onNodeWithTag("settings_programming_info_default_switch").performClick()
+        composeRule.waitForIdle()
+        assertTrue(viewModel.uiState.value.prefs.showProgrammingCategoryInfoByDefault)
         composeRule.onNodeWithTag("settings_tab_data_sync").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("settings_tab_data_sync").assertIsSelected()

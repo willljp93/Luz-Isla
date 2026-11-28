@@ -647,28 +647,37 @@ fun Timeline24hBar(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TimelineSegmentLegend(modifier: Modifier = Modifier) {
+fun TimelineSegmentLegend(
+    modifier: Modifier = Modifier,
+    showUnknown: Boolean = true,
+    compact: Boolean = false
+) {
     val statusColors = LocalElectricStatusColors.current
     FlowRow(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)
     ) {
         LegendChip(
             color = statusColors.service,
             icon = Icons.Filled.Bolt,
-            label = "Con servicio"
+            label = "Con servicio",
+            compact = compact
         )
         LegendChip(
             color = statusColors.outage,
             icon = Icons.Filled.PowerOff,
-            label = "Sin servicio"
+            label = "Sin servicio",
+            compact = compact
         )
-        LegendChip(
-            color = statusColors.unknown,
-            icon = Icons.AutoMirrored.Filled.HelpOutline,
-            label = "Sin info"
-        )
+        if (showUnknown) {
+            LegendChip(
+                color = statusColors.unknown,
+                icon = Icons.AutoMirrored.Filled.HelpOutline,
+                label = "Sin info",
+                compact = compact
+            )
+        }
     }
 }
 
@@ -676,7 +685,8 @@ fun TimelineSegmentLegend(modifier: Modifier = Modifier) {
 private fun LegendChip(
     color: Color,
     icon: ImageVector,
-    label: String
+    label: String,
+    compact: Boolean = false
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -685,7 +695,7 @@ private fun LegendChip(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(18.dp)
+                .size(if (compact) 15.dp else 18.dp)
                 .clip(CircleShape)
                 .background(color)
         ) {
@@ -693,14 +703,16 @@ private fun LegendChip(
                 imageVector = icon,
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier.size(11.dp)
+                modifier = Modifier.size(if (compact) 10.dp else 11.dp)
             )
         }
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.width(if (compact) 4.dp else 6.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }

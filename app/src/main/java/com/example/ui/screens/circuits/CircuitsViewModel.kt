@@ -65,6 +65,7 @@ data class CircuitsAdminUiState(
     val relations: List<CircuitRelation> = emptyList(),
     val use24h: Boolean = false,
     val zoneId: ZoneId = ScheduleEngine.HAVANA_ZONE,
+    val showProgrammingInfoByDefault: Boolean = false,
     val statusMessage: String? = null
 )
 
@@ -152,6 +153,7 @@ class CircuitsViewModel(
             relations = snapshot.relations,
             use24h = prefs.use24HourFormat,
             zoneId = zoneId,
+            showProgrammingInfoByDefault = prefs.showProgrammingCategoryInfoByDefault,
             statusMessage = msg
         )
     }.stateIn(
@@ -173,7 +175,11 @@ class CircuitsViewModel(
     }
 
     fun filterByGroup(groupId: String?) {
-        selectedGroupFilterId.value = groupId
+        if (groupId != null && selectedGroupFilterId.value == groupId && !fixedOnly.value) {
+            selectedGroupFilterId.value = null
+        } else {
+            selectedGroupFilterId.value = groupId
+        }
         fixedOnly.value = false
     }
 
@@ -183,6 +189,10 @@ class CircuitsViewModel(
         if (next) {
             selectedGroupFilterId.value = null
         }
+    }
+
+    fun setFavoritesOnly(enabled: Boolean) {
+        favoritesOnly.value = enabled
     }
 
     fun toggleFavoritesOnly() {
