@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -383,119 +384,101 @@ fun HomeScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.padding(12.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth()
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.size(48.dp)
                         ) {
-                            CompactSearchBar(
-                                query = state.searchQuery,
-                                onQueryChange = viewModel::updateSearch,
-                                placeholder = "Buscar circuito o reparto…",
+                            IconButton(
+                                onClick = viewModel::toggleCompactMode,
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("home_search_input")
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier.size(48.dp)
+                                    .fillMaxSize()
+                                    .testTag("home_compact_toggle")
                             ) {
-                                IconButton(
-                                    onClick = viewModel::toggleCompactMode,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .testTag("home_compact_toggle")
-                                ) {
-                                    Icon(
-                                        imageVector = if (state.compactMode) Icons.Filled.ViewAgenda else Icons.AutoMirrored.Filled.ViewList,
-                                        contentDescription = if (state.compactMode) "Vista en tarjetas" else "Vista compacta",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
+                                Icon(
+                                    imageVector = if (state.compactMode) Icons.Filled.ViewAgenda else Icons.AutoMirrored.Filled.ViewList,
+                                    contentDescription = if (state.compactMode) "Vista en tarjetas" else "Vista compacta",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
                             }
                         }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        CompactSearchBar(
+                            query = state.searchQuery,
+                            onQueryChange = viewModel::updateSearch,
+                            placeholder = "Buscar circuito o reparto…",
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("home_search_input")
+                        )
+
+                        val allSelected = state.selectedFilter == HomeFilter.ALL
+                        val favSelected = state.selectedFilter == HomeFilter.FAVORITES
+                        val starYellow = Color(0xFFFFC107)
+
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            modifier = Modifier.height(48.dp)
                         ) {
-                            Text(
-                                text = if (state.selectedFilter == HomeFilter.FAVORITES) {
-                                    "Favoritos (${state.totalFavoritesCount})"
-                                } else {
-                                    "Todos (${state.totalActiveCount})"
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(start = 4.dp)
-                            )
-
-                            val allSelected = state.selectedFilter == HomeFilter.ALL
-                            val favSelected = state.selectedFilter == HomeFilter.FAVORITES
-                            val starYellow = Color(0xFFFFC107)
-
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(3.dp)
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(3.dp)
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (allSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                    modifier = Modifier
+                                        .defaultMinSize(minWidth = 36.dp, minHeight = 42.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { viewModel.selectFilter(HomeFilter.ALL) }
+                                        .testTag("home_filter_all")
                                 ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(9.dp),
-                                        color = if (allSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                                        modifier = Modifier
-                                            .defaultMinSize(minWidth = 38.dp, minHeight = 36.dp)
-                                            .clip(RoundedCornerShape(9.dp))
-                                            .clickable { viewModel.selectFilter(HomeFilter.ALL) }
-                                            .testTag("home_filter_all")
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 6.dp)
                                     ) {
-                                        Box(
-                                            contentAlignment = Alignment.Center,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.Apps,
-                                                contentDescription = "Todos",
-                                                tint = if (allSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
+                                        Icon(
+                                            imageVector = Icons.Filled.Apps,
+                                            contentDescription = "Todos (${state.totalActiveCount})",
+                                            tint = if (allSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(19.dp)
+                                        )
                                     }
+                                }
 
-                                    Spacer(modifier = Modifier.width(3.dp))
+                                Spacer(modifier = Modifier.width(2.dp))
 
-                                    Surface(
-                                        shape = RoundedCornerShape(9.dp),
-                                        color = if (favSelected) starYellow.copy(alpha = 0.22f) else Color.Transparent,
-                                        border = if (favSelected) BorderStroke(1.dp, starYellow.copy(alpha = 0.65f)) else null,
-                                        modifier = Modifier
-                                            .defaultMinSize(minWidth = 38.dp, minHeight = 36.dp)
-                                            .clip(RoundedCornerShape(9.dp))
-                                            .clickable { viewModel.selectFilter(HomeFilter.FAVORITES) }
-                                            .testTag("home_filter_favorites")
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (favSelected) starYellow.copy(alpha = 0.22f) else Color.Transparent,
+                                    border = if (favSelected) BorderStroke(1.dp, starYellow.copy(alpha = 0.65f)) else null,
+                                    modifier = Modifier
+                                        .defaultMinSize(minWidth = 36.dp, minHeight = 42.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { viewModel.selectFilter(HomeFilter.FAVORITES) }
+                                        .testTag("home_filter_favorites")
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 6.dp)
                                     ) {
-                                        Box(
-                                            contentAlignment = Alignment.Center,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.Star,
-                                                contentDescription = "Mis favoritos",
-                                                tint = if (favSelected) starYellow else starYellow.copy(alpha = 0.85f),
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
+                                        Icon(
+                                            imageVector = Icons.Filled.Star,
+                                            contentDescription = "Mis favoritos (${state.totalFavoritesCount})",
+                                            tint = if (favSelected) starYellow else starYellow.copy(alpha = 0.85f),
+                                            modifier = Modifier.size(19.dp)
+                                        )
                                     }
                                 }
                             }
