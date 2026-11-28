@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -428,8 +429,14 @@ class GlobalUiUxAccessibilityTest {
         composeRule.onNodeWithTag("settings_tab_appearance").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("settings_tab_appearance").assertIsSelected()
-        composeRule.onNodeWithTag("settings_programming_info_default_switch").performClick()
+        composeRule.onNodeWithTag("settings_programming_info_default_switch")
+            .performScrollTo()
+            .performClick()
+        composeRule.waitUntil(3_000) {
+            viewModel.uiState.value.prefs.showProgrammingCategoryInfoByDefault
+        }
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_programming_info_default_switch").assertIsOn()
         assertTrue(viewModel.uiState.value.prefs.showProgrammingCategoryInfoByDefault)
         composeRule.onNodeWithTag("settings_tab_data_sync").performClick()
         composeRule.waitForIdle()
