@@ -48,8 +48,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -389,6 +391,13 @@ private fun LuzIslaApp(
                                 NavigationRailItem(
                                     selected = selected,
                                     onClick = { navigateToTab(tab.route) },
+                                    colors = NavigationRailItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    ),
                                     icon = {
                                         BadgedBox(
                                             badge = {
@@ -459,12 +468,12 @@ private fun LuzIslaApp(
                             Surface(
                                 onClick = { isBottomBarVisible = false },
                                 shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
-                                tonalElevation = 1.dp,
-                                shadowElevation = 1.dp,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
+                                tonalElevation = 2.dp,
+                                shadowElevation = 2.dp,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 modifier = Modifier
-                                    .padding(bottom = 4.dp)
+                                    .padding(bottom = 6.dp)
                                     .defaultMinSize(minWidth = 64.dp, minHeight = 48.dp)
                                     .pointerInput(Unit) {
                                         var dragY = 0f
@@ -497,6 +506,7 @@ private fun LuzIslaApp(
 
                         NavigationBar(
                             containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            tonalElevation = 2.dp,
                             modifier = Modifier.testTag("main_bottom_bar")
                         ) {
                             tabs.forEach { tab ->
@@ -505,6 +515,13 @@ private fun LuzIslaApp(
                                 NavigationBarItem(
                                     selected = selected,
                                     onClick = { navigateToTab(tab.route) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    ),
                                     icon = {
                                         BadgedBox(
                                             badge = {
@@ -522,6 +539,7 @@ private fun LuzIslaApp(
                                     label = {
                                         Text(
                                             text = tab.label,
+                                            style = MaterialTheme.typography.labelMedium,
                                             maxLines = 1,
                                             softWrap = false,
                                             overflow = TextOverflow.Ellipsis
@@ -551,9 +569,9 @@ private fun LuzIslaApp(
                         Surface(
                             onClick = { isBottomBarVisible = true },
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
-                            tonalElevation = 1.dp,
-                            shadowElevation = 1.dp,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
+                            tonalElevation = 2.dp,
+                            shadowElevation = 2.dp,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier
                                 .defaultMinSize(minWidth = 64.dp, minHeight = 48.dp)

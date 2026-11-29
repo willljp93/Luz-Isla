@@ -31,7 +31,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.ViewList
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.EventBusy
@@ -80,6 +79,7 @@ import com.example.domain.engine.ScheduleEngine
 import com.example.domain.model.CircuitStatusEvaluation
 import com.example.domain.model.ScheduledState
 import com.example.domain.version.AppVersionConfig
+import com.example.ui.components.AllFavoritesSegmentedSwitch
 import com.example.ui.components.CircuitDetailBottomSheet
 import com.example.ui.components.CompactSearchBar
 import com.example.ui.components.DayNightAmbientScreenBrush
@@ -385,23 +385,21 @@ fun HomeScreen(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 8.dp, vertical = 6.dp)
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = MaterialTheme.shapes.small,
                             color = MaterialTheme.colorScheme.surfaceContainer,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier
-                                .width(42.dp)
-                                .height(48.dp)
+                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         ) {
                             IconButton(
                                 onClick = viewModel::toggleCompactMode,
                                 modifier = Modifier
-                                    .fillMaxSize()
+                                    .size(48.dp)
                                     .testTag("home_compact_toggle")
                             ) {
                                 Icon(
@@ -422,68 +420,18 @@ fun HomeScreen(
                                 .testTag("home_search_input")
                         )
 
-                        val allSelected = state.selectedFilter == HomeFilter.ALL
-                        val favSelected = state.selectedFilter == HomeFilter.FAVORITES
-                        val starYellow = Color(0xFFFFC107)
-
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                            modifier = Modifier.height(40.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(2.dp)
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(9.dp),
-                                    color = if (allSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                                    modifier = Modifier
-                                        .defaultMinSize(minWidth = 30.dp, minHeight = 36.dp)
-                                        .clip(RoundedCornerShape(9.dp))
-                                        .clickable { viewModel.selectFilter(HomeFilter.ALL) }
-                                        .testTag("home_filter_all")
-                                ) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Apps,
-                                            contentDescription = "Todos (${state.totalActiveCount})",
-                                            tint = if (allSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(17.dp)
-                                        )
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.width(2.dp))
-
-                                Surface(
-                                    shape = RoundedCornerShape(9.dp),
-                                    color = if (favSelected) starYellow.copy(alpha = 0.22f) else Color.Transparent,
-                                    border = if (favSelected) BorderStroke(1.dp, starYellow.copy(alpha = 0.65f)) else null,
-                                    modifier = Modifier
-                                        .defaultMinSize(minWidth = 30.dp, minHeight = 36.dp)
-                                        .clip(RoundedCornerShape(9.dp))
-                                        .clickable { viewModel.selectFilter(HomeFilter.FAVORITES) }
-                                        .testTag("home_filter_favorites")
-                                ) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Star,
-                                            contentDescription = "Mis favoritos (${state.totalFavoritesCount})",
-                                            tint = if (favSelected) starYellow else starYellow.copy(alpha = 0.85f),
-                                            modifier = Modifier.size(17.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        AllFavoritesSegmentedSwitch(
+                            allSelected = state.selectedFilter == HomeFilter.ALL,
+                            favoritesSelected = state.selectedFilter == HomeFilter.FAVORITES,
+                            onSelectAll = { viewModel.selectFilter(HomeFilter.ALL) },
+                            onSelectFavorites = { viewModel.selectFilter(HomeFilter.FAVORITES) },
+                            allTestTag = "home_filter_all",
+                            favoritesTestTag = "home_filter_favorites",
+                            allContentDescription = "Todos (${state.totalActiveCount})",
+                            favoritesContentDescription = "Mis favoritos (${state.totalFavoritesCount})",
+                            segmentWidth = 34.dp,
+                            visualHeight = 38.dp
+                        )
                     }
                 }
             }

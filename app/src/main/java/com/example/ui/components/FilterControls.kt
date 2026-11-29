@@ -1,0 +1,270 @@
+package com.example.ui.components
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.example.ui.theme.LocalElectricStatusColors
+
+/**
+ * Unified icon-only segmented switch for "Todos" (grid icon) vs "Favoritos" (yellow star icon).
+ * Visually sleek while preserving >= 48dp accessible hit targets per segment.
+ */
+@Composable
+fun AllFavoritesSegmentedSwitch(
+    allSelected: Boolean,
+    favoritesSelected: Boolean,
+    onSelectAll: () -> Unit,
+    onSelectFavorites: () -> Unit,
+    allTestTag: String,
+    favoritesTestTag: String,
+    modifier: Modifier = Modifier,
+    allContentDescription: String = "Todos",
+    favoritesContentDescription: String = "Mis favoritos",
+    segmentWidth: Dp = 36.dp,
+    visualHeight: Dp = 34.dp,
+    allModifier: Modifier = Modifier,
+    favoritesModifier: Modifier = Modifier
+) {
+    val statusColors = LocalElectricStatusColors.current
+    val starYellow = statusColors.favoriteStar
+    val hasActiveSegment = allSelected || favoritesSelected
+
+    val thumbOffset by animateDpAsState(
+        targetValue = if (favoritesSelected) segmentWidth else 0.dp,
+        animationSpec = tween(durationMillis = 180),
+        label = "all_fav_thumb_offset"
+    )
+    val thumbColor by animateColorAsState(
+        targetValue = when {
+            favoritesSelected -> starYellow.copy(alpha = 0.22f)
+            allSelected -> MaterialTheme.colorScheme.primaryContainer
+            else -> Color.Transparent
+        },
+        animationSpec = tween(durationMillis = 180),
+        label = "all_fav_thumb_color"
+    )
+    val thumbBorder by animateColorAsState(
+        targetValue = when {
+            favoritesSelected -> starYellow.copy(alpha = 0.72f)
+            allSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+            else -> Color.Transparent
+        },
+        animationSpec = tween(durationMillis = 180),
+        label = "all_fav_thumb_border"
+    )
+
+    val outerWidth = segmentWidth * 2 + 4.dp
+    val innerHeight = (visualHeight - 4.dp).coerceAtLeast(24.dp)
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier.defaultMinSize(minHeight = 48.dp)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier
+                .width(outerWidth)
+                .height(visualHeight)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(2.dp)
+            ) {
+                if (hasActiveSegment) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = thumbColor,
+                        border = BorderStroke(1.dp, thumbBorder),
+                        modifier = Modifier
+                            .offset(x = thumbOffset)
+                            .width(segmentWidth)
+                            .height(innerHeight)
+                    ) {}
+                }
+            }
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.width(outerWidth)
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = allModifier
+                    .width(segmentWidth + 2.dp)
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onSelectAll)
+                    .semantics {
+                        role = Role.Tab
+                        selected = allSelected
+                    }
+                    .testTag(allTestTag)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Apps,
+                    contentDescription = allContentDescription,
+                    tint = if (allSelected) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = favoritesModifier
+                    .width(segmentWidth + 2.dp)
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onSelectFavorites)
+                    .semantics {
+                        role = Role.Tab
+                        selected = favoritesSelected
+                    }
+                    .testTag(favoritesTestTag)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Star,
+                    contentDescription = favoritesContentDescription,
+                    tint = if (favoritesSelected) starYellow else starYellow.copy(alpha = 0.85f),
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Shared compact pill button used across Calendar and Circuits filter / mode rows.
+ * Renders a sleek visual pill centered inside a 48dp accessible touch box.
+ */
+@Composable
+fun UnifiedCompactPill(
+    selected: Boolean,
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    visualHeight: Dp = 32.dp,
+    selectedAccentColor: Color? = null,
+    useBadgeIconCircle: Boolean = false
+) {
+    val containerColor = if (selected) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainer
+    }
+    val borderColor = when {
+        selected && selectedAccentColor != null -> selectedAccentColor.copy(alpha = 0.7f)
+        selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+        else -> MaterialTheme.colorScheme.outlineVariant
+    }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .semantics {
+                role = Role.Tab
+                this.selected = selected
+            }
+    ) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = containerColor,
+            border = BorderStroke(1.dp, borderColor),
+            modifier = Modifier.height(visualHeight)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .padding(horizontal = 10.dp)
+            ) {
+                if (useBadgeIconCircle && selectedAccentColor != null) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = selectedAccentColor,
+                        modifier = Modifier.size(15.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(10.dp)
+                            )
+                        }
+                    }
+                } else {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = if (selected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+    }
+}

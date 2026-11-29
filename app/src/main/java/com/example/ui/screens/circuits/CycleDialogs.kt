@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -16,6 +17,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -47,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -296,10 +300,19 @@ fun CycleEditorDialog(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .clip(MaterialTheme.shapes.small)
+                        .toggleable(
+                            value = isActive,
+                            onValueChange = { isActive = it },
+                            role = Role.Switch
+                        )
+                        .padding(horizontal = 4.dp, vertical = 6.dp)
                 ) {
                     Text("Ciclo activo", style = MaterialTheme.typography.bodyMedium)
-                    Switch(checked = isActive, onCheckedChange = { isActive = it })
+                    Switch(checked = isActive, onCheckedChange = null)
                 }
             }
         },
@@ -410,23 +423,26 @@ fun GroupMembersPickerDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 48.dp)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .clickable {
-                                        selected = if (isChecked) selected - circuit.code else selected + circuit.code
-                                    }
+                                    .toggleable(
+                                        value = isChecked,
+                                        role = Role.Checkbox,
+                                        onValueChange = { next ->
+                                            selected = if (next) selected + circuit.code else selected - circuit.code
+                                        }
+                                    )
                                     .background(
                                         if (isChecked) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
                                         else androidx.compose.ui.graphics.Color.Transparent
                                     )
-                                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                                    .padding(horizontal = 8.dp, vertical = 6.dp)
                             ) {
                                 Checkbox(
                                     checked = isChecked,
-                                    onCheckedChange = {
-                                        selected = if (it) selected + circuit.code else selected - circuit.code
-                                    }
+                                    onCheckedChange = null
                                 )
-                                Spacer(modifier = Modifier.width(6.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = circuit.displayTitle(),
@@ -533,20 +549,24 @@ fun CircuitSelectorDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .clickable { onSelect(circuit.code) }
+                                .selectable(
+                                    selected = isSelected,
+                                    role = Role.RadioButton,
+                                    onClick = { onSelect(circuit.code) }
+                                )
                                 .background(
                                     if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
                                     else androidx.compose.ui.graphics.Color.Transparent
                                 )
-                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                                .padding(horizontal = 8.dp, vertical = 6.dp)
                         ) {
                             RadioButton(
                                 selected = isSelected,
-                                onClick = { onSelect(circuit.code) },
-                                modifier = Modifier.size(36.dp)
+                                onClick = null
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = circuit.displayTitle(),

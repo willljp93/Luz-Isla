@@ -1,15 +1,28 @@
 package com.example
 
 import android.content.Context
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
@@ -18,14 +31,17 @@ import com.example.data.local.AppDatabase
 import com.example.data.preferences.UserPreferencesRepository
 import com.example.data.repository.LuzIslaRepository
 import com.example.domain.model.ThemeMode
-import com.example.ui.screens.settings.SettingsCategoryTab
 import com.example.ui.screens.settings.SettingsScreen
 import com.example.ui.screens.settings.SettingsViewModel
 import com.example.ui.theme.LuzIslaTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -36,8 +52,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [36], qualifiers = "w960dp-h900dp")
 class SettingsTabsUiTest {
 
     @get:Rule
@@ -54,6 +71,7 @@ class SettingsTabsUiTest {
 
     @Before
     fun setup() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
         context = ApplicationProvider.getApplicationContext()
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
@@ -72,13 +90,79 @@ class SettingsTabsUiTest {
     fun tearDown() {
         storeScope.cancel()
         db.close()
+        Dispatchers.resetMain()
     }
 
     @Test
-    fun `primary tabs switch all settings sections cleanly and fit within narrow screens`() {
+    fun `settings hub groups all destinations cleanly at 320dp dark and two columns at 840dp light`() {
+        var activeWidth by mutableStateOf(320.dp)
+        var activeTheme by mutableStateOf(ThemeMode.DARK)
+        var capturedDensity = 1f
+
         composeRule.setContent {
-            LuzIslaTheme(themeMode = ThemeMode.DARK) {
-                Box(modifier = Modifier.width(320.dp)) {
+            capturedDensity = LocalDensity.current.density
+            LuzIslaTheme(themeMode = activeTheme, dynamicColor = false) {
+                Box(modifier = Modifier.width(activeWidth).height(840.dp)) {
+                    SettingsScreen(viewModel = viewModel)
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Ajustes").assertIsDisplayed()
+
+        val hubTags = listOf(
+            "settings_hub_appearance",
+            "settings_hub_timezone_format",
+            "settings_hub_app_status",
+            "settings_hub_data_sync",
+            "settings_hub_import_export",
+            "settings_hub_notifications",
+            "settings_hub_updates",
+            "settings_hub_about"
+        )
+
+        val hubBounds = composeRule.onNodeWithTag("settings_hub_list").fetchSemanticsNode().boundsInRoot
+
+        hubTags.forEach { tag ->
+            composeRule.onNodeWithTag("settings_hub_list").performScrollToNode(hasTestTag(tag))
+            val node = composeRule.onNodeWithTag(tag)
+            node.assertIsDisplayed()
+            val bounds = node.fetchSemanticsNode().boundsInRoot
+            assertTrue(
+                "$tag overflowed horizontally (${bounds.left}..${bounds.right} vs ${hubBounds.left}..${hubBounds.right})",
+                bounds.left >= hubBounds.left - 1f && bounds.right <= hubBounds.right + 1f
+            )
+            assertTrue(
+                "$tag height (${bounds.height}) must be >= 48dp",
+                bounds.height >= (48f * capturedDensity) - 1f
+            )
+        }
+
+        composeRule.runOnIdle {
+            activeWidth = 840.dp
+            activeTheme = ThemeMode.LIGHT
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_hub_list").performScrollToIndex(0)
+        composeRule.waitForIdle()
+
+        val appearanceBounds = composeRule.onNodeWithTag("settings_hub_appearance").fetchSemanticsNode().boundsInRoot
+        val timezoneBounds = composeRule.onNodeWithTag("settings_hub_timezone_format").fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Wide 840dp Hub should arrange Personalización and Hora y estado side by side",
+            timezoneBounds.left >= appearanceBounds.right - 2f
+        )
+    }
+
+    @Test
+    fun `settings detail navigation supports back button, BackHandler, persistence, and preserves inputs`() {
+        var backDispatcher: OnBackPressedDispatcher? = null
+
+        composeRule.setContent {
+            backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+            LuzIslaTheme(themeMode = ThemeMode.DARK, dynamicColor = false) {
+                Box(modifier = Modifier.width(360.dp).height(840.dp)) {
                     SettingsScreen(viewModel = viewModel)
                 }
             }
@@ -86,43 +170,90 @@ class SettingsTabsUiTest {
 
         composeRule.waitForIdle()
 
-        // Title and primary tab bar are displayed
-        composeRule.onNodeWithText("Ajustes").assertIsDisplayed()
-        val tabRowNode = composeRule.onNodeWithTag("settings_primary_tab_row")
-        tabRowNode.assertIsDisplayed()
-        val rowBounds = tabRowNode.fetchSemanticsNode().boundsInRoot
+        // 1. Navigate to Apariencia e interfaz
+        composeRule.onNodeWithTag("settings_hub_appearance").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Apariencia e interfaz").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_back_button").assertIsDisplayed()
 
-        // All tabs exist, are displayed inside the tab bar without horizontal overflow, and default tab is selected
-        SettingsCategoryTab.entries.forEach { tab ->
-            val tabNode = composeRule.onNodeWithTag("settings_tab_${tab.name.lowercase()}")
-            tabNode.assertIsDisplayed()
-            val bounds = tabNode.fetchSemanticsNode().boundsInRoot
-            assertTrue(
-                "Tab ${tab.name} overflowed horizontally (${bounds.left}..${bounds.right} vs ${rowBounds.left}..${rowBounds.right})",
-                bounds.left >= rowBounds.left - 1f && bounds.right <= rowBounds.right + 1f
-            )
+        // Change theme and toggle programming info default
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_theme_light"))
+        composeRule.onNodeWithTag("settings_theme_light").performClick()
+        composeRule.waitUntil(3_000) {
+            viewModel.uiState.value.prefs.themeMode == ThemeMode.LIGHT
         }
-        composeRule.onNodeWithTag("settings_tab_status_time").assertIsSelected()
-        composeRule.onNodeWithText("Estado de la aplicación y configuración").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_theme_light").assertIsSelected()
 
-        // Switch to Apariencia
-        composeRule.onNodeWithTag("settings_tab_appearance").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("settings_tab_appearance").assertIsSelected()
-        composeRule.onNodeWithText("Tema, animaciones y barra").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_programming_info_default_switch"))
+        composeRule.onNodeWithTag("settings_programming_info_default_switch").performClick()
+        composeRule.waitUntil(3_000) {
+            viewModel.uiState.value.prefs.showProgrammingCategoryInfoByDefault
+        }
+        composeRule.onNodeWithTag("settings_programming_info_default_switch").assertIsOn()
 
-        // Switch to Datos y Sync
-        composeRule.onNodeWithTag("settings_tab_data_sync").performClick()
+        // Back via top circular back button
+        composeRule.onNodeWithTag("settings_detail_list").performScrollToIndex(0)
+        composeRule.onNodeWithTag("settings_back_button").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("settings_tab_data_sync").assertIsSelected()
+        val appearanceNode = composeRule.onNodeWithTag("settings_hub_appearance")
+        appearanceNode.assertIsDisplayed()
+
+        // 2. Navigate to Zona horaria y formato
+        composeRule.onNodeWithTag("settings_hub_list")
+            .performScrollToNode(hasTestTag("settings_hub_timezone_format"))
+        composeRule.onNodeWithTag("settings_hub_timezone_format").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Zona horaria y formato").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_format_24h_chip"))
+        composeRule.onNodeWithTag("settings_format_24h_chip").performClick()
+        composeRule.waitUntil(3_000) { viewModel.uiState.value.prefs.use24HourFormat }
+        composeRule.onNodeWithTag("settings_detail_list").performScrollToIndex(0)
+        composeRule.onNodeWithTag("settings_back_button").performClick()
+        composeRule.waitForIdle()
+
+        // 3. Navigate to Sincronización and test BackHandler + input preservation
+        composeRule.onNodeWithTag("settings_hub_list")
+            .performScrollToNode(hasTestTag("settings_hub_data_sync"))
+        composeRule.onNodeWithTag("settings_hub_data_sync").performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("Comprobación unificada").assertIsDisplayed()
 
-        // Switch to Avisos y App
-        composeRule.onNodeWithTag("settings_tab_notifications_app").performClick()
+        val customUrl = "https://example.com/custom-horarios.json"
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("sync_url_input"))
+        composeRule.onNodeWithTag("sync_url_input").performTextReplacement(customUrl)
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("settings_tab_notifications_app").assertIsSelected()
+
+        composeRule.runOnIdle {
+            backDispatcher?.onBackPressed()
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_hub_data_sync").assertIsDisplayed()
+
+        // Re-enter Sincronización and verify input survived navigation
+        composeRule.onNodeWithTag("settings_hub_data_sync").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("sync_url_input"))
+        composeRule.onNodeWithText(customUrl).assertExists()
+        composeRule.onNodeWithTag("settings_detail_list").performScrollToIndex(0)
+        composeRule.onNodeWithTag("settings_back_button").performClick()
+        composeRule.waitForIdle()
+
+        // 4. Navigate to Notificaciones and verify key sections
+        composeRule.onNodeWithTag("settings_hub_list")
+            .performScrollToNode(hasTestTag("settings_hub_notifications"))
+        composeRule.onNodeWithTag("settings_hub_notifications").performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("Notificaciones locales").assertIsDisplayed()
-        composeRule.onNodeWithTag("settings_notification_scope_card").assertExists()
-        composeRule.onNodeWithTag("settings_notification_battery_note").assertExists()
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_notification_scope_card"))
+        composeRule.onNodeWithTag("settings_notification_scope_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_notification_battery_note"))
+        composeRule.onNodeWithTag("settings_notification_battery_note").assertIsDisplayed()
     }
 }

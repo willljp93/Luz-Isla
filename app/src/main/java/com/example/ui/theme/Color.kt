@@ -78,4 +78,6 @@ val FavoriteGoldOnBgLight = Color(0xFF451A03)
 val FavoriteGoldDark = Color(0xFFFBBF24)
 val FavoriteGoldBgDark = Color(0xFF452C08)
 val FavoriteGoldOnBgDark = Color(0xFFFDE68A)
+val FavoriteStarGold = Color(0xFFFFC107)
+
 

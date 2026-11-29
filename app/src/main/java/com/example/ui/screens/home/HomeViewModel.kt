@@ -201,7 +201,7 @@ class HomeViewModel(
             nowMillis = nowMillis,
             lastUpdateMillis = prefs.lastForecastUpdateEpochMillis,
             searchQuery = query,
-            selectedFilter = filter,
+            selectedFilter = effectiveFilter,
             compactMode = prefs.compactHomeCards,
             themeMode = prefs.themeMode,
             use24h = prefs.use24HourFormat,

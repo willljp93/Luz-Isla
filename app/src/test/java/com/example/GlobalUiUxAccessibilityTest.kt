@@ -1,6 +1,8 @@
 package com.example
 
 import android.content.Context
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -16,7 +18,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -46,7 +47,6 @@ import com.example.ui.screens.circuits.CircuitsScreen
 import com.example.ui.screens.circuits.CircuitsViewModel
 import com.example.ui.screens.home.HomeScreen
 import com.example.ui.screens.home.HomeViewModel
-import com.example.ui.screens.settings.SettingsCategoryTab
 import com.example.ui.screens.settings.SettingsScreen
 import com.example.ui.screens.settings.SettingsViewModel
 import com.example.ui.theme.LuzIslaTheme
@@ -71,7 +71,7 @@ import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [36], qualifiers = "w960dp-h900dp")
 class GlobalUiUxAccessibilityTest {
 
     @get:Rule
@@ -124,7 +124,7 @@ class GlobalUiUxAccessibilityTest {
         val viewModel = HomeViewModel(context, repository, prefsRepo)
         var activeWidth by mutableStateOf(320.dp)
         var activeTheme by mutableStateOf(ThemeMode.LIGHT)
-        var activeFontScale by mutableFloatStateOf(1.35f)
+        var activeFontScale by mutableFloatStateOf(1.5f)
         var capturedDensity = 1f
 
         composeRule.setContent {
@@ -142,10 +142,12 @@ class GlobalUiUxAccessibilityTest {
         }
 
         val configs = listOf(
-            Triple(320.dp, ThemeMode.LIGHT, 1.35f),
+            Triple(320.dp, ThemeMode.LIGHT, 1.5f),
             Triple(360.dp, ThemeMode.DARK, 1.0f),
             Triple(393.dp, ThemeMode.SYSTEM, 1.15f),
-            Triple(600.dp, ThemeMode.DARK, 1.3f)
+            Triple(430.dp, ThemeMode.LIGHT, 1.3f),
+            Triple(600.dp, ThemeMode.DARK, 1.3f),
+            Triple(840.dp, ThemeMode.LIGHT, 1.2f)
         )
 
         configs.forEach { (w, theme, scale) ->
@@ -167,8 +169,16 @@ class GlobalUiUxAccessibilityTest {
             val toggleBounds = composeRule.onNodeWithTag("home_compact_toggle")
                 .fetchSemanticsNode().boundsInRoot
             assertTrue(
-                "home_compact_toggle height (${toggleBounds.height}) must be >= 48dp at $w",
-                toggleBounds.height >= (48f * capturedDensity) - 1f
+                "home_compact_toggle (${toggleBounds.width}x${toggleBounds.height}) must be >= 48dp at $w",
+                toggleBounds.height >= (48f * capturedDensity) - 1f &&
+                    toggleBounds.width >= (48f * capturedDensity) - 1f
+            )
+
+            val allBounds = composeRule.onNodeWithTag("home_filter_all")
+                .fetchSemanticsNode().boundsInRoot
+            assertTrue(
+                "home_filter_all height (${allBounds.height}) must be >= 48dp at $w",
+                allBounds.height >= (48f * capturedDensity) - 1f
             )
 
             composeRule.onNodeWithTag("home_lazy_column")
@@ -221,7 +231,7 @@ class GlobalUiUxAccessibilityTest {
     }
 
     @Test
-    fun `calendar screen keeps date bar and view modes clean across 320dp, 360dp, 393dp, 600dp and large font`() {
+    fun `calendar screen keeps date bar and view modes clean across widths and large font with 48dp targets`() {
         runBlocking<Unit> {
             prefsRepo.setCheckAllOnAppOpen(false)
             prefsRepo.setEnableElectricAnimations(false)
@@ -230,7 +240,7 @@ class GlobalUiUxAccessibilityTest {
         val viewModel = CalendarViewModel(repository, prefsRepo)
         var activeWidth by mutableStateOf(320.dp)
         var activeTheme by mutableStateOf(ThemeMode.DARK)
-        var activeFontScale by mutableFloatStateOf(1.35f)
+        var activeFontScale by mutableFloatStateOf(1.5f)
         var capturedDensity = 1f
 
         composeRule.setContent {
@@ -248,10 +258,12 @@ class GlobalUiUxAccessibilityTest {
         }
 
         listOf(
-            Triple(320.dp, ThemeMode.DARK, 1.35f),
+            Triple(320.dp, ThemeMode.DARK, 1.5f),
             Triple(360.dp, ThemeMode.LIGHT, 1.0f),
             Triple(393.dp, ThemeMode.SYSTEM, 1.2f),
-            Triple(600.dp, ThemeMode.DARK, 1.3f)
+            Triple(430.dp, ThemeMode.DARK, 1.3f),
+            Triple(600.dp, ThemeMode.DARK, 1.3f),
+            Triple(840.dp, ThemeMode.LIGHT, 1.2f)
         ).forEach { (w, theme, scale) ->
             composeRule.runOnIdle {
                 activeWidth = w
@@ -274,6 +286,13 @@ class GlobalUiUxAccessibilityTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("calendar_filter_all").assertIsDisplayed()
         composeRule.onNodeWithTag("calendar_filter_favorites").assertIsDisplayed()
+
+        val prevCircuitBounds = composeRule.onNodeWithTag("calendar_prev_circuit").fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "calendar_prev_circuit height (${prevCircuitBounds.height}) must be >= 48dp",
+            prevCircuitBounds.height >= (48f * capturedDensity) - 1f
+        )
+
         composeRule.onNodeWithText("Rotativos").assertExists()
         composeRule.onNodeWithText("Fijos").assertExists()
         composeRule.onNodeWithText("Sin info").assertDoesNotExist()
@@ -288,18 +307,20 @@ class GlobalUiUxAccessibilityTest {
     }
 
     @Test
-    fun `circuits screen separates primary tabs and programming subtabs cleanly across widths and themes`() {
+    fun `circuits screen separates primary tabs and programming subtabs cleanly with 48dp targets across widths and themes`() {
         runBlocking<Unit> {
             AppDatabase.seedIfEmpty(db)
         }
         val viewModel = CircuitsViewModel(context, repository, prefsRepo)
         var activeWidth by mutableStateOf(320.dp)
         var activeTheme by mutableStateOf(ThemeMode.SYSTEM)
+        var capturedDensity = 1f
 
         composeRule.setContent {
             val baseDensity = LocalDensity.current
+            capturedDensity = baseDensity.density
             CompositionLocalProvider(
-                LocalDensity provides Density(density = baseDensity.density, fontScale = 1.35f)
+                LocalDensity provides Density(density = baseDensity.density, fontScale = 1.4f)
             ) {
                 LuzIslaTheme(themeMode = activeTheme, dynamicColor = false) {
                     Box(modifier = Modifier.width(activeWidth).height(840.dp)) {
@@ -313,7 +334,9 @@ class GlobalUiUxAccessibilityTest {
             320.dp to ThemeMode.LIGHT,
             360.dp to ThemeMode.DARK,
             393.dp to ThemeMode.SYSTEM,
-            600.dp to ThemeMode.LIGHT
+            430.dp to ThemeMode.DARK,
+            600.dp to ThemeMode.LIGHT,
+            840.dp to ThemeMode.SYSTEM
         ).forEach { (w, theme) ->
             composeRule.runOnIdle {
                 activeWidth = w
@@ -350,9 +373,23 @@ class GlobalUiUxAccessibilityTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("admin_tab_cycles").assertIsDisplayed()
         composeRule.onNodeWithTag("programming_info_card").assertDoesNotExist()
+
+        val toggleBounds = composeRule.onNodeWithTag("programming_info_toggle").fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "programming_info_toggle height (${toggleBounds.height}) must be >= 48dp",
+            toggleBounds.height >= (48f * capturedDensity) - 1f
+        )
+
         composeRule.onNodeWithTag("programming_info_toggle").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("programming_info_card").assertIsDisplayed()
+
+        val closeBounds = composeRule.onNodeWithTag("programming_info_close").fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "programming_info_close height (${closeBounds.height}) must be >= 48dp",
+            closeBounds.height >= (48f * capturedDensity) - 1f
+        )
+
         composeRule.onNodeWithTag("programming_info_close").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("programming_info_card").assertDoesNotExist()
@@ -364,14 +401,16 @@ class GlobalUiUxAccessibilityTest {
     }
 
     @Test
-    fun `settings tabs stay readable within bounds at 320dp, 360dp, 393dp, 600dp with large fontScale and TalkBack semantics`() {
+    fun `settings hub and detail subscreens stay readable within bounds across widths, large fontScale and TalkBack semantics`() {
         val viewModel = SettingsViewModel(context, repository, prefsRepo)
         var activeWidth by mutableStateOf(320.dp)
         var activeTheme by mutableStateOf(ThemeMode.LIGHT)
-        var activeFontScale by mutableFloatStateOf(1.4f)
+        var activeFontScale by mutableFloatStateOf(1.5f)
         var capturedDensity = 1f
+        var backDispatcher: OnBackPressedDispatcher? = null
 
         composeRule.setContent {
+            backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
             val baseDensity = LocalDensity.current
             capturedDensity = baseDensity.density
             CompositionLocalProvider(
@@ -386,10 +425,23 @@ class GlobalUiUxAccessibilityTest {
         }
 
         val cases = listOf(
-            Triple(320.dp, ThemeMode.LIGHT, 1.4f),
+            Triple(320.dp, ThemeMode.LIGHT, 1.5f),
             Triple(360.dp, ThemeMode.DARK, 1.3f),
             Triple(393.dp, ThemeMode.SYSTEM, 1.2f),
-            Triple(600.dp, ThemeMode.DARK, 1.35f)
+            Triple(430.dp, ThemeMode.LIGHT, 1.35f),
+            Triple(600.dp, ThemeMode.DARK, 1.35f),
+            Triple(840.dp, ThemeMode.LIGHT, 1.25f)
+        )
+
+        val coreHubTags = listOf(
+            "settings_hub_appearance",
+            "settings_hub_timezone_format",
+            "settings_hub_app_status",
+            "settings_hub_data_sync",
+            "settings_hub_import_export",
+            "settings_hub_notifications",
+            "settings_hub_updates",
+            "settings_hub_about"
         )
 
         cases.forEach { (widthDp, themeMode, scale) ->
@@ -400,37 +452,50 @@ class GlobalUiUxAccessibilityTest {
             }
             composeRule.waitForIdle()
 
-            val rowNode = composeRule.onNodeWithTag("settings_primary_tab_row")
-            rowNode.assertIsDisplayed()
-            val rowBounds = rowNode.fetchSemanticsNode().boundsInRoot
+            val listNode = composeRule.onNodeWithTag("settings_hub_list")
+            listNode.assertIsDisplayed()
+            val listBounds = listNode.fetchSemanticsNode().boundsInRoot
 
-            SettingsCategoryTab.entries.forEach { tab ->
-                val tabNode = composeRule.onNodeWithTag("settings_tab_${tab.name.lowercase()}")
-                tabNode.assertIsDisplayed()
-                tabNode.assert(
-                    SemanticsMatcher("has full TalkBack contentDescription '${tab.label}'") { node ->
-                        node.config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() }
-                            .contains(tab.label)
-                    }
-                )
-                val bounds = tabNode.fetchSemanticsNode().boundsInRoot
+            coreHubTags.forEach { tag ->
+                composeRule.onNodeWithTag("settings_hub_list")
+                    .performScrollToNode(hasTestTag(tag))
+                val rowNode = composeRule.onNodeWithTag(tag)
+                rowNode.assertIsDisplayed()
+                val bounds = rowNode.fetchSemanticsNode().boundsInRoot
                 assertTrue(
-                    "Tab ${tab.name} overflowed at $widthDp with scale=$scale (${bounds.left}..${bounds.right} vs ${rowBounds.left}..${rowBounds.right})",
-                    bounds.left >= rowBounds.left - 1f && bounds.right <= rowBounds.right + 1f
+                    "Row $tag overflowed at $widthDp with scale=$scale (${bounds.left}..${bounds.right} vs ${listBounds.left}..${listBounds.right})",
+                    bounds.left >= listBounds.left - 1f && bounds.right <= listBounds.right + 1f
                 )
                 assertTrue(
-                    "Tab ${tab.name} height (${bounds.height}) must be >= 48dp at $widthDp",
+                    "Row $tag height (${bounds.height}) must be >= 48dp at $widthDp",
                     bounds.height >= (48f * capturedDensity) - 1f
                 )
             }
+            composeRule.onNodeWithTag("settings_hub_list").performScrollToIndex(0)
         }
 
-        composeRule.onNodeWithTag("settings_tab_status_time").assertIsSelected()
-        composeRule.onNodeWithTag("settings_tab_appearance").performClick()
+        // Navigate into Apariencia e interfaz detail screen and validate 48dp back button + TalkBack + switch persistence
+        composeRule.onNodeWithTag("settings_hub_appearance").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("settings_tab_appearance").assertIsSelected()
+
+        val backBtn = composeRule.onNodeWithTag("settings_back_button")
+        backBtn.assertIsDisplayed()
+        backBtn.assert(
+            SemanticsMatcher("has TalkBack back description") { node ->
+                node.config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() }
+                    .contains("Volver a Ajustes")
+            }
+        )
+        val backBounds = backBtn.fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "settings_back_button (${backBounds.width}x${backBounds.height}) must be >= 48dp",
+            backBounds.width >= (48f * capturedDensity) - 1f &&
+                backBounds.height >= (48f * capturedDensity) - 1f
+        )
+
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_programming_info_default_switch"))
         composeRule.onNodeWithTag("settings_programming_info_default_switch")
-            .performScrollTo()
             .performClick()
         composeRule.waitUntil(3_000) {
             viewModel.uiState.value.prefs.showProgrammingCategoryInfoByDefault
@@ -438,11 +503,12 @@ class GlobalUiUxAccessibilityTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("settings_programming_info_default_switch").assertIsOn()
         assertTrue(viewModel.uiState.value.prefs.showProgrammingCategoryInfoByDefault)
-        composeRule.onNodeWithTag("settings_tab_data_sync").performClick()
+
+        // Return via system back press
+        composeRule.runOnIdle {
+            backDispatcher?.onBackPressed()
+        }
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("settings_tab_data_sync").assertIsSelected()
-        composeRule.onNodeWithTag("settings_tab_notifications_app").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("settings_tab_notifications_app").assertIsSelected()
+        composeRule.onNodeWithTag("settings_hub_appearance").assertIsDisplayed()
     }
 }

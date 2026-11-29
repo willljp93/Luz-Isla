@@ -31,7 +31,8 @@ data class ElectricStatusColors(
     val onUnknownContainer: Color,
     val favorite: Color,
     val favoriteContainer: Color,
-    val onFavoriteContainer: Color
+    val onFavoriteContainer: Color,
+    val favoriteStar: Color = FavoriteStarGold
 )
 
 val LocalElectricStatusColors = staticCompositionLocalOf {
@@ -47,7 +48,8 @@ val LocalElectricStatusColors = staticCompositionLocalOf {
         onUnknownContainer = UnknownGrayOnBgLight,
         favorite = FavoriteGoldLight,
         favoriteContainer = FavoriteGoldBgLight,
-        onFavoriteContainer = FavoriteGoldOnBgLight
+        onFavoriteContainer = FavoriteGoldOnBgLight,
+        favoriteStar = FavoriteStarGold
     )
 }
 
@@ -150,7 +152,8 @@ fun LuzIslaTheme(
             onUnknownContainer = UnknownGrayOnBgDark,
             favorite = FavoriteGoldDark,
             favoriteContainer = FavoriteGoldBgDark,
-            onFavoriteContainer = FavoriteGoldOnBgDark
+            onFavoriteContainer = FavoriteGoldOnBgDark,
+            favoriteStar = FavoriteStarGold
         )
     } else {
         ElectricStatusColors(
@@ -165,7 +168,8 @@ fun LuzIslaTheme(
             onUnknownContainer = UnknownGrayOnBgLight,
             favorite = FavoriteGoldLight,
             favoriteContainer = FavoriteGoldBgLight,
-            onFavoriteContainer = FavoriteGoldOnBgLight
+            onFavoriteContainer = FavoriteGoldOnBgLight,
+            favoriteStar = FavoriteStarGold
         )
     }
 

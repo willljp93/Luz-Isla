@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -154,7 +155,10 @@ fun ImportReviewDialog(
         onDismissRequest = onDismiss,
         title = { Text("Resumen de importación") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 Text("Origen: ${s.sourceName} (v${s.displayVersion})", fontWeight = FontWeight.Bold)
                 if (generatedReadable != null) {
                     Text(
@@ -247,7 +251,10 @@ fun ModifiedJsonWarningDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text(
                     text = warning.errorMessage,
                     style = MaterialTheme.typography.bodyMedium
@@ -426,10 +433,11 @@ fun DayNightTimeDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
                         .clickable {
                             runCatching { uriHandler.openUri(SunriseSunsetService.ATTRIBUTION_URL) }
                         }
-                        .padding(vertical = 4.dp)
+                        .padding(vertical = 8.dp)
                         .testTag("solar_attribution_dialog_link")
                 ) {
                     Icon(
