@@ -229,8 +229,6 @@ fun SettingsScreen(
                                             syncIntervalHours = hrs
                                             viewModel.saveSyncSettings(syncUrlInput, autoSyncEnabled, hrs)
                                         },
-                                        onSetCheckAllOnAppOpen = viewModel::setCheckAllOnAppOpen,
-                                        onRunUnifiedCheckNow = viewModel::runUnifiedSyncCheckNow,
                                         onSaveSyncSettings = {
                                             viewModel.saveSyncSettings(syncUrlInput, autoSyncEnabled, syncIntervalHours)
                                         },
@@ -277,7 +275,9 @@ fun SettingsScreen(
                                 SettingsDestination.ABOUT -> {
                                     aboutDetailItems(
                                         state = state,
-                                        activeZone = activeZone
+                                        activeZone = activeZone,
+                                        onSetCheckAllOnAppOpen = viewModel::setCheckAllOnAppOpen,
+                                        onRunUnifiedCheckNow = viewModel::runUnifiedSyncCheckNow
                                     )
                                 }
                             }

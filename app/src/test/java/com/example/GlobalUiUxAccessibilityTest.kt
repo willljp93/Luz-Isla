@@ -55,6 +55,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -122,6 +123,7 @@ class GlobalUiUxAccessibilityTest {
         }
 
         val viewModel = HomeViewModel(context, repository, prefsRepo)
+        runBlocking { viewModel.uiState.first { !it.isLoading } }
         var activeWidth by mutableStateOf(320.dp)
         var activeTheme by mutableStateOf(ThemeMode.LIGHT)
         var activeFontScale by mutableFloatStateOf(1.5f)
@@ -223,6 +225,7 @@ class GlobalUiUxAccessibilityTest {
             AppDatabase.seedIfEmpty(db)
         }
         val viewModel = HomeViewModel(context, repository, prefsRepo)
+        runBlocking { viewModel.uiState.first { !it.isLoading } }
 
         composeRule.setContent {
             LuzIslaTheme(themeMode = ThemeMode.LIGHT, dynamicColor = false) {

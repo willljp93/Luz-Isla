@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SystemUpdate
-import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -64,7 +63,7 @@ enum class SettingsDestination(
     ),
     DATA_SYNC(
         title = "Sincronización",
-        subtitle = "Comprobación al iniciar y fuente JSON por HTTPS"
+        subtitle = "Fuente JSON por HTTPS y actualización en segundo plano"
     ),
     IMPORT_EXPORT(
         title = "Importar, exportar y respaldos",
@@ -80,7 +79,7 @@ enum class SettingsDestination(
     ),
     ABOUT(
         title = "Acerca de Luz Isla",
-        subtitle = "Estado de la app, versión, origen de horarios y aviso"
+        subtitle = "Estado de la app, comprobación unificada, origen y aviso"
     )
 }
 
@@ -119,10 +118,13 @@ fun SettingsHubContent(
             "${state.notificationSummary.monitoredCircuitCount} circuito(s) activos • ${if (p.notifyLeadMinutes == 0) "En la hora" else "${p.notifyLeadMinutes} min antes"}"
     }
 
-    val syncSubtitle = if (p.checkAllOnAppOpen) {
-        "Comprobación automática al abrir • URL HTTPS configurada"
-    } else {
-        "Comprobación manual • Fuente JSON por HTTPS"
+    val syncSubtitle = when {
+        p.autoSyncEnabled && p.syncIntervalHours == 0 ->
+            "Sincronización automática al abrir • URL HTTPS"
+        p.autoSyncEnabled ->
+            "Sincronización automática cada ${p.syncIntervalHours} h • URL HTTPS"
+        else ->
+            "Sincronización manual • Fuente JSON por HTTPS"
     }
 
     val updateBadge = if (state.updateAvailable) {
@@ -224,7 +226,6 @@ fun SettingsHubContent(
                                 updateAvailable = state.updateAvailable,
                                 updateBadge = updateBadge,
                                 latestKnownTag = p.latestKnownTag,
-                                configVersionName = p.activeConfigVersionName,
                                 onNavigate = onNavigate
                             )
                         }
@@ -265,7 +266,6 @@ fun SettingsHubContent(
                             updateAvailable = state.updateAvailable,
                             updateBadge = updateBadge,
                             latestKnownTag = p.latestKnownTag,
-                            configVersionName = p.activeConfigVersionName,
                             onNavigate = onNavigate
                         )
                     }
@@ -346,7 +346,6 @@ private fun NotificationsAndAppGroup(
     updateAvailable: Boolean,
     updateBadge: String,
     latestKnownTag: String,
-    configVersionName: String,
     onNavigate: (SettingsDestination) -> Unit
 ) {
     PreferenceSectionHeader("Avisos y aplicación")
@@ -376,8 +375,7 @@ private fun NotificationsAndAppGroup(
         PreferenceNavigationRow(
             icon = Icons.Filled.Info,
             title = "Acerca de Luz Isla",
-            subtitle = "Estado de la app • Datos v$configVersionName • Compilación #${AppVersionConfig.APP_VERSION_CODE}",
-            badgeText = "v$configVersionName",
+            subtitle = "Estado, comprobación unificada y aviso informativo",
             onClick = { onNavigate(SettingsDestination.ABOUT) },
             modifier = Modifier.testTag("settings_hub_about")
         )

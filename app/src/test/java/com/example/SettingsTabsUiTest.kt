@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -143,6 +144,19 @@ class SettingsTabsUiTest {
             )
         }
 
+        composeRule.onNodeWithTag("settings_hub_list")
+            .performScrollToNode(hasTestTag("settings_hub_about"))
+        val aboutRowTexts = composeRule.onNodeWithTag("settings_hub_about")
+            .fetchSemanticsNode()
+            .config
+            .getOrElse(SemanticsProperties.Text) { emptyList() }
+            .map { it.text }
+        val activeConfigVer = viewModel.uiState.value.prefs.activeConfigVersionName
+        assertFalse(
+            "settings_hub_about must not display version badge tag v$activeConfigVer",
+            aboutRowTexts.any { it == "v$activeConfigVer" || it.contains("Compilación #") }
+        )
+
         composeRule.runOnIdle {
             activeWidth = 840.dp
             activeTheme = ThemeMode.LIGHT
@@ -218,12 +232,14 @@ class SettingsTabsUiTest {
         composeRule.onNodeWithTag("settings_back_button").performClick()
         composeRule.waitForIdle()
 
-        // 3. Navigate to Sincronización and test BackHandler + input preservation
+        // 3. Navigate to Sincronización and test BackHandler + input preservation (Comprobación unificada moved to Acerca de)
         composeRule.onNodeWithTag("settings_hub_list")
             .performScrollToNode(hasTestTag("settings_hub_data_sync"))
         composeRule.onNodeWithTag("settings_hub_data_sync").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Comprobación unificada").assertIsDisplayed()
+        composeRule.onNodeWithText("Sincronización por URL (HTTPS)").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_check_all_now_button").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_check_all_on_open_switch").assertDoesNotExist()
 
         val customUrl = "https://example.com/custom-horarios.json"
         composeRule.onNodeWithTag("settings_detail_list")
@@ -260,7 +276,16 @@ class SettingsTabsUiTest {
             .performScrollToNode(hasTestTag("settings_notification_battery_note"))
         composeRule.onNodeWithTag("settings_notification_battery_note").assertIsDisplayed()
 
-        // 5. Return and verify Acerca de Luz Isla includes unified Estado de la aplicación
+        // 5. Return and verify Acerca de Luz Isla unifies Estado + Comprobación unificada + Datos badge below version
+        runBlocking<Unit> {
+            val activeCfgVer = viewModel.uiState.value.prefs.activeConfigVersionName
+            prefsRepo.recordUnifiedCheckSummary(
+                timestampMillis = System.currentTimeMillis(),
+                jsonStatus = "Al día ($activeCfgVer)",
+                solarStatus = "Sincronizado",
+                updateStatus = "Al día (v${com.example.domain.version.AppVersionConfig.APP_VERSION_NAME}-b${com.example.domain.version.AppVersionConfig.APP_VERSION_CODE})"
+            )
+        }
         composeRule.onNodeWithTag("settings_detail_list").performScrollToIndex(0)
         composeRule.onNodeWithTag("settings_back_button").performClick()
         composeRule.waitForIdle()
@@ -270,7 +295,30 @@ class SettingsTabsUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Acerca de Luz Isla").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_about_status_card").assertIsDisplayed()
+
+        val appVersionBounds = composeRule.onNodeWithTag("settings_about_app_version")
+            .fetchSemanticsNode().boundsInRoot
+        val dataBadgeBounds = composeRule.onNodeWithTag("settings_about_data_version_badge")
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Datos badge (top=${dataBadgeBounds.top}) must be placed below app version (bottom=${appVersionBounds.bottom})",
+            dataBadgeBounds.top >= appVersionBounds.bottom - 1f
+        )
+
         composeRule.onNodeWithText("Origen de la configuración").assertIsDisplayed()
+        composeRule.onNodeWithText("Comprobación unificada").assertIsDisplayed()
+        // Deduplication check: duplicate version string must not appear inside unified status rows
+        composeRule.onNodeWithText(
+            "Al día (v${com.example.domain.version.AppVersionConfig.APP_VERSION_NAME}-b${com.example.domain.version.AppVersionConfig.APP_VERSION_CODE})"
+        ).assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_check_all_now_button"))
+        composeRule.onNodeWithTag("settings_check_all_now_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_check_all_on_open_switch"))
+        val initialCheckAll = viewModel.uiState.value.prefs.checkAllOnAppOpen
+        composeRule.onNodeWithTag("settings_check_all_on_open_switch").performClick()
+        composeRule.waitUntil(3_000) { viewModel.uiState.value.prefs.checkAllOnAppOpen == !initialCheckAll }
         composeRule.onNodeWithTag("settings_detail_list")
             .performScrollToNode(hasText("Aviso informativo"))
         composeRule.onNodeWithText("Aviso informativo").assertIsDisplayed()

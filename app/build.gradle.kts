@@ -20,8 +20,8 @@ android {
     applicationId = "com.aistudio.luzisla.ijvapp"
     minSdk = 24
     targetSdk = 36
-    versionCode = resolvedVersionCode ?: 26112708
-    versionName = resolvedVersionName ?: "26112708.0"
+    versionCode = resolvedVersionCode ?: 26112709
+    versionName = resolvedVersionName ?: "26112709.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

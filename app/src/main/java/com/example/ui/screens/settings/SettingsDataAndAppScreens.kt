@@ -48,6 +48,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
@@ -93,76 +94,10 @@ fun LazyListScope.dataSyncDetailItems(
     onAutoSyncChange: (Boolean) -> Unit,
     syncIntervalHours: Int,
     onSyncIntervalChange: (Int) -> Unit,
-    onSetCheckAllOnAppOpen: (Boolean) -> Unit,
-    onRunUnifiedCheckNow: () -> Unit,
     onSaveSyncSettings: () -> Unit,
     onTriggerManualSync: () -> Unit
 ) {
     val p = state.prefs
-
-    item(key = "sync_unified_section") {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PreferenceSectionHeader("Comprobación unificada")
-            PreferenceGroupCard {
-                PreferenceSwitchRow(
-                    title = "Comprobar todo al abrir la app",
-                    subtitle = "Verifica configuración JSON, horarios solares y nuevas versiones al iniciar",
-                    icon = Icons.Filled.Sync,
-                    checked = p.checkAllOnAppOpen,
-                    onCheckedChange = onSetCheckAllOnAppOpen,
-                    modifier = Modifier.testTag("settings_check_all_on_open_switch")
-                )
-                PreferenceInsetDivider()
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(16.dp)
-                ) {
-                    Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            UnifiedStatusRow("Configuración JSON", p.lastUnifiedJsonStatus)
-                            UnifiedStatusRow("Horarios solares", p.lastUnifiedSolarStatus)
-                            UnifiedStatusRow("Versión de la app", p.lastUnifiedUpdateStatus)
-                            if (p.lastUnifiedCheckEpochMillis > 0L) {
-                                Text(
-                                    text = "Última comprobación: ${ScheduleEngine.formatDateTimeReadable(p.lastUnifiedCheckEpochMillis, p.use24HourFormat, activeZone)}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                    Button(
-                        onClick = onRunUnifiedCheckNow,
-                        enabled = !state.isCheckingUnified,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp)
-                            .testTag("settings_check_all_now_button")
-                    ) {
-                        if (state.isCheckingUnified) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                        } else {
-                            Icon(Icons.Filled.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
-                        }
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (state.isCheckingUnified) "Comprobando todo…" else "Comprobar todo ahora",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        }
-    }
 
     item(key = "sync_https_section") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -932,11 +867,30 @@ fun LazyListScope.updatesDetailItems(
 
 fun LazyListScope.aboutDetailItems(
     state: SettingsUiState,
-    activeZone: ZoneId
+    activeZone: ZoneId,
+    onSetCheckAllOnAppOpen: (Boolean) -> Unit,
+    onRunUnifiedCheckNow: () -> Unit
 ) {
     val p = state.prefs
     val lastTimestamp = p.activeConfigTimestampMillis.takeIf { it > 0L }
         ?: p.lastForecastUpdateEpochMillis.takeIf { it > 0L }
+
+    val jsonStatusDisplay = if (
+        p.lastUnifiedJsonStatus.startsWith("Al día (") &&
+        p.lastUnifiedJsonStatus.contains(p.activeConfigVersionName)
+    ) {
+        "Al día"
+    } else {
+        p.lastUnifiedJsonStatus
+    }
+    val updateStatusDisplay = if (
+        p.lastUnifiedUpdateStatus.startsWith("Al día (") &&
+        p.lastUnifiedUpdateStatus.contains(AppVersionConfig.APP_VERSION_NAME)
+    ) {
+        "Al día"
+    } else {
+        p.lastUnifiedUpdateStatus
+    }
 
     item(key = "about_status_and_brand_card") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -950,64 +904,70 @@ fun LazyListScope.aboutDetailItems(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxWidth()
+                    ) {
+                        IslaEmblemBadge(
+                            state = state.primaryHomeState,
+                            enableAnimation = false,
+                            size = 50.dp
+                        )
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = "Luz Isla",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "v${AppVersionConfig.APP_VERSION_NAME}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.testTag("settings_about_app_version")
+                            )
+                            Text(
+                                text = "Compilación #${AppVersionConfig.APP_VERSION_CODE}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.testTag("settings_about_data_version_badge")
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.weight(1f)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                         ) {
-                            IslaEmblemBadge(
-                                state = state.primaryHomeState,
-                                enableAnimation = false,
-                                size = 50.dp
+                            Icon(
+                                imageVector = Icons.Filled.Verified,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(15.dp)
                             )
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = "Luz Isla",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "v${AppVersionConfig.APP_VERSION_NAME}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    text = "Compilación #${AppVersionConfig.APP_VERSION_CODE}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Verified,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = "Datos v${p.activeConfigVersionName}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                            Text(
+                                text = "Datos v${p.activeConfigVersionName}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
 
@@ -1017,7 +977,7 @@ fun LazyListScope.aboutDetailItems(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.padding(12.dp)
                         ) {
                             Text(
@@ -1043,9 +1003,64 @@ fun LazyListScope.aboutDetailItems(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                modifier = Modifier.padding(vertical = 2.dp)
+                            )
+
+                            Text(
+                                text = "Comprobación unificada",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            UnifiedStatusRow("Configuración JSON", jsonStatusDisplay)
+                            UnifiedStatusRow("Horarios solares", p.lastUnifiedSolarStatus)
+                            UnifiedStatusRow("Actualizaciones de la app", updateStatusDisplay)
+                            if (p.lastUnifiedCheckEpochMillis > 0L) {
+                                Text(
+                                    text = "Última comprobación: ${ScheduleEngine.formatDateTimeReadable(p.lastUnifiedCheckEpochMillis, p.use24HourFormat, activeZone)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
+
+                    Button(
+                        onClick = onRunUnifiedCheckNow,
+                        enabled = !state.isCheckingUnified,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("settings_check_all_now_button")
+                    ) {
+                        if (state.isCheckingUnified) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Filled.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (state.isCheckingUnified) "Comprobando todo…" else "Comprobar todo ahora",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
+
+                PreferenceInsetDivider()
+
+                PreferenceSwitchRow(
+                    title = "Comprobar todo al abrir la app",
+                    subtitle = "Verifica configuración JSON, horarios solares y nuevas versiones al iniciar",
+                    icon = Icons.Filled.Sync,
+                    checked = p.checkAllOnAppOpen,
+                    onCheckedChange = onSetCheckAllOnAppOpen,
+                    modifier = Modifier.testTag("settings_check_all_on_open_switch")
+                )
             }
         }
     }
