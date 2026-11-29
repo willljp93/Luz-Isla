@@ -12,9 +12,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -39,10 +42,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -114,7 +119,6 @@ class SettingsTabsUiTest {
         val hubTags = listOf(
             "settings_hub_appearance",
             "settings_hub_timezone_format",
-            "settings_hub_app_status",
             "settings_hub_data_sync",
             "settings_hub_import_export",
             "settings_hub_notifications",
@@ -255,5 +259,120 @@ class SettingsTabsUiTest {
         composeRule.onNodeWithTag("settings_detail_list")
             .performScrollToNode(hasTestTag("settings_notification_battery_note"))
         composeRule.onNodeWithTag("settings_notification_battery_note").assertIsDisplayed()
+
+        // 5. Return and verify Acerca de Luz Isla includes unified Estado de la aplicación
+        composeRule.onNodeWithTag("settings_detail_list").performScrollToIndex(0)
+        composeRule.onNodeWithTag("settings_back_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_hub_list")
+            .performScrollToNode(hasTestTag("settings_hub_about"))
+        composeRule.onNodeWithTag("settings_hub_about").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Acerca de Luz Isla").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_about_status_card").assertIsDisplayed()
+        composeRule.onNodeWithText("Origen de la configuración").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasText("Aviso informativo"))
+        composeRule.onNodeWithText("Aviso informativo").assertIsDisplayed()
+    }
+
+    @Test
+    fun `actualizaciones permite activar y desactivar descarga directa sin abrir la web y muestra dialogo`() {
+        runBlocking<Unit> {
+            prefsRepo.saveUpdateCheckSuccess(
+                checkEpochMillis = System.currentTimeMillis(),
+                latestTag = "v99.0.0",
+                latestTitle = "Luz Isla v99.0.0",
+                latestNotes = "• Mejoras de red y estabilidad",
+                downloadUrl = "https://github.com/willljp93/Luz-Isla/releases/download/v99.0.0/LuzIsla-v99.0.0.apk",
+                releasePageUrl = "https://github.com/willljp93/Luz-Isla/releases/tag/v99.0.0",
+                apkName = "LuzIsla-v99.0.0.apk",
+                versionCode = 99999999,
+                publishedAt = "2026-11-29T00:00:00Z",
+                statusMessage = "Nueva versión disponible: v99.0.0"
+            )
+        }
+
+        composeRule.setContent {
+            LuzIslaTheme(themeMode = ThemeMode.DARK, dynamicColor = false) {
+                Box(modifier = Modifier.width(393.dp).height(840.dp)) {
+                    SettingsScreen(viewModel = viewModel)
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_hub_list")
+            .performScrollToNode(hasTestTag("settings_hub_updates"))
+        composeRule.onNodeWithTag("settings_hub_updates").performClick()
+        composeRule.waitForIdle()
+
+        // Default ON -> Descargar APK
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_download_update_button"))
+        composeRule.onNodeWithTag("settings_download_update_button").assertTextContains("Descargar APK")
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_direct_update_download_switch"))
+        composeRule.onNodeWithTag("settings_direct_update_download_switch").assertIsOn()
+
+        // Toggle OFF -> switches to Abrir en GitHub
+        composeRule.onNodeWithTag("settings_direct_update_download_switch").performClick()
+        composeRule.waitUntil(3_000) { !viewModel.uiState.value.prefs.directUpdateDownloadEnabled }
+        assertFalse(viewModel.uiState.value.prefs.directUpdateDownloadEnabled)
+        composeRule.onNodeWithTag("settings_direct_update_download_switch").assertIsOff()
+        composeRule.onNodeWithTag("settings_download_update_button").assertTextContains("Abrir en GitHub")
+
+        // Toggle back ON -> returns to Descargar APK
+        composeRule.onNodeWithTag("settings_direct_update_download_switch").performClick()
+        composeRule.waitUntil(3_000) { viewModel.uiState.value.prefs.directUpdateDownloadEnabled }
+        composeRule.onNodeWithTag("settings_download_update_button").assertTextContains("Descargar APK")
+    }
+
+    @Test
+    fun `update found dialog toggles direct download and switches primary action label`() {
+        var directEnabled by mutableStateOf(true)
+        var dismissed by mutableStateOf(false)
+        val fakeUpdate = com.example.sync.UpdateCheckResult.UpdateAvailable(
+            latestTag = "v99.0.0",
+            versionLabel = "v99.0.0",
+            remoteVersionCode = 99999999,
+            releaseTitle = "Luz Isla v99.0.0",
+            releaseNotes = "Correcciones y mejoras",
+            publishedAt = "2026-11-29T00:00:00Z",
+            releasePageUrl = "https://github.com/willljp93/Luz-Isla/releases/tag/v99.0.0",
+            preferredApkUrl = "https://github.com/willljp93/Luz-Isla/releases/download/v99.0.0/LuzIsla-v99.0.0.apk",
+            preferredApkName = "LuzIsla-v99.0.0.apk",
+            apkSizeBytes = 12L * 1024L * 1024L
+        )
+
+        composeRule.setContent {
+            LuzIslaTheme(themeMode = ThemeMode.LIGHT, dynamicColor = false) {
+                if (!dismissed) {
+                    com.example.ui.screens.settings.UpdateFoundDialog(
+                        update = fakeUpdate,
+                        directDownloadEnabled = directEnabled,
+                        onToggleDirectDownload = { directEnabled = it },
+                        onDownloadDirect = { _, _ -> },
+                        onOpenWeb = {},
+                        onDismiss = { dismissed = true }
+                    )
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("update_found_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("update_dialog_direct_download_switch").assertIsOn()
+        composeRule.onNodeWithTag("update_dialog_confirm_button").assertTextContains("Descargar APK")
+
+        composeRule.onNodeWithTag("update_dialog_direct_download_switch").performClick()
+        composeRule.waitForIdle()
+        assertFalse(directEnabled)
+        composeRule.onNodeWithTag("update_dialog_direct_download_switch").assertIsOff()
+        composeRule.onNodeWithTag("update_dialog_confirm_button").assertTextContains("Abrir en GitHub")
+
+        composeRule.onNodeWithTag("update_dialog_dismiss_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("update_found_dialog").assertDoesNotExist()
     }
 }

@@ -12,13 +12,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.AlertDialog
@@ -41,8 +44,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -477,6 +482,174 @@ fun DayNightTimeDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancelar", maxLines = 1, softWrap = false) }
+        }
+    )
+}
+
+@Composable
+fun UpdateFoundDialog(
+    update: com.example.sync.UpdateCheckResult.UpdateAvailable,
+    directDownloadEnabled: Boolean,
+    onToggleDirectDownload: (Boolean) -> Unit,
+    onDownloadDirect: (url: String, apkName: String) -> Unit,
+    onOpenWeb: (url: String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val hasDirectApk = update.preferredApkUrl.isNotBlank() &&
+        (update.preferredApkName.endsWith(".apk", ignoreCase = true) ||
+            update.preferredApkUrl.contains(".apk", ignoreCase = true))
+    val useDirect = directDownloadEnabled && hasDirectApk
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("update_found_dialog"),
+        icon = {
+            Icon(
+                imageVector = Icons.Filled.SystemUpdate,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+        },
+        title = {
+            Text(
+                text = "Actualización disponible (${update.versionLabel.ifBlank { update.latestTag }})",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+            ) {
+                if (update.releaseTitle.isNotBlank()) {
+                    Text(
+                        text = update.releaseTitle,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                if (update.releaseNotes.isNotBlank()) {
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = update.releaseNotes,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+                if (update.preferredApkName.isNotBlank()) {
+                    val sizeLabel = if (update.apkSizeBytes > 0L) {
+                        val mb = update.apkSizeBytes / (1024f * 1024f)
+                        " (${String.format("%.1f", mb)} MB)"
+                    } else {
+                        ""
+                    }
+                    Text(
+                        text = "Archivo APK: ${update.preferredApkName}$sizeLabel",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 52.dp)
+                            .clip(MaterialTheme.shapes.medium)
+                            .toggleable(
+                                value = directDownloadEnabled,
+                                onValueChange = onToggleDirectDownload,
+                                role = Role.Switch
+                            )
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .testTag("update_dialog_direct_download_switch")
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = "Descargar sin abrir la web",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = if (directDownloadEnabled) {
+                                    "Descarga directa del APK en Descargas"
+                                } else {
+                                    "Abrir página de GitHub en el navegador"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(checked = directDownloadEnabled, onCheckedChange = null)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (useDirect) {
+                        onDownloadDirect(
+                            update.preferredApkUrl,
+                            update.preferredApkName.ifBlank { "LuzIsla-${update.latestTag}.apk" }
+                        )
+                    } else {
+                        val url = if (directDownloadEnabled && update.preferredApkUrl.isNotBlank()) {
+                            update.preferredApkUrl
+                        } else {
+                            update.releasePageUrl
+                        }
+                        onOpenWeb(url)
+                    }
+                    onDismiss()
+                },
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("update_dialog_confirm_button")
+            ) {
+                Icon(
+                    imageVector = if (useDirect) Icons.Filled.Download else Icons.AutoMirrored.Filled.OpenInNew,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (useDirect) "Descargar APK" else "Abrir en GitHub",
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("update_dialog_dismiss_button")
+            ) {
+                Text("Cerrar", maxLines = 1, softWrap = false)
+            }
         }
     )
 }

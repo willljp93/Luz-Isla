@@ -44,6 +44,8 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -55,10 +57,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
@@ -107,6 +112,12 @@ fun HomeScreen(
         Instant.ofEpochMilli(state.nowMillis).atZone(state.zoneId)
     }
     var shareMenuExpanded by remember { mutableStateOf(false) }
+    var dismissedSyncErrorMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(state.hasSyncError, state.syncStatusMessage) {
+        if (!state.hasSyncError) {
+            dismissedSyncErrorMessage = null
+        }
+    }
 
     val electricPulse = if (state.enableElectricAnimations) {
         val transition = rememberInfiniteTransition(label = "electric_status_pulse")
@@ -360,22 +371,6 @@ fun HomeScreen(
                 }
             }
 
-            if (!state.isLoading && state.hasSyncError && state.syncStatusMessage.isNotBlank()) {
-                item(key = "home_sync_notice") {
-                    StateNoticeCard(
-                        icon = Icons.Filled.CloudOff,
-                        title = "Estado de sincronización",
-                        subtitle = state.syncStatusMessage,
-                        containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f),
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        iconTint = MaterialTheme.colorScheme.error,
-                        borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.35f),
-                        centered = false,
-                        testTag = "home_sync_error_banner"
-                    )
-                }
-            }
-
             item(key = "home_controls_panel") {
                 Surface(
                     shape = MaterialTheme.shapes.medium,
@@ -552,6 +547,55 @@ fun HomeScreen(
             onOpenInCalendar = { code ->
                 viewModel.closeCircuitDetail()
                 onOpenInCalendar(code)
+            }
+        )
+    }
+
+    if (!state.isLoading &&
+        state.hasSyncError &&
+        state.syncStatusMessage.isNotBlank() &&
+        dismissedSyncErrorMessage != state.syncStatusMessage
+    ) {
+        AlertDialog(
+            onDismissRequest = { dismissedSyncErrorMessage = state.syncStatusMessage },
+            modifier = Modifier.testTag("home_sync_error_dialog"),
+            icon = {
+                Icon(
+                    imageVector = Icons.Filled.CloudOff,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = {
+                Text(
+                    text = "Error de conexión o sincronización",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = state.syncStatusMessage,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Se mantienen disponibles los últimos horarios guardados en el dispositivo.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { dismissedSyncErrorMessage = state.syncStatusMessage },
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("home_sync_error_close_button")
+                ) {
+                    Text("Cerrar", maxLines = 1, softWrap = false)
+                }
             }
         )
     }

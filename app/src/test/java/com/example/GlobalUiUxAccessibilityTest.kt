@@ -150,6 +150,22 @@ class GlobalUiUxAccessibilityTest {
             Triple(840.dp, ThemeMode.LIGHT, 1.2f)
         )
 
+        // Verify network/sync error appears as a dismissible pop-up instead of an inline banner
+        composeRule.waitUntil(3_000) { !viewModel.uiState.value.isLoading }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_sync_error_banner").assertDoesNotExist()
+        composeRule.onNodeWithTag("home_sync_error_dialog").assertIsDisplayed()
+        composeRule.onNodeWithText("Error de conexión al sincronizar").assertIsDisplayed()
+        val closePopupBounds = composeRule.onNodeWithTag("home_sync_error_close_button")
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "home_sync_error_close_button height (${closePopupBounds.height}) must be >= 48dp",
+            closePopupBounds.height >= (48f * capturedDensity) - 1f
+        )
+        composeRule.onNodeWithTag("home_sync_error_close_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_sync_error_dialog").assertDoesNotExist()
+
         configs.forEach { (w, theme, scale) ->
             composeRule.runOnIdle {
                 activeWidth = w
@@ -159,9 +175,6 @@ class GlobalUiUxAccessibilityTest {
             composeRule.waitUntil(3_000) { !viewModel.uiState.value.isLoading }
             composeRule.waitForIdle()
             composeRule.onNodeWithText("Luz Isla").assertIsDisplayed()
-            composeRule.onNodeWithTag("home_lazy_column")
-                .performScrollToNode(hasTestTag("home_sync_error_banner"))
-            composeRule.onNodeWithTag("home_sync_error_banner").assertIsDisplayed()
             composeRule.onNodeWithTag("home_lazy_column")
                 .performScrollToNode(hasTestTag("home_compact_toggle"))
             composeRule.onNodeWithTag("home_compact_toggle").assertIsDisplayed()
@@ -436,7 +449,6 @@ class GlobalUiUxAccessibilityTest {
         val coreHubTags = listOf(
             "settings_hub_appearance",
             "settings_hub_timezone_format",
-            "settings_hub_app_status",
             "settings_hub_data_sync",
             "settings_hub_import_export",
             "settings_hub_notifications",

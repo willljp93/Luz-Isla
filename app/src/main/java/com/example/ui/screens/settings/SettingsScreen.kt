@@ -213,13 +213,6 @@ fun SettingsScreen(
                                     )
                                 }
 
-                                SettingsDestination.APP_STATUS -> {
-                                    appStatusDetailItems(
-                                        prefs = p,
-                                        activeZone = activeZone
-                                    )
-                                }
-
                                 SettingsDestination.DATA_SYNC -> {
                                     dataSyncDetailItems(
                                         state = state,
@@ -275,12 +268,17 @@ fun SettingsScreen(
                                         state = state,
                                         activeZone = activeZone,
                                         onCheckUpdatesNow = viewModel::checkAppUpdatesNow,
+                                        onSetDirectUpdateDownload = viewModel::setDirectUpdateDownloadEnabled,
+                                        onDownloadApkDirect = viewModel::downloadUpdateApkDirect,
                                         onOpenExternalUrl = viewModel::openExternalUrl
                                     )
                                 }
 
                                 SettingsDestination.ABOUT -> {
-                                    aboutDetailItems(state = state)
+                                    aboutDetailItems(
+                                        state = state,
+                                        activeZone = activeZone
+                                    )
                                 }
                             }
                         }
@@ -359,6 +357,17 @@ fun SettingsScreen(
                 showDayNightDialog = false
             },
             onDismiss = { showDayNightDialog = false }
+        )
+    }
+
+    state.pendingUpdateAvailable?.let { updateResult ->
+        UpdateFoundDialog(
+            update = updateResult,
+            directDownloadEnabled = p.directUpdateDownloadEnabled,
+            onToggleDirectDownload = viewModel::setDirectUpdateDownloadEnabled,
+            onDownloadDirect = viewModel::downloadUpdateApkDirect,
+            onOpenWeb = viewModel::openExternalUrl,
+            onDismiss = viewModel::dismissPendingUpdateDialog
         )
     }
 }

@@ -62,10 +62,6 @@ enum class SettingsDestination(
         title = "Zona horaria y formato",
         subtitle = "Huso horario GMT/IANA y reloj de 12 h o 24 h"
     ),
-    APP_STATUS(
-        title = "Estado de la aplicación",
-        subtitle = "Versión instalada, datos activos y origen de horarios"
-    ),
     DATA_SYNC(
         title = "Sincronización",
         subtitle = "Comprobación al iniciar y fuente JSON por HTTPS"
@@ -84,7 +80,7 @@ enum class SettingsDestination(
     ),
     ABOUT(
         title = "Acerca de Luz Isla",
-        subtitle = "Información general, aviso y origen de la programación"
+        subtitle = "Estado de la app, versión, origen de horarios y aviso"
     )
 }
 
@@ -217,10 +213,9 @@ fun SettingsHubContent(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            TimeAndStatusGroup(
+                            TimeAndFormatGroup(
                                 tzLabel = tzLabel,
                                 formatLabel = formatLabel,
-                                configVersionName = p.activeConfigVersionName,
                                 onNavigate = onNavigate
                             )
                             Spacer(modifier = Modifier.size(6.dp))
@@ -229,6 +224,7 @@ fun SettingsHubContent(
                                 updateAvailable = state.updateAvailable,
                                 updateBadge = updateBadge,
                                 latestKnownTag = p.latestKnownTag,
+                                configVersionName = p.activeConfigVersionName,
                                 onNavigate = onNavigate
                             )
                         }
@@ -246,10 +242,9 @@ fun SettingsHubContent(
                 }
                 item(key = "settings_hub_group_time_status") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TimeAndStatusGroup(
+                        TimeAndFormatGroup(
                             tzLabel = tzLabel,
                             formatLabel = formatLabel,
-                            configVersionName = p.activeConfigVersionName,
                             onNavigate = onNavigate
                         )
                     }
@@ -270,6 +265,7 @@ fun SettingsHubContent(
                             updateAvailable = state.updateAvailable,
                             updateBadge = updateBadge,
                             latestKnownTag = p.latestKnownTag,
+                            configVersionName = p.activeConfigVersionName,
                             onNavigate = onNavigate
                         )
                     }
@@ -299,13 +295,12 @@ private fun PersonalizationGroup(
 }
 
 @Composable
-private fun TimeAndStatusGroup(
+private fun TimeAndFormatGroup(
     tzLabel: String,
     formatLabel: String,
-    configVersionName: String,
     onNavigate: (SettingsDestination) -> Unit
 ) {
-    PreferenceSectionHeader("Hora y estado")
+    PreferenceSectionHeader("Hora y formato")
     PreferenceGroupCard {
         PreferenceNavigationRow(
             icon = Icons.Filled.Schedule,
@@ -314,15 +309,6 @@ private fun TimeAndStatusGroup(
             badgeText = formatLabel,
             onClick = { onNavigate(SettingsDestination.TIMEZONE_FORMAT) },
             modifier = Modifier.testTag("settings_hub_timezone_format")
-        )
-        PreferenceInsetDivider()
-        PreferenceNavigationRow(
-            icon = Icons.Filled.Verified,
-            title = "Estado de la aplicación",
-            subtitle = "Luz Isla v${AppVersionConfig.APP_VERSION_NAME} • Configuración v$configVersionName",
-            badgeText = "v$configVersionName",
-            onClick = { onNavigate(SettingsDestination.APP_STATUS) },
-            modifier = Modifier.testTag("settings_hub_app_status")
         )
     }
 }
@@ -360,6 +346,7 @@ private fun NotificationsAndAppGroup(
     updateAvailable: Boolean,
     updateBadge: String,
     latestKnownTag: String,
+    configVersionName: String,
     onNavigate: (SettingsDestination) -> Unit
 ) {
     PreferenceSectionHeader("Avisos y aplicación")
@@ -389,7 +376,8 @@ private fun NotificationsAndAppGroup(
         PreferenceNavigationRow(
             icon = Icons.Filled.Info,
             title = "Acerca de Luz Isla",
-            subtitle = "Compilación #${AppVersionConfig.APP_VERSION_CODE} • Aviso sobre horarios programados",
+            subtitle = "Estado de la app • Datos v$configVersionName • Compilación #${AppVersionConfig.APP_VERSION_CODE}",
+            badgeText = "v$configVersionName",
             onClick = { onNavigate(SettingsDestination.ABOUT) },
             modifier = Modifier.testTag("settings_hub_about")
         )

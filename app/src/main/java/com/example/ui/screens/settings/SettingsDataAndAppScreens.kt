@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
@@ -40,6 +41,7 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Update
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
@@ -53,6 +55,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -642,6 +645,8 @@ fun LazyListScope.updatesDetailItems(
     state: SettingsUiState,
     activeZone: ZoneId,
     onCheckUpdatesNow: () -> Unit,
+    onSetDirectUpdateDownload: (Boolean) -> Unit,
+    onDownloadApkDirect: (String, String) -> Unit,
     onOpenExternalUrl: (String) -> Unit
 ) {
     val p = state.prefs
@@ -758,6 +763,12 @@ fun LazyListScope.updatesDetailItems(
                         }
                     }
 
+                    val hasDirectApk = state.updateAvailable &&
+                        p.latestKnownDownloadUrl.isNotBlank() &&
+                        (p.latestKnownApkName.endsWith(".apk", ignoreCase = true) ||
+                            p.latestKnownDownloadUrl.contains(".apk", ignoreCase = true))
+                    val targetReleasePage = p.latestKnownReleasePageUrl.ifBlank { AppUpdateService.GITHUB_RELEASES_URL }
+
                     SettingsResponsiveButtonPair(
                         first = { btnMod ->
                             OutlinedButton(
@@ -782,29 +793,75 @@ fun LazyListScope.updatesDetailItems(
                             }
                         },
                         second = { btnMod ->
-                            val targetDownloadUrl = if (state.updateAvailable && p.latestKnownDownloadUrl.isNotBlank()) {
-                                p.latestKnownDownloadUrl
+                            val useDirectDownload = hasDirectApk && p.directUpdateDownloadEnabled
+                            val targetOpenUrl = if (state.updateAvailable && p.latestKnownDownloadUrl.isNotBlank()) {
+                                if (p.directUpdateDownloadEnabled) p.latestKnownDownloadUrl else targetReleasePage
                             } else {
-                                p.latestKnownReleasePageUrl.ifBlank { AppUpdateService.GITHUB_RELEASES_URL }
+                                targetReleasePage
                             }
                             Button(
-                                onClick = { onOpenExternalUrl(targetDownloadUrl) },
+                                onClick = {
+                                    if (useDirectDownload) {
+                                        onDownloadApkDirect(
+                                            p.latestKnownDownloadUrl,
+                                            p.latestKnownApkName.ifBlank { "LuzIsla-${p.latestKnownTag}.apk" }
+                                        )
+                                    } else {
+                                        onOpenExternalUrl(targetOpenUrl)
+                                    }
+                                },
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                                 modifier = btnMod
                                     .defaultMinSize(minHeight = 48.dp)
                                     .testTag("settings_download_update_button")
                             ) {
-                                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(
+                                    imageVector = if (useDirectDownload) Icons.Filled.Download else Icons.AutoMirrored.Filled.OpenInNew,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = if (state.updateAvailable) "Actualizar" else "Ver Releases",
+                                    text = when {
+                                        useDirectDownload -> "Descargar APK"
+                                        state.updateAvailable -> "Abrir en GitHub"
+                                        else -> "Ver Releases"
+                                    },
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
                     )
+
+                    if (hasDirectApk && p.directUpdateDownloadEnabled) {
+                        TextButton(
+                            onClick = { onOpenExternalUrl(targetReleasePage) },
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("settings_open_release_web_button")
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Ver página de la versión en GitHub")
+                        }
+                    }
                 }
+
+                PreferenceInsetDivider()
+
+                PreferenceSwitchRow(
+                    title = "Descarga directa sin abrir la web",
+                    subtitle = if (p.directUpdateDownloadEnabled) {
+                        "Descarga el APK directamente en Descargas al encontrar una actualización en GitHub."
+                    } else {
+                        "Abre la página de GitHub Releases en el navegador al actualizar."
+                    },
+                    icon = Icons.Filled.Download,
+                    checked = p.directUpdateDownloadEnabled,
+                    onCheckedChange = onSetDirectUpdateDownload,
+                    modifier = Modifier.testTag("settings_direct_update_download_switch")
+                )
             }
         }
     }
@@ -874,80 +931,163 @@ fun LazyListScope.updatesDetailItems(
 }
 
 fun LazyListScope.aboutDetailItems(
-    state: SettingsUiState
+    state: SettingsUiState,
+    activeZone: ZoneId
 ) {
     val p = state.prefs
-    item(key = "about_brand_card") {
-        PreferenceGroupCard {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.padding(16.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    IslaEmblemBadge(
-                        state = state.primaryHomeState,
-                        enableAnimation = false,
-                        size = 56.dp
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "Luz Isla",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Versión v${AppVersionConfig.APP_VERSION_NAME} (Compilación ${AppVersionConfig.APP_VERSION_CODE})",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "Configuración activa: v${p.activeConfigVersionName}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+    val lastTimestamp = p.activeConfigTimestampMillis.takeIf { it > 0L }
+        ?: p.lastForecastUpdateEpochMillis.takeIf { it > 0L }
 
-                PreferenceInsetDivider(modifier = Modifier.padding(horizontal = 0.dp))
-
-                Text(
-                    text = "Aviso informativo",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Esta aplicación NO es una aplicación oficial de la Empresa Eléctrica ni realiza mediciones en tiempo real de la red. Todos los estados mostrados corresponden a horarios y reglas programadas configuradas localmente o sincronizadas mediante archivo JSON.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier.fillMaxWidth()
+    item(key = "about_status_and_brand_card") {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PreferenceSectionHeader("Estado de la aplicación")
+            PreferenceGroupCard {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .padding(16.dp)
+                        .testTag("settings_about_status_card")
                 ) {
                     Row(
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(12.dp)
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Info,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .padding(top = 2.dp)
-                                .size(18.dp)
-                        )
-                        Text(
-                            text = "Origen actual: ${p.activeConfigSource}. Puedes exportar respaldos o validar integridad SHA-256 desde la sección Importar, exportar y respaldos.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            IslaEmblemBadge(
+                                state = state.primaryHomeState,
+                                enableAnimation = false,
+                                size = 50.dp
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "Luz Isla",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "v${AppVersionConfig.APP_VERSION_NAME}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "Compilación #${AppVersionConfig.APP_VERSION_CODE}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Verified,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "Datos v${p.activeConfigVersionName}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(12.dp)
+                        ) {
+                            Text(
+                                text = "Origen de la configuración",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = p.activeConfigSource,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            if (lastTimestamp != null) {
+                                Text(
+                                    text = "Actualizado: ${ScheduleEngine.formatDateTimeReadable(lastTimestamp, p.use24HourFormat, activeZone)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                text = "Zona horaria aplicada: ${ScheduleEngine.formatReadableZoneTitle(activeZone)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    item(key = "about_disclaimer_card") {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PreferenceSectionHeader("Aviso informativo")
+            PreferenceGroupCard {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(16.dp)
+                ) {
+                    Text(
+                        text = "Esta aplicación NO es una aplicación oficial de la Empresa Eléctrica ni realiza mediciones en tiempo real de la red. Todos los estados mostrados corresponden a horarios y reglas programadas configuradas localmente o sincronizadas mediante archivo JSON.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Info,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .padding(top = 2.dp)
+                                    .size(18.dp)
+                            )
+                            Text(
+                                text = "Puedes exportar respaldos, validar integridad SHA-256 o restaurar copias locales desde Datos y sincronización.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }

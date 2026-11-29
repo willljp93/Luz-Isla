@@ -1,8 +1,10 @@
 package com.example.ui.screens.settings
 
+import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Environment
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -81,6 +83,7 @@ data class SettingsUiState(
     val exportBundle: ExportBundle? = null,
     val pendingImport: PendingImportReview? = null,
     val pendingModifiedImportWarning: PendingModifiedImportWarning? = null,
+    val pendingUpdateAvailable: UpdateCheckResult.UpdateAvailable? = null,
     val feedbackMessage: String? = null
 )
 
@@ -104,6 +107,7 @@ class SettingsViewModel(
     private val exportBundle = MutableStateFlow<ExportBundle?>(null)
     private val pendingImport = MutableStateFlow<PendingImportReview?>(null)
     private val pendingModifiedImportWarning = MutableStateFlow<PendingModifiedImportWarning?>(null)
+    private val pendingUpdateAvailable = MutableStateFlow<UpdateCheckResult.UpdateAvailable?>(null)
     private val feedbackMessage = MutableStateFlow<String?>(null)
 
     private val syncManager = HttpsSyncManager(repository, prefsRepo, appContext = appContext)
@@ -130,9 +134,10 @@ class SettingsViewModel(
 
     private val importFlow = combine(
         pendingImport,
-        pendingModifiedImportWarning
-    ) { review, modifiedWarning ->
-        review to modifiedWarning
+        pendingModifiedImportWarning,
+        pendingUpdateAvailable
+    ) { review, modifiedWarning, updateDialog ->
+        Triple(review, modifiedWarning, updateDialog)
     }
 
     val uiState: StateFlow<SettingsUiState> = combine(
@@ -175,6 +180,7 @@ class SettingsViewModel(
             exportBundle = export,
             pendingImport = importState.first,
             pendingModifiedImportWarning = importState.second,
+            pendingUpdateAvailable = importState.third,
             feedbackMessage = msg
         )
     }.stateIn(
@@ -344,6 +350,16 @@ class SettingsViewModel(
         }
     }
 
+    fun setDirectUpdateDownloadEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setDirectUpdateDownloadEnabled(enabled)
+        }
+    }
+
+    fun dismissPendingUpdateDialog() {
+        pendingUpdateAvailable.value = null
+    }
+
     fun checkAppUpdatesNow() {
         viewModelScope.launch {
             isCheckingUpdates.value = true
@@ -351,6 +367,9 @@ class SettingsViewModel(
                 appUpdateService.checkForUpdates(force = true)
             } finally {
                 isCheckingUpdates.value = false
+            }
+            if (result is UpdateCheckResult.UpdateAvailable) {
+                pendingUpdateAvailable.value = result
             }
             feedbackMessage.value = when (result) {
                 is UpdateCheckResult.UpdateAvailable ->
@@ -362,6 +381,51 @@ class SettingsViewModel(
                 is UpdateCheckResult.CheckFailed ->
                     result.reason
             }
+        }
+    }
+
+    fun downloadUpdateApkDirect(url: String, apkName: String) {
+        val cleanUrl = url.trim()
+        if (!cleanUrl.startsWith("https://", ignoreCase = true)) {
+            feedbackMessage.value = "El enlace de descarga no es válido."
+            return
+        }
+        val looksLikeApk = apkName.endsWith(".apk", ignoreCase = true) ||
+            cleanUrl.contains(".apk", ignoreCase = true)
+        if (!looksLikeApk) {
+            openExternalUrl(cleanUrl)
+            return
+        }
+
+        val safeFileName = apkName.trim()
+            .ifBlank { cleanUrl.substringAfterLast('/').substringBefore('?').ifBlank { "LuzIsla-update.apk" } }
+            .replace(Regex("[^a-zA-Z0-9._-]"), "_")
+            .let { if (it.endsWith(".apk", ignoreCase = true)) it else "$it.apk" }
+
+        val started = runCatching {
+            val dm = appContext.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
+                ?: return@runCatching false
+            val request = DownloadManager.Request(Uri.parse(cleanUrl)).apply {
+                setTitle("Luz Isla • $safeFileName")
+                setDescription("Descargando actualización desde GitHub")
+                setMimeType("application/vnd.android.package-archive")
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                setAllowedOverMetered(true)
+                setAllowedOverRoaming(true)
+                try {
+                    setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, safeFileName)
+                } catch (_: Throwable) {
+                    setDestinationInExternalFilesDir(appContext, Environment.DIRECTORY_DOWNLOADS, safeFileName)
+                }
+            }
+            dm.enqueue(request)
+            true
+        }.getOrDefault(false)
+
+        feedbackMessage.value = if (started) {
+            "Descarga directa iniciada en Descargas: $safeFileName"
+        } else {
+            "No se pudo iniciar la descarga directa en este dispositivo."
         }
     }
 

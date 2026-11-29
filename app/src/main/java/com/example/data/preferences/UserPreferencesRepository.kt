@@ -82,6 +82,7 @@ data class UserPreferences(
     val latestKnownVersionCode: Int = 0,
     val latestKnownPublishedAt: String = "",
     val latestKnownStatus: String = "Sin comprobar actualizaciones",
+    val directUpdateDownloadEnabled: Boolean = true,
     val widgetCircuitMap: Map<Int, String> = emptyMap(),
     val widgetCardStyle: WidgetCardStyle = WidgetCardStyle.SYSTEM,
     val widgetStyleMap: Map<Int, WidgetCardStyle> = emptyMap()
@@ -151,6 +152,7 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         val LATEST_KNOWN_VERSION_CODE = intPreferencesKey("latest_known_version_code")
         val LATEST_KNOWN_PUBLISHED_AT = stringPreferencesKey("latest_known_published_at")
         val LATEST_KNOWN_STATUS = stringPreferencesKey("latest_known_status")
+        val DIRECT_UPDATE_DOWNLOAD_ENABLED = booleanPreferencesKey("direct_update_download_enabled")
         val WIDGET_CIRCUIT_MAP = stringPreferencesKey("widget_circuit_map")
         val WIDGET_CARD_STYLE = stringPreferencesKey("widget_card_style")
         val WIDGET_STYLE_MAP = stringPreferencesKey("widget_style_map")
@@ -253,6 +255,7 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
             latestKnownVersionCode = prefs[Keys.LATEST_KNOWN_VERSION_CODE] ?: 0,
             latestKnownPublishedAt = prefs[Keys.LATEST_KNOWN_PUBLISHED_AT].orEmpty(),
             latestKnownStatus = prefs[Keys.LATEST_KNOWN_STATUS] ?: "Sin comprobar actualizaciones",
+            directUpdateDownloadEnabled = prefs[Keys.DIRECT_UPDATE_DOWNLOAD_ENABLED] ?: true,
             widgetCircuitMap = parsedWidgetMap,
             widgetCardStyle = parsedGlobalWidgetStyle,
             widgetStyleMap = parsedWidgetStyleMap
@@ -395,6 +398,10 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
             it[Keys.LAST_UPDATE_CHECK_MILLIS] = checkEpochMillis
             it[Keys.LATEST_KNOWN_STATUS] = statusMessage
         }
+    }
+
+    suspend fun setDirectUpdateDownloadEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.DIRECT_UPDATE_DOWNLOAD_ENABLED] = enabled }
     }
 
     suspend fun setEnableElectricAnimations(enabled: Boolean) {
