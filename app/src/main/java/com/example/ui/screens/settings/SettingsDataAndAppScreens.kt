@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PowerOff
 import androidx.compose.material.icons.filled.RestartAlt
@@ -587,6 +588,10 @@ fun LazyListScope.updatesDetailItems(
     val p = state.prefs
 
     item(key = "updates_main_group") {
+        val supportedAbis = remember { Build.SUPPORTED_ABIS?.toList().orEmpty() }
+        val primaryAbiTag = remember(supportedAbis) { AppUpdateService.detectDeviceAbiTag(supportedAbis) }
+        val compatibleAbis = remember(supportedAbis) { AppUpdateService.compatibleAbiTagsForDevice(supportedAbis) }
+        val secondaryAbis = remember(compatibleAbis, primaryAbiTag) { compatibleAbis.filterNot { it == primaryAbiTag } }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PreferenceSectionHeader("Actualizaciones de la aplicación")
             PreferenceGroupCard {
@@ -598,13 +603,16 @@ fun LazyListScope.updatesDetailItems(
                         text = "Versión instalada: v${AppVersionConfig.APP_VERSION_NAME}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        softWrap = true
+                        softWrap = true,
+                        modifier = Modifier.testTag("settings_updates_installed_version")
                     )
                     Text(
                         text = "Código interno: ${AppVersionConfig.APP_VERSION_CODE}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    val normalizedFoundVersion = AppUpdateService.normalizeVersionLabel(p.latestKnownTag)
+                    val displayStatus = AppUpdateService.formatUpdateStatusForDisplay(p.latestKnownStatus)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -616,13 +624,14 @@ fun LazyListScope.updatesDetailItems(
                                 MaterialTheme.colorScheme.primaryContainer
                             } else {
                                 MaterialTheme.colorScheme.surfaceContainerHighest
-                            }
+                            },
+                            modifier = Modifier.testTag("settings_updates_status_badge")
                         ) {
                             Text(
                                 text = if (state.updateAvailable) {
-                                    "Disponible ${AppUpdateService.normalizeVersionLabel(p.latestKnownTag)}"
+                                    "Disponible $normalizedFoundVersion"
                                 } else {
-                                    "Al día • v${AppVersionConfig.APP_VERSION_NAME}"
+                                    "Al día"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
@@ -636,9 +645,9 @@ fun LazyListScope.updatesDetailItems(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
-                        if (p.latestKnownStatus.isNotBlank()) {
+                        if (displayStatus.isNotBlank()) {
                             Text(
-                                text = p.latestKnownStatus,
+                                text = displayStatus,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (state.updateAvailable) {
                                     MaterialTheme.colorScheme.primary
@@ -651,6 +660,69 @@ fun LazyListScope.updatesDetailItems(
                         }
                     }
 
+                    // Device CPU architecture recommendation tag
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    modifier = Modifier.testTag("settings_device_abi_tag")
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Memory,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = "Arquitectura: $primaryAbiTag",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "APK sugerida: $primaryAbiTag",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.align(Alignment.CenterVertically)
+                                )
+                            }
+                            Text(
+                                text = if (secondaryAbis.isNotEmpty()) {
+                                    "Descarga e instala la variante $primaryAbiTag (también compatible: ${secondaryAbis.joinToString(", ")})."
+                                } else {
+                                    "Descarga e instala la variante $primaryAbiTag para tu dispositivo."
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                softWrap = true
+                            )
+                        }
+                    }
+
                     if (p.lastUpdateCheckEpochMillis > 0L) {
                         Text(
                             text = "Última comprobación: ${ScheduleEngine.formatDateTimeReadable(p.lastUpdateCheckEpochMillis, p.use24HourFormat, activeZone)}",
@@ -659,11 +731,12 @@ fun LazyListScope.updatesDetailItems(
                         )
                     }
 
-                    val cleanReleaseTitle = AppUpdateService.formatReleaseNotesForDisplay(
-                        p.latestKnownTitle.ifBlank { p.latestKnownTag }
-                    )
+                    val cleanReleaseTitle = AppUpdateService.formatReleaseNotesForDisplay(p.latestKnownTitle)
+                    val titleJustRepeatsVersion = cleanReleaseTitle.isBlank() ||
+                        (normalizedFoundVersion.isNotBlank() && cleanReleaseTitle.contains(normalizedFoundVersion, ignoreCase = true)) ||
+                        (p.latestKnownTag.isNotBlank() && cleanReleaseTitle.contains(p.latestKnownTag, ignoreCase = true))
                     val cleanReleaseNotes = AppUpdateService.formatReleaseNotesForDisplay(p.latestKnownNotes)
-                    if (state.updateAvailable && cleanReleaseNotes.isNotBlank()) {
+                    if (state.updateAvailable && (cleanReleaseNotes.isNotBlank() || p.latestKnownApkName.isNotBlank())) {
                         Surface(
                             shape = MaterialTheme.shapes.medium,
                             color = MaterialTheme.colorScheme.surfaceContainer,
@@ -674,22 +747,25 @@ fun LazyListScope.updatesDetailItems(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
-                                    text = cleanReleaseTitle.ifBlank { p.latestKnownTag },
+                                    text = if (titleJustRepeatsVersion) "Novedades de la actualización" else cleanReleaseTitle,
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
                                     softWrap = true
                                 )
-                                Text(
-                                    text = cleanReleaseNotes,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 6,
-                                    softWrap = true,
-                                    overflow = TextOverflow.Ellipsis,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                if (p.latestKnownApkName.isNotBlank()) {
+                                if (cleanReleaseNotes.isNotBlank()) {
                                     Text(
-                                        text = "Archivo recomendado: ${p.latestKnownApkName}",
+                                        text = cleanReleaseNotes,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 6,
+                                        softWrap = true,
+                                        overflow = TextOverflow.Ellipsis,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (p.latestKnownApkName.isNotBlank()) {
+                                    val detectedVariant = AppUpdateService.extractApkVariantTag(p.latestKnownApkName, primaryAbiTag)
+                                    Text(
+                                        text = "Paquete APK compatible: $detectedVariant",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary
                                     )

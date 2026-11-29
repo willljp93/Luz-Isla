@@ -20,6 +20,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -48,6 +49,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -355,6 +357,20 @@ class SettingsTabsUiTest {
         composeRule.onNodeWithTag("settings_hub_updates").performClick()
         composeRule.waitForIdle()
 
+        // Deduplication check: installed version and found version must appear only ONCE, and ABI tag must be displayed
+        val installedVer = com.example.domain.version.AppVersionConfig.APP_VERSION_NAME
+        assertEquals(
+            "Installed version v$installedVer must be displayed only once",
+            1,
+            composeRule.onAllNodesWithText("v$installedVer", substring = true).fetchSemanticsNodes().size
+        )
+        assertEquals(
+            "Found version v99.0.0 must be displayed only once",
+            1,
+            composeRule.onAllNodesWithText("v99.0.0", substring = true).fetchSemanticsNodes().size
+        )
+        composeRule.onNodeWithTag("settings_device_abi_tag").assertIsDisplayed()
+
         // Default ON -> Descargar APK
         composeRule.onNodeWithTag("settings_detail_list")
             .performScrollToNode(hasTestTag("settings_download_update_button"))
@@ -410,6 +426,13 @@ class SettingsTabsUiTest {
 
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("update_found_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("update_dialog_version_tag").assertIsDisplayed()
+        composeRule.onNodeWithTag("update_dialog_abi_tag").assertIsDisplayed()
+        assertEquals(
+            "Dialog should show found version v99.0.0 only once",
+            1,
+            composeRule.onAllNodesWithText("v99.0.0", substring = true).fetchSemanticsNodes().size
+        )
         composeRule.onNodeWithTag("update_dialog_direct_download_switch").assertIsOn()
         composeRule.onNodeWithTag("update_dialog_confirm_button").assertTextContains("Descargar APK")
 

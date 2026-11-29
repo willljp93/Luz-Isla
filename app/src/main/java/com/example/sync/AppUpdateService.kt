@@ -193,9 +193,9 @@ class AppUpdateService(
             )
 
             val status = if (isNewer) {
-                "Nueva versión disponible: ${release.tagName}"
+                "Nueva versión disponible en GitHub"
             } else {
-                "Estás usando la última versión (${release.tagName})"
+                "Estás usando la última versión"
             }
 
             prefsRepo.saveUpdateCheckSuccess(
@@ -417,6 +417,59 @@ class AppUpdateService(
             return apkAssets.firstOrNull {
                 it.name.lowercase(Locale.US).contains("universal")
             } ?: apkAssets.first()
+        }
+
+        fun detectDeviceAbiTag(
+            supportedAbis: List<String> = Build.SUPPORTED_ABIS?.toList().orEmpty()
+        ): String {
+            val knownAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+            for (abi in supportedAbis) {
+                val lower = abi.trim().lowercase(Locale.US)
+                val matched = knownAbis.firstOrNull { lower == it }
+                if (matched != null) return matched
+            }
+            return supportedAbis.firstOrNull { it.isNotBlank() }?.trim() ?: "universal"
+        }
+
+        fun compatibleAbiTagsForDevice(
+            supportedAbis: List<String> = Build.SUPPORTED_ABIS?.toList().orEmpty()
+        ): List<String> {
+            val primary = detectDeviceAbiTag(supportedAbis)
+            val normalizedSupported = supportedAbis.mapNotNull { abi ->
+                abi.trim().lowercase(Locale.US).takeIf { it.isNotBlank() }
+            }
+            val result = linkedSetOf(primary)
+            if (primary == "arm64-v8a" && "armeabi-v7a" in normalizedSupported) {
+                result.add("armeabi-v7a")
+            } else if (primary == "x86_64" && "x86" in normalizedSupported) {
+                result.add("x86")
+            }
+            result.add("universal")
+            return result.toList()
+        }
+
+        fun extractApkVariantTag(apkName: String, fallbackAbiTag: String): String {
+            val lower = apkName.lowercase(Locale.US)
+            return when {
+                "arm64-v8a" in lower -> "arm64-v8a"
+                "armeabi-v7a" in lower -> "armeabi-v7a"
+                "x86_64" in lower -> "x86_64"
+                Regex("""(^|[-_.])x86([-_.]|$)""").containsMatchIn(lower) -> "x86"
+                "universal" in lower -> "universal"
+                else -> fallbackAbiTag
+            }
+        }
+
+        fun formatUpdateStatusForDisplay(rawStatus: String): String {
+            val trimmed = rawStatus.trim()
+            if (trimmed.isBlank()) return ""
+            return when {
+                trimmed.startsWith("Estás usando la última versión", ignoreCase = true) ->
+                    "Estás usando la última versión"
+                trimmed.startsWith("Nueva versión disponible", ignoreCase = true) ->
+                    "Nueva versión disponible en GitHub"
+                else -> trimmed
+            }
         }
     }
 }

@@ -16,26 +16,21 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -60,8 +55,11 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.domain.model.Circuit
 import com.example.domain.model.RotationCycle
 import com.example.domain.model.ScheduleGroup
+import com.example.ui.components.CompactDialogTextField
+import com.example.ui.components.CompactFormDialog
 import com.example.ui.components.CompactSearchBar
 import com.example.ui.components.DateSelectorField
+import com.example.ui.components.SingleLineScrollableRow
 import com.example.ui.components.TimeSelectorField
 import java.time.Instant
 import java.time.LocalDate
@@ -117,227 +115,229 @@ fun CycleEditorDialog(
     val maxGroups = (totalCycle / svcTotal).coerceAtLeast(1)
     val availableGroups = groups.filter { it.id !in orderedGroupIds }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "Nuevo ciclo rotativo" else "Editar ciclo") },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Nombre del ciclo (ej. 4h / 12h)*") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text("Descripción (opcional)") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = svcH,
-                        onValueChange = { svcH = it },
-                        label = { Text("Serv. (h)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = svcM,
-                        onValueChange = { svcM = it },
-                        label = { Text("Serv. (m)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = outH,
-                        onValueChange = { outH = it },
-                        label = { Text("Sin serv. (h)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = outM,
-                        onValueChange = { outM = it },
-                        label = { Text("Sin serv. (m)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+    CompactFormDialog(
+        title = if (existing == null) "Nuevo ciclo rotativo" else "Editar ciclo",
+        dialogTag = "cycle_editor_dialog",
+        onDismiss = onDismiss,
+        onConfirm = {
+            onSave(
+                existing?.id,
+                name,
+                description,
+                svcH.toIntOrNull() ?: 4,
+                svcM.toIntOrNull() ?: 0,
+                outH.toIntOrNull() ?: 12,
+                outM.toIntOrNull() ?: 0,
+                refDate.toString(),
+                CircuitsViewModel.formatMinute24h(refMinute),
+                orderedGroupIds,
+                isActive
+            )
+            onDismiss()
+        }
+    ) {
+        CompactDialogTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = "Nombre del ciclo (ej. 4h / 12h)*",
+            singleLine = true
+        )
+        CompactDialogTextField(
+            value = description,
+            onValueChange = { description = it },
+            label = "Descripción (opcional)",
+            singleLine = true
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CompactDialogTextField(
+                value = svcH,
+                onValueChange = { svcH = it },
+                label = "Serv. (h)",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(1f)
+            )
+            CompactDialogTextField(
+                value = svcM,
+                onValueChange = { svcM = it },
+                label = "Serv. (m)",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CompactDialogTextField(
+                value = outH,
+                onValueChange = { outH = it },
+                label = "Sin serv. (h)",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(1f)
+            )
+            CompactDialogTextField(
+                value = outM,
+                onValueChange = { outM = it },
+                label = "Sin serv. (m)",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(1f)
+            )
+        }
 
-                // Live mathematical calculation banner
+        // Live mathematical calculation banner
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Capacidad calculada: admite hasta $maxGroups grupo(s) por rotación",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                Text(
+                    text = if (orderedGroupIds.size > maxGroups) {
+                        "Seleccionaste ${orderedGroupIds.size} grupos: la afectación se ajustará automáticamente a ${((orderedGroupIds.size - 1) * svcTotal) / 60}h para respetar el orden sin solapamientos."
+                    } else {
+                        "Cada grupo entra inmediatamente cuando finaliza el anterior (+${svcTotal / 60}h ${svcTotal % 60}m entre turnos)."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DateSelectorField(
+                label = "Fecha inicio",
+                date = refDate,
+                onDateSelected = { refDate = it },
+                modifier = Modifier.weight(1.25f)
+            )
+            TimeSelectorField(
+                label = "Hora inicio",
+                minuteOfDay = refMinute,
+                use24h = use24h,
+                onTimeSelected = { refMinute = it },
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Text(
+            text = "Orden de rotación de grupos",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary
+        )
+        if (orderedGroupIds.isEmpty()) {
+            Text(
+                text = "Agrega grupos abajo para definir quién inicia primero y el orden sucesivo.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            orderedGroupIds.forEachIndexed { idx, gid ->
+                val grp = groups.firstOrNull { it.id == gid }
+                val offsetMin = idx * svcTotal
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "Capacidad calculada: admite hasta $maxGroups grupo(s) por rotación",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                        Text(
-                            text = if (orderedGroupIds.size > maxGroups) {
-                                "Seleccionaste ${orderedGroupIds.size} grupos: la afectación se ajustará automáticamente a ${((orderedGroupIds.size - 1) * svcTotal) / 60}h para respetar el orden sin solapamientos."
-                            } else {
-                                "Cada grupo entra inmediatamente cuando finaliza el anterior (+${svcTotal / 60}h ${svcTotal % 60}m entre turnos)."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DateSelectorField(
-                        label = "Fecha inicio",
-                        date = refDate,
-                        onDateSelected = { refDate = it },
-                        modifier = Modifier.weight(1.25f)
-                    )
-                    TimeSelectorField(
-                        label = "Hora inicio",
-                        minuteOfDay = refMinute,
-                        use24h = use24h,
-                        onTimeSelected = { refMinute = it },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                Text("Orden de rotación de grupos", style = MaterialTheme.typography.labelLarge)
-                if (orderedGroupIds.isEmpty()) {
-                    Text(
-                        text = "Agrega grupos abajo para definir quién inicia primero y el orden sucesivo.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    orderedGroupIds.forEachIndexed { idx, gid ->
-                        val grp = groups.firstOrNull { it.id == gid }
-                        val offsetMin = idx * svcTotal
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Turno ${idx + 1}: ${grp?.name ?: gid}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = "Desfase: +${offsetMin / 60}h ${offsetMin % 60}m",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        if (idx > 0) {
-                                            val list = orderedGroupIds.toMutableList()
-                                            val item = list.removeAt(idx)
-                                            list.add(idx - 1, item)
-                                            orderedGroupIds = list
-                                        }
-                                    },
-                                    enabled = idx > 0
-                                ) {
-                                    Icon(Icons.Filled.ArrowUpward, contentDescription = "Subir turno", modifier = Modifier.size(18.dp))
-                                }
-                                IconButton(
-                                    onClick = {
-                                        if (idx < orderedGroupIds.lastIndex) {
-                                            val list = orderedGroupIds.toMutableList()
-                                            val item = list.removeAt(idx)
-                                            list.add(idx + 1, item)
-                                            orderedGroupIds = list
-                                        }
-                                    },
-                                    enabled = idx < orderedGroupIds.lastIndex
-                                ) {
-                                    Icon(Icons.Filled.ArrowDownward, contentDescription = "Bajar turno", modifier = Modifier.size(18.dp))
-                                }
-                                IconButton(onClick = {
-                                    orderedGroupIds = orderedGroupIds.filterNot { it == gid }
-                                }) {
-                                    Icon(Icons.Filled.Close, contentDescription = "Quitar grupo", modifier = Modifier.size(18.dp))
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (availableGroups.isNotEmpty()) {
-                    Text("Añadir grupo al ciclo", style = MaterialTheme.typography.labelMedium)
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        availableGroups.forEach { grp ->
-                            FilterChip(
-                                selected = false,
-                                onClick = { orderedGroupIds = orderedGroupIds + grp.id },
-                                leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                label = { Text(grp.name) }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Turno ${idx + 1}: ${grp?.name ?: gid}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "Desfase: +${offsetMin / 60}h ${offsetMin % 60}m",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
+                        IconButton(
+                            onClick = {
+                                if (idx > 0) {
+                                    val list = orderedGroupIds.toMutableList()
+                                    val item = list.removeAt(idx)
+                                    list.add(idx - 1, item)
+                                    orderedGroupIds = list
+                                }
+                            },
+                            enabled = idx > 0
+                        ) {
+                            Icon(Icons.Filled.ArrowUpward, contentDescription = "Subir turno", modifier = Modifier.size(18.dp))
+                        }
+                        IconButton(
+                            onClick = {
+                                if (idx < orderedGroupIds.lastIndex) {
+                                    val list = orderedGroupIds.toMutableList()
+                                    val item = list.removeAt(idx)
+                                    list.add(idx + 1, item)
+                                    orderedGroupIds = list
+                                }
+                            },
+                            enabled = idx < orderedGroupIds.lastIndex
+                        ) {
+                            Icon(Icons.Filled.ArrowDownward, contentDescription = "Bajar turno", modifier = Modifier.size(18.dp))
+                        }
+                        IconButton(onClick = {
+                            orderedGroupIds = orderedGroupIds.filterNot { it == gid }
+                        }) {
+                            Icon(Icons.Filled.Close, contentDescription = "Quitar grupo", modifier = Modifier.size(18.dp))
+                        }
                     }
                 }
+            }
+        }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 48.dp)
-                        .clip(MaterialTheme.shapes.small)
-                        .toggleable(
-                            value = isActive,
-                            onValueChange = { isActive = it },
-                            role = Role.Switch
-                        )
-                        .padding(horizontal = 4.dp, vertical = 6.dp)
-                ) {
-                    Text("Ciclo activo", style = MaterialTheme.typography.bodyMedium)
-                    Switch(checked = isActive, onCheckedChange = null)
+        if (availableGroups.isNotEmpty()) {
+            Text(
+                text = "Añadir grupo al ciclo",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            SingleLineScrollableRow(spacing = 6.dp) {
+                availableGroups.forEach { grp ->
+                    FilterChip(
+                        selected = false,
+                        onClick = { orderedGroupIds = orderedGroupIds + grp.id },
+                        leadingIcon = {
+                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        },
+                        label = { Text(grp.name, maxLines = 1, softWrap = false) },
+                        modifier = Modifier.scrollableItemKey(grp.id)
+                    )
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                onSave(
-                    existing?.id,
-                    name,
-                    description,
-                    svcH.toIntOrNull() ?: 4,
-                    svcM.toIntOrNull() ?: 0,
-                    outH.toIntOrNull() ?: 12,
-                    outM.toIntOrNull() ?: 0,
-                    refDate.toString(),
-                    CircuitsViewModel.formatMinute24h(refMinute),
-                    orderedGroupIds,
-                    isActive
-                )
-                onDismiss()
-            }) { Text("Guardar") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
         }
-    )
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
+                .clip(MaterialTheme.shapes.small)
+                .toggleable(
+                    value = isActive,
+                    onValueChange = { isActive = it },
+                    role = Role.Switch
+                )
+                .padding(horizontal = 4.dp, vertical = 4.dp)
+        ) {
+            Text("Ciclo activo", style = MaterialTheme.typography.bodyMedium)
+            Switch(checked = isActive, onCheckedChange = null)
+        }
+    }
 }
 
 @Composable

@@ -274,6 +274,42 @@ class AppUpdateServiceTest {
     }
 
     @Test
+    fun `detectDeviceAbiTag and status formatting deduplicate versions and recommend device ABI`() {
+        assertEquals(
+            "arm64-v8a",
+            AppUpdateService.detectDeviceAbiTag(listOf("arm64-v8a", "armeabi-v7a"))
+        )
+        assertEquals(
+            "armeabi-v7a",
+            AppUpdateService.detectDeviceAbiTag(listOf("armeabi-v7a"))
+        )
+        assertEquals(
+            "universal",
+            AppUpdateService.detectDeviceAbiTag(emptyList())
+        )
+        assertEquals(
+            listOf("arm64-v8a", "armeabi-v7a", "universal"),
+            AppUpdateService.compatibleAbiTagsForDevice(listOf("arm64-v8a", "armeabi-v7a"))
+        )
+        assertEquals(
+            listOf("armeabi-v7a", "universal"),
+            AppUpdateService.compatibleAbiTagsForDevice(listOf("armeabi-v7a"))
+        )
+        assertEquals(
+            "arm64-v8a",
+            AppUpdateService.extractApkVariantTag("LuzIsla-v2.1-arm64-v8a.apk", "universal")
+        )
+        assertEquals(
+            "Estás usando la última versión",
+            AppUpdateService.formatUpdateStatusForDisplay("Estás usando la última versión (v2026.11.29.3-b26112903)")
+        )
+        assertEquals(
+            "Nueva versión disponible en GitHub",
+            AppUpdateService.formatUpdateStatusForDisplay("Nueva versión disponible: v99.0.0")
+        )
+    }
+
+    @Test
     fun `verify BuildConfig version metadata is present and valid`() {
         assertTrue(BuildConfig.VERSION_NAME.isNotBlank())
         assertTrue(BuildConfig.VERSION_CODE > 0)

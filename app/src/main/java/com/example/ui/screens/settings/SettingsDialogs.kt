@@ -1,8 +1,11 @@
 package com.example.ui.screens.settings
 
+import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Tune
@@ -54,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.repository.ImportMergeMode
 import com.example.domain.engine.ScheduleEngine
+import com.example.sync.AppUpdateService
 import com.example.sync.SunriseSunsetService
 import com.example.transfer.ConfigCodec
 import com.example.transfer.Sha256Status
@@ -486,6 +491,7 @@ fun DayNightTimeDialog(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun UpdateFoundDialog(
     update: com.example.sync.UpdateCheckResult.UpdateAvailable,
@@ -499,6 +505,11 @@ fun UpdateFoundDialog(
         (update.preferredApkName.endsWith(".apk", ignoreCase = true) ||
             update.preferredApkUrl.contains(".apk", ignoreCase = true))
     val useDirect = directDownloadEnabled && hasDirectApk
+    val foundVersion = update.versionLabel.ifBlank { AppUpdateService.normalizeVersionLabel(update.latestTag) }
+    val primaryAbiTag = remember { AppUpdateService.detectDeviceAbiTag(Build.SUPPORTED_ABIS?.toList().orEmpty()) }
+    val titleJustRepeatsVersion = update.releaseTitle.isBlank() ||
+        (foundVersion.isNotBlank() && update.releaseTitle.contains(foundVersion, ignoreCase = true)) ||
+        (update.latestTag.isNotBlank() && update.releaseTitle.contains(update.latestTag, ignoreCase = true))
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -512,7 +523,7 @@ fun UpdateFoundDialog(
         },
         title = {
             Text(
-                text = "Actualización disponible (${update.versionLabel.ifBlank { update.latestTag }})",
+                text = "Actualización disponible",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -524,7 +535,56 @@ fun UpdateFoundDialog(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
             ) {
-                if (update.releaseTitle.isNotBlank()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (foundVersion.isNotBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.testTag("update_dialog_version_tag")
+                        ) {
+                            Text(
+                                text = foundVersion,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier.testTag("update_dialog_abi_tag")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Memory,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = "Sugerido: $primaryAbiTag",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+                if (!titleJustRepeatsVersion) {
                     Text(
                         text = update.releaseTitle,
                         style = MaterialTheme.typography.titleSmall,
@@ -546,6 +606,7 @@ fun UpdateFoundDialog(
                     }
                 }
                 if (update.preferredApkName.isNotBlank()) {
+                    val apkVariant = AppUpdateService.extractApkVariantTag(update.preferredApkName, primaryAbiTag)
                     val sizeLabel = if (update.apkSizeBytes > 0L) {
                         val mb = update.apkSizeBytes / (1024f * 1024f)
                         " (${String.format("%.1f", mb)} MB)"
@@ -553,7 +614,7 @@ fun UpdateFoundDialog(
                         ""
                     }
                     Text(
-                        text = "Archivo APK: ${update.preferredApkName}$sizeLabel",
+                        text = "Paquete APK compatible: $apkVariant$sizeLabel",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
                     )

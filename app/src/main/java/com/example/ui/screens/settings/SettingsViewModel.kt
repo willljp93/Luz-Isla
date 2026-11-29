@@ -375,7 +375,7 @@ class SettingsViewModel(
                 is UpdateCheckResult.UpdateAvailable ->
                     "Nueva versión disponible: ${result.latestTag}."
                 is UpdateCheckResult.UpToDate ->
-                    "Ya tienes la última versión publicada (${result.latestTag})."
+                    "Ya tienes la última versión publicada."
                 is UpdateCheckResult.NoReleasesYet ->
                     "Aún no hay lanzamientos publicados en GitHub Releases."
                 is UpdateCheckResult.CheckFailed ->

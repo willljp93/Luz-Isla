@@ -372,11 +372,29 @@ class GlobalUiUxAccessibilityTest {
         composeRule.onNodeWithTag("circuits_filter_all").performClick()
         composeRule.waitForIdle()
 
-        // Verify delete confirmation dialog when editing/deleting a circuit
+        // Verify compact CircuitEditorDialog keeps schedule type chips on 1 single line + delete confirmation dialog
         composeRule.onNodeWithTag("circuits_lazy_column")
             .performScrollToNode(hasContentDescription("Editar A210"))
         composeRule.onNodeWithContentDescription("Editar A210").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("circuit_editor_dialog").assertIsDisplayed()
+
+        val scheduleChipTags = listOf(
+            "circuit_schedule_type_fixed",
+            "circuit_schedule_type_rotating",
+            "circuit_schedule_type_custom",
+            "circuit_schedule_type_none"
+        )
+        val firstSchedBounds = composeRule.onNodeWithTag(scheduleChipTags.first()).fetchSemanticsNode().boundsInRoot
+        scheduleChipTags.drop(1).forEach { tag ->
+            val b = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            assertTrue(
+                "Chip $tag wrapped to a different vertical row (${b.top}..${b.bottom} vs ${firstSchedBounds.top}..${firstSchedBounds.bottom})",
+                kotlin.math.abs(b.top - firstSchedBounds.top) <= 3f &&
+                    kotlin.math.abs(b.bottom - firstSchedBounds.bottom) <= 3f
+            )
+        }
+
         composeRule.onNodeWithTag("circuit_editor_delete_button").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("circuits_delete_confirm_dialog").assertIsDisplayed()
@@ -413,6 +431,29 @@ class GlobalUiUxAccessibilityTest {
         composeRule.onNodeWithTag("admin_tab_groups").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("admin_tab_relations").performClick()
+        composeRule.waitForIdle()
+
+        // Verify compact RelationEditorDialog keeps all 5 relation type chips on 1 single line
+        composeRule.onNodeWithTag("admin_add_fab").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("relation_editor_dialog").assertIsDisplayed()
+        val relChipTags = listOf(
+            "relation_type_informativa",
+            "relation_type_mismo_horario",
+            "relation_type_horario_inverso",
+            "relation_type_dependiente",
+            "relation_type_personalizada"
+        )
+        val firstRelBounds = composeRule.onNodeWithTag(relChipTags.first()).fetchSemanticsNode().boundsInRoot
+        relChipTags.drop(1).forEach { tag ->
+            val b = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            assertTrue(
+                "Relation chip $tag wrapped to a different vertical row (${b.top}..${b.bottom} vs ${firstRelBounds.top}..${firstRelBounds.bottom})",
+                kotlin.math.abs(b.top - firstRelBounds.top) <= 3f &&
+                    kotlin.math.abs(b.bottom - firstRelBounds.bottom) <= 3f
+            )
+        }
+        composeRule.onNodeWithText("Cancelar").performClick()
         composeRule.waitForIdle()
     }
 
