@@ -73,7 +73,7 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: '9.3.1'
+          gradle-version: '9.9.3'
 
       - name: Accept Android SDK Licenses
         run: |
@@ -323,7 +323,7 @@ jobs:
             "${{ steps.pkg_id.outputs.app_id }}"
 
       - name: Upload Release APK Artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: luz-isla-release-apks
           path: release-apks/
@@ -343,7 +343,7 @@ jobs:
           fetch-tags: true
 
       - name: Download Release APK Artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: luz-isla-release-apks
           path: release-apks/
@@ -454,7 +454,7 @@ jobs:
           fi
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.build-release.outputs.release_tag }}
           target_commitish: ${{ github.sha }}
