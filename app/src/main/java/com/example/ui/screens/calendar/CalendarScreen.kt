@@ -12,6 +12,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -74,6 +76,7 @@ import com.example.ui.components.ScreenLoadingCard
 import com.example.ui.components.SingleLineScrollableRow
 import com.example.ui.components.StateNoticeCard
 import com.example.ui.components.Timeline24hBar
+import com.example.ui.components.TimelineDailyHoursSummaryCard
 import com.example.ui.components.TimelineIntervalsSummaryList
 import com.example.ui.components.TimelineSegmentLegend
 import com.example.ui.components.UnifiedCompactPill
@@ -82,7 +85,7 @@ import com.example.ui.theme.LocalBottomOverlayPadding
 import com.example.ui.theme.LocalElectricStatusColors
 import java.time.LocalDate
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun CalendarScreen(
     viewModel: CalendarViewModel,
@@ -655,6 +658,10 @@ fun CalendarScreen(
                                                     viewModel.selectSegment(dayRow.circuit.displayTitle(), seg)
                                                 }
                                             )
+                                            TimelineDailyHoursSummaryCard(
+                                                segments = dayRow.segments,
+                                                testTag = "calendar_day_hours_summary"
+                                            )
                                             TimelineIntervalsSummaryList(
                                                 segments = dayRow.segments,
                                                 selectedSegment = state.selectedSegment,
@@ -757,6 +764,9 @@ fun CalendarScreen(
                                 )
                             }
                         } else {
+                            val circuitByCode = remember(state.activeCircuits) {
+                                state.activeCircuits.associateBy { it.code.uppercase() }
+                            }
                             items(state.groupTimelines, key = { it.group.id }) { row ->
                                 Surface(
                                     shape = MaterialTheme.shapes.medium,
@@ -774,10 +784,52 @@ fun CalendarScreen(
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
-                                            text = "Ciclo: ${row.group.serviceDurationMinutes / 60}h servicio / ${row.group.outageDurationMinutes / 60}h sin servicio • Circuitos: ${row.memberCodes.ifEmpty { listOf("Ninguno asignado") }.joinToString(", ")}",
+                                            text = "Ciclo: ${row.group.serviceDurationMinutes / 60}h servicio / ${row.group.outageDurationMinutes / 60}h sin servicio",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
+                                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text(
+                                                text = if (row.memberCodes.isEmpty()) "Circuitos" else "Circuitos (${row.memberCodes.size})",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                            if (row.memberCodes.isEmpty()) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                                ) {
+                                                    Text(
+                                                        text = "Ninguno asignado",
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                                    )
+                                                }
+                                            } else {
+                                                FlowRow(
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                                    modifier = Modifier.fillMaxWidth()
+                                                ) {
+                                                    row.memberCodes.forEach { code ->
+                                                        val c = circuitByCode[code.uppercase()]
+                                                        ProminentCircuitTagChip(
+                                                            code = code,
+                                                            label = c?.displayTitle() ?: code,
+                                                            isPrimaryHome = c?.isPrimaryHome == true,
+                                                            isFavorite = c?.isFavorite == true,
+                                                            onClick = {
+                                                                viewModel.selectCircuit(code)
+                                                                viewModel.selectViewMode(CalendarViewMode.BY_CIRCUIT)
+                                                            },
+                                                            tagName = "rotativo_circuit_tag_${code}"
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
                                         Timeline24hBar(
                                             date = state.selectedDate,
                                             segments = row.segments,
@@ -884,11 +936,33 @@ fun CalendarScreen(
                                                 )
                                             }
                                         }
-                                        Text(
-                                            text = row.subtitle,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text(
+                                                text = if (row.circuits.size == 1) "Circuito" else "Circuitos (${row.circuits.size})",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                            FlowRow(
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                row.circuits.forEach { circuit ->
+                                                    ProminentCircuitTagChip(
+                                                        code = circuit.code,
+                                                        label = circuit.displayTitle(),
+                                                        isPrimaryHome = circuit.isPrimaryHome,
+                                                        isFavorite = circuit.isFavorite,
+                                                        onClick = {
+                                                            viewModel.selectCircuit(circuit.code)
+                                                            viewModel.selectViewMode(CalendarViewMode.BY_CIRCUIT)
+                                                        },
+                                                        tagName = "fixed_circuit_tag_${circuit.code}"
+                                                    )
+                                                }
+                                            }
+                                        }
                                         Timeline24hBar(
                                             date = state.selectedDate,
                                             segments = row.segments,
@@ -1033,6 +1107,80 @@ private fun CircuitDropdownStepperBar(
             ) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Siguiente circuito")
             }
+        }
+    }
+}
+
+@Composable
+private fun ProminentCircuitTagChip(
+    code: String,
+    label: String,
+    isPrimaryHome: Boolean,
+    isFavorite: Boolean,
+    onClick: () -> Unit,
+    tagName: String
+) {
+    val statusColors = LocalElectricStatusColors.current
+    val containerColor = when {
+        isPrimaryHome -> statusColors.favoriteContainer
+        isFavorite -> MaterialTheme.colorScheme.tertiaryContainer
+        else -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
+    }
+    val contentColor = when {
+        isPrimaryHome -> statusColors.onFavoriteContainer
+        isFavorite -> MaterialTheme.colorScheme.onTertiaryContainer
+        else -> MaterialTheme.colorScheme.onPrimaryContainer
+    }
+    val borderColor = when {
+        isPrimaryHome -> statusColors.favorite.copy(alpha = 0.55f)
+        isFavorite -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)
+        else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.38f)
+    }
+
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .testTag(tagName)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+        ) {
+            if (isPrimaryHome) {
+                Icon(
+                    imageVector = Icons.Filled.Home,
+                    contentDescription = "Mi vivienda",
+                    tint = statusColors.favorite,
+                    modifier = Modifier.size(13.dp)
+                )
+            } else if (isFavorite) {
+                Icon(
+                    imageVector = Icons.Filled.Star,
+                    contentDescription = "Favorito",
+                    tint = statusColors.favorite,
+                    modifier = Modifier.size(13.dp)
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Filled.Bolt,
+                    contentDescription = null,
+                    tint = contentColor.copy(alpha = 0.85f),
+                    modifier = Modifier.size(13.dp)
+                )
+            }
+            Text(
+                text = label.ifBlank { code },
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

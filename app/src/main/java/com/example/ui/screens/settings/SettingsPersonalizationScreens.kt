@@ -70,6 +70,7 @@ import com.example.ui.components.PreferenceInsetDivider
 import com.example.ui.components.PreferenceRadioCard
 import com.example.ui.components.PreferenceSectionHeader
 import com.example.ui.components.PreferenceSwitchRow
+import com.example.ui.components.SingleLineScrollableRow
 import java.time.Instant
 import java.time.ZoneId
 
@@ -209,10 +210,9 @@ fun LazyListScope.appearanceDetailItems(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    SingleLineScrollableRow(
+                        spacing = 6.dp,
+                        selectedKey = p.widgetCardStyle
                     ) {
                         WidgetCardStyle.entries.forEach { style ->
                             val styleIcon = when (style) {
@@ -229,6 +229,7 @@ fun LazyListScope.appearanceDetailItems(
                                 },
                                 label = { Text(style.label, maxLines = 1, softWrap = false) },
                                 modifier = Modifier
+                                    .scrollableItemKey(style)
                                     .defaultMinSize(minHeight = 48.dp)
                                     .testTag("settings_widget_style_${style.name.lowercase()}")
                             )

@@ -29,6 +29,28 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 
 ---
 
+## [2026.11.27.11] - 2026-11-29 (`Build 26112711`)
+
+### Agregado
+- **Notificación y aviso en Inicio para nuevas versiones**: alerta local automática y tarjeta descartable en la pantalla principal al detectar una versión más reciente en GitHub Releases con acceso directo a *Actualizaciones y descargas*.
+- **Descarga directa desde GitHub Releases**: opción configurable para descargar directamente el APK compatible (`arm64-v8a`, `armeabi-v7a` o `universal`) sin abrir el navegador, mostrando además la etiqueta de arquitectura detectada del dispositivo.
+- **Resumen diario de horas**: tarjeta con la suma total de horas **Con servicio** y **Sin servicio** en *Detalle del día* (Calendario) y en la hoja de detalle de cada circuito.
+- **Créditos e historial en Acerca de Luz Isla**: tarjeta de créditos del autor (`willljp93`) e **Historial de novedades** categorizado por *Nuevo*, *Mejorado*, *Arreglado* y *Eliminado*.
+
+### Cambiado
+- **Inicio**: fecha completa en la cabecera principal sin recortes ni puntos suspensivos y ajuste tipográfico en tarjetas compactas y detalladas.
+- **Calendario y rueda 3D**:
+  - `Continuous3DTickerTimeline` se adapta automáticamente a los modos **Claro** y **Oscuro**, y elimina el título redundante *"Línea de tiempo 3D dinámica"*.
+  - Las tarjetas de **Rotativos** y **Fijos** muestran los circuitos representados en una línea dedicada mediante etiquetas destacadas de color pulsables.
+- **Ajustes y formularios**: chips de estilo de widgets alineados en una sola fila horizontal, fuente más compacta en la entrada de URL HTTPS y estado de la aplicación unificado dentro de *Acerca de Luz Isla*.
+
+### Corregido
+- Corregido el recorte superior en la primera etiqueta de los formularios compactos al editar o crear circuitos.
+- Evitados los saltos de línea en rangos horarios (`a.m.` / `p.m.`) dentro de *Detalle del día*.
+- Corregida la extracción completa del historial de commits y notas en GitHub Actions (`fetch-depth: 0` en el job `release` excluyendo commits automáticos `[skip ci]`).
+
+---
+
 ## [2026.11.26.1] - 2026-11-26 (`Build 26112601`)
 
 ### Agregado

@@ -854,4 +854,32 @@ object ScheduleEngine {
             else -> "${minutes}m"
         }
     }
+
+    data class DayDurationSummary(
+        val serviceMillis: Long,
+        val outageMillis: Long,
+        val unknownMillis: Long
+    ) {
+        val totalMillis: Long
+            get() = serviceMillis + outageMillis + unknownMillis
+    }
+
+    fun summarizeTimelineDurations(segments: List<TimelineSegment>): DayDurationSummary {
+        var service = 0L
+        var outage = 0L
+        var unknown = 0L
+        for (seg in segments) {
+            val dur = seg.durationMillis.coerceAtLeast(0L)
+            when (seg.state) {
+                ScheduledState.SERVICE_SCHEDULED -> service += dur
+                ScheduledState.OUTAGE_SCHEDULED -> outage += dur
+                ScheduledState.UNKNOWN -> unknown += dur
+            }
+        }
+        return DayDurationSummary(
+            serviceMillis = service,
+            outageMillis = outage,
+            unknownMillis = unknown
+        )
+    }
 }

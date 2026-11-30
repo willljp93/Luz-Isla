@@ -71,9 +71,9 @@ class UnifiedSyncCoordinator(
             is SolarSyncOutcome.OfflineFallback -> if (solar.usedStaleCache) "Caché local" else "Predeterminado"
         }
 
-        val updateStatus = when (
-            val update = AppUpdateService(prefsRepo).checkForUpdates(force = isManualTrigger)
-        ) {
+        val update = AppUpdateService(prefsRepo).checkForUpdates(force = isManualTrigger)
+        AppUpdateService.notifyIfNewVersionFound(appContext, prefsRepo, update)
+        val updateStatus = when (update) {
             is UpdateCheckResult.UpdateAvailable -> "Disponible ${update.latestTag}"
             is UpdateCheckResult.UpToDate -> "Al día (${update.latestTag})"
             is UpdateCheckResult.NoReleasesYet -> "Sin releases"

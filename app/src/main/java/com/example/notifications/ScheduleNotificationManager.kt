@@ -69,6 +69,9 @@ object ScheduleNotificationManager {
     const val EXTRA_BODY = "extra_body"
     const val EXTRA_CIRCUIT_CODE = "extra_circuit_code"
     const val EXTRA_NOTIF_ID = "extra_notif_id"
+    const val EXTRA_OPEN_UPDATES = "extra_open_updates"
+
+    private const val NOTIF_ID_APP_UPDATE = 9002
 
     const val MAX_SCHEDULED_ALARMS = 24
     const val PLANNING_HORIZON_DAYS = 7L
@@ -430,7 +433,8 @@ object ScheduleNotificationManager {
         channelId: String,
         title: String,
         body: String,
-        circuitCode: String? = null
+        circuitCode: String? = null,
+        openUpdates: Boolean = false
     ) {
         ensureChannels(context)
         if (!hasNotificationPermission(context)) return
@@ -438,6 +442,7 @@ object ScheduleNotificationManager {
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             if (circuitCode != null) putExtra(EXTRA_CIRCUIT_CODE, circuitCode)
+            if (openUpdates) putExtra(EXTRA_OPEN_UPDATES, true)
         }
         val contentPi = PendingIntent.getActivity(
             context,
@@ -468,6 +473,30 @@ object ScheduleNotificationManager {
             channelId = CHANNEL_UPDATES,
             title = "Nueva configuración disponible (v$version)",
             body = "Se actualizó la programación para $circuitCount circuitos conservando tus favoritos y nombres."
+        )
+    }
+
+    fun showAppUpdateNotification(
+        context: Context,
+        versionLabel: String,
+        releaseTitle: String = ""
+    ) {
+        val cleanVersion = versionLabel.trim().ifBlank { "nueva versión" }
+        val subtitle = releaseTitle.trim().takeIf {
+            it.isNotBlank() && !it.contains(cleanVersion, ignoreCase = true)
+        }
+        val body = if (subtitle != null) {
+            "$subtitle. Toca para ver las novedades y descargar desde GitHub Releases."
+        } else {
+            "Hay una nueva actualización de Luz Isla lista en GitHub Releases. Toca para descargarla."
+        }
+        postNotification(
+            context = context,
+            notificationId = NOTIF_ID_APP_UPDATE,
+            channelId = CHANNEL_UPDATES,
+            title = "Nueva versión disponible: $cleanVersion",
+            body = body,
+            openUpdates = true
         )
     }
 }

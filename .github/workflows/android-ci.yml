@@ -282,6 +282,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          fetch-tags: true
 
       - name: Make gradlew executable
         run: chmod +x gradlew
@@ -335,14 +338,33 @@ jobs:
 
           if not notes_section:
               section_title = "### Cambios incluidos en esta compilación"
-              log_range = f"{prev_tag}..HEAD" if prev_tag else "-n 10"
-              cmd = ["git", "log", "--no-merges", "--pretty=format:- %s (%h)"]
+              base_log_cmd = [
+                  "git",
+                  "log",
+                  "--no-merges",
+                  "--grep=[skip ci]",
+                  "--invert-grep",
+                  "--pretty=format:- %s (%h)",
+              ]
+              commits = ""
               if prev_tag:
-                  cmd.insert(2, log_range)
-              else:
-                  cmd.extend(["-n", "10"])
-              res = subprocess.run(cmd, capture_output=True, text=True, check=False)
-              commits = res.stdout.strip() if res.returncode == 0 else ""
+                  res = subprocess.run(
+                      base_log_cmd + [f"{prev_tag}..HEAD"],
+                      capture_output=True,
+                      text=True,
+                      check=False,
+                  )
+                  if res.returncode == 0 and res.stdout.strip():
+                      commits = res.stdout.strip()
+              if not commits:
+                  res_fallback = subprocess.run(
+                      base_log_cmd + ["-n", "12"],
+                      capture_output=True,
+                      text=True,
+                      check=False,
+                  )
+                  if res_fallback.returncode == 0:
+                      commits = res_fallback.stdout.strip()
               unreleased = extract_changelog_section("Unreleased")
               parts = []
               if commits:

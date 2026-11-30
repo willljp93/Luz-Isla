@@ -104,6 +104,7 @@ import com.example.ui.screens.circuits.CircuitsViewModel
 import com.example.ui.screens.home.HomeScreen
 import com.example.ui.screens.home.HomeViewModel
 import com.example.ui.screens.onboarding.OnboardingScreen
+import com.example.ui.screens.settings.SettingsDestination
 import com.example.ui.screens.settings.SettingsScreen
 import com.example.ui.screens.settings.SettingsViewModel
 import com.example.ui.theme.LocalBottomOverlayPadding
@@ -128,11 +129,13 @@ private data class NavTabItem(
 class MainActivity : ComponentActivity() {
 
     private val deepLinkCircuitCode = androidx.compose.runtime.mutableStateOf<String?>(null)
+    private val deepLinkOpenUpdates = androidx.compose.runtime.mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         deepLinkCircuitCode.value = intent?.getStringExtra(ScheduleNotificationManager.EXTRA_CIRCUIT_CODE)
+        deepLinkOpenUpdates.value = intent?.getBooleanExtra(ScheduleNotificationManager.EXTRA_OPEN_UPDATES, false) == true
 
         val database = AppDatabase.getInstance(applicationContext)
         val prefsRepo = UserPreferencesRepository(applicationContext)
@@ -222,7 +225,9 @@ class MainActivity : ComponentActivity() {
                                     remoteVersionCodeOverride = currentPrefs.latestKnownVersionCode.takeIf { it > 0 }
                                 ),
                                 initialCircuitCode = deepLinkCircuitCode.value,
-                                onConsumeDeepLink = { deepLinkCircuitCode.value = null }
+                                onConsumeDeepLink = { deepLinkCircuitCode.value = null },
+                                openUpdatesFromDeepLink = deepLinkOpenUpdates.value,
+                                onConsumeOpenUpdatesDeepLink = { deepLinkOpenUpdates.value = false }
                             )
                         }
                     }
@@ -234,6 +239,9 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         deepLinkCircuitCode.value = intent.getStringExtra(ScheduleNotificationManager.EXTRA_CIRCUIT_CODE)
+        if (intent.getBooleanExtra(ScheduleNotificationManager.EXTRA_OPEN_UPDATES, false)) {
+            deepLinkOpenUpdates.value = true
+        }
     }
 }
 
@@ -245,7 +253,9 @@ private fun LuzIslaApp(
     bottomBarBehavior: BottomBarBehavior,
     hasAppUpdateAvailable: Boolean,
     initialCircuitCode: String?,
-    onConsumeDeepLink: () -> Unit
+    onConsumeDeepLink: () -> Unit,
+    openUpdatesFromDeepLink: Boolean,
+    onConsumeOpenUpdatesDeepLink: () -> Unit
 ) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -264,10 +274,26 @@ private fun LuzIslaApp(
         factory = SettingsViewModel.Factory(appContext, repository, prefsRepo)
     )
 
+    var pendingSettingsDestination by rememberSaveable { mutableStateOf<SettingsDestination?>(null) }
+
     LaunchedEffect(initialCircuitCode) {
         if (!initialCircuitCode.isNullOrBlank()) {
             homeViewModel.openCircuitDetail(initialCircuitCode)
             onConsumeDeepLink()
+        }
+    }
+
+    LaunchedEffect(openUpdatesFromDeepLink) {
+        if (openUpdatesFromDeepLink) {
+            pendingSettingsDestination = SettingsDestination.UPDATES
+            navController.navigate(SettingsRoute) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    saveState = true
+                }
+                launchSingleTop = true
+                restoreState = true
+            }
+            onConsumeOpenUpdatesDeepLink()
         }
     }
 
@@ -431,6 +457,10 @@ private fun LuzIslaApp(
                                     calendarViewModel.selectCircuit(code)
                                     calendarViewModel.selectViewMode(CalendarViewMode.BY_CIRCUIT)
                                     navigateToTab(CalendarRoute)
+                                },
+                                onOpenAppUpdates = {
+                                    pendingSettingsDestination = SettingsDestination.UPDATES
+                                    navigateToTab(SettingsRoute)
                                 }
                             )
                         }
@@ -441,7 +471,11 @@ private fun LuzIslaApp(
                             CircuitsScreen(viewModel = circuitsViewModel)
                         }
                         composable<SettingsRoute> {
-                            SettingsScreen(viewModel = settingsViewModel)
+                            SettingsScreen(
+                                viewModel = settingsViewModel,
+                                initialDestination = pendingSettingsDestination,
+                                onConsumeInitialDestination = { pendingSettingsDestination = null }
+                            )
                         }
                     }
                 }

@@ -88,7 +88,8 @@ fun CompactFormDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = 6.dp, bottom = 2.dp),
                     content = content
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
@@ -161,6 +162,7 @@ fun CompactDialogTextField(
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         modifier = modifier
             .fillMaxWidth()
+            .padding(top = 6.dp)
             .defaultMinSize(minHeight = 48.dp),
         decorationBox = { innerTextField ->
             OutlinedTextFieldDefaults.DecorationBox(

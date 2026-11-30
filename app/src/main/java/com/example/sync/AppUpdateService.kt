@@ -471,5 +471,21 @@ class AppUpdateService(
                 else -> trimmed
             }
         }
+
+        suspend fun notifyIfNewVersionFound(
+            context: android.content.Context,
+            prefsRepo: UserPreferencesRepository,
+            result: UpdateCheckResult
+        ) {
+            if (result !is UpdateCheckResult.UpdateAvailable) return
+            val prefs = prefsRepo.getSnapshot()
+            if (prefs.lastNotifiedUpdateTag == result.latestTag) return
+            com.example.notifications.ScheduleNotificationManager.showAppUpdateNotification(
+                context = context,
+                versionLabel = result.versionLabel.ifBlank { normalizeVersionLabel(result.latestTag) },
+                releaseTitle = result.releaseTitle
+            )
+            prefsRepo.markUpdateTagNotified(result.latestTag)
+        }
     }
 }

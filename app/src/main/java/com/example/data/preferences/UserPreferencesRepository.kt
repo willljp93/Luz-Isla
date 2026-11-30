@@ -83,6 +83,8 @@ data class UserPreferences(
     val latestKnownPublishedAt: String = "",
     val latestKnownStatus: String = "Sin comprobar actualizaciones",
     val directUpdateDownloadEnabled: Boolean = true,
+    val lastNotifiedUpdateTag: String = "",
+    val lastDismissedUpdateTag: String = "",
     val widgetCircuitMap: Map<Int, String> = emptyMap(),
     val widgetCardStyle: WidgetCardStyle = WidgetCardStyle.SYSTEM,
     val widgetStyleMap: Map<Int, WidgetCardStyle> = emptyMap()
@@ -153,6 +155,8 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         val LATEST_KNOWN_PUBLISHED_AT = stringPreferencesKey("latest_known_published_at")
         val LATEST_KNOWN_STATUS = stringPreferencesKey("latest_known_status")
         val DIRECT_UPDATE_DOWNLOAD_ENABLED = booleanPreferencesKey("direct_update_download_enabled")
+        val LAST_NOTIFIED_UPDATE_TAG = stringPreferencesKey("last_notified_update_tag")
+        val LAST_DISMISSED_UPDATE_TAG = stringPreferencesKey("last_dismissed_update_tag")
         val WIDGET_CIRCUIT_MAP = stringPreferencesKey("widget_circuit_map")
         val WIDGET_CARD_STYLE = stringPreferencesKey("widget_card_style")
         val WIDGET_STYLE_MAP = stringPreferencesKey("widget_style_map")
@@ -256,6 +260,8 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
             latestKnownPublishedAt = prefs[Keys.LATEST_KNOWN_PUBLISHED_AT].orEmpty(),
             latestKnownStatus = prefs[Keys.LATEST_KNOWN_STATUS] ?: "Sin comprobar actualizaciones",
             directUpdateDownloadEnabled = prefs[Keys.DIRECT_UPDATE_DOWNLOAD_ENABLED] ?: true,
+            lastNotifiedUpdateTag = prefs[Keys.LAST_NOTIFIED_UPDATE_TAG].orEmpty(),
+            lastDismissedUpdateTag = prefs[Keys.LAST_DISMISSED_UPDATE_TAG].orEmpty(),
             widgetCircuitMap = parsedWidgetMap,
             widgetCardStyle = parsedGlobalWidgetStyle,
             widgetStyleMap = parsedWidgetStyleMap
@@ -402,6 +408,20 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setDirectUpdateDownloadEnabled(enabled: Boolean) {
         dataStore.edit { it[Keys.DIRECT_UPDATE_DOWNLOAD_ENABLED] = enabled }
+    }
+
+    suspend fun markUpdateTagNotified(tag: String) {
+        val clean = tag.trim()
+        if (clean.isNotEmpty()) {
+            dataStore.edit { it[Keys.LAST_NOTIFIED_UPDATE_TAG] = clean }
+        }
+    }
+
+    suspend fun dismissUpdateAlertTag(tag: String) {
+        val clean = tag.trim()
+        if (clean.isNotEmpty()) {
+            dataStore.edit { it[Keys.LAST_DISMISSED_UPDATE_TAG] = clean }
+        }
     }
 
     suspend fun setEnableElectricAnimations(enabled: Boolean) {

@@ -400,6 +400,10 @@ fun CircuitDetailBottomSheet(
                 onSegmentTap = { selectedSegment = it }
             )
             TimelineSegmentLegend()
+            TimelineDailyHoursSummaryCard(
+                segments = displayedTodaySegments,
+                testTag = "detail_day_hours_summary"
+            )
             TimelineIntervalsSummaryList(
                 segments = displayedTodaySegments,
                 selectedSegment = selectedSegment,

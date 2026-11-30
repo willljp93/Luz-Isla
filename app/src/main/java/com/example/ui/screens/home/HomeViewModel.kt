@@ -12,11 +12,13 @@ import com.example.domain.model.CircuitStatusEvaluation
 import com.example.domain.model.ScheduleSnapshot
 import com.example.domain.model.ScheduledState
 import com.example.domain.model.ThemeMode
+import com.example.BuildConfig
 import com.example.notifications.ScheduleNotificationManager
 import com.example.sync.AppUpdateService
 import com.example.sync.ShareHelper
 import com.example.sync.SunriseSunsetService
 import com.example.sync.UnifiedSyncCoordinator
+import com.example.sync.UpdateCheckResult
 import com.example.widget.LauncherIconManager
 import com.example.widget.WidgetUpdateHelper
 import kotlinx.coroutines.delay
@@ -65,6 +67,7 @@ data class HomeUiState(
     val totalUnknownCount: Int = 0,
     val syncStatusMessage: String = "",
     val hasSyncError: Boolean = false,
+    val availableAppUpdate: UpdateCheckResult.UpdateAvailable? = null,
     val selectedDetailCode: String? = null
 ) {
     val selectedEvaluation: CircuitStatusEvaluation?
@@ -104,7 +107,8 @@ class HomeViewModel(
                     .runChecks(zoneId = zoneId, isManualTrigger = false)
             } else {
                 SunriseSunsetService(prefsRepo).syncIfNeeded(zoneId)
-                AppUpdateService(prefsRepo).checkForUpdates(force = false)
+                val update = AppUpdateService(prefsRepo).checkForUpdates(force = false)
+                AppUpdateService.notifyIfNewVersionFound(appContext, prefsRepo, update)
             }
         }
     }
@@ -196,6 +200,38 @@ class HomeViewModel(
             lowerSync.contains("inválid") ||
             lowerSync.contains("tiempo de espera")
 
+        val hasNewAppVersion = AppUpdateService.isRemoteVersionNewer(
+            remoteTag = prefs.latestKnownTag,
+            releaseTitle = prefs.latestKnownTitle,
+            releaseBody = prefs.latestKnownNotes,
+            currentVersionName = BuildConfig.VERSION_NAME,
+            currentVersionCode = BuildConfig.VERSION_CODE,
+            remoteVersionCodeOverride = prefs.latestKnownVersionCode.takeIf { it > 0 }
+        )
+        val pendingUpdateAlert = if (
+            hasNewAppVersion &&
+            prefs.latestKnownTag.isNotBlank() &&
+            prefs.lastDismissedUpdateTag != prefs.latestKnownTag
+        ) {
+            UpdateCheckResult.UpdateAvailable(
+                latestTag = prefs.latestKnownTag,
+                versionLabel = AppUpdateService.normalizeVersionLabel(prefs.latestKnownTag),
+                remoteVersionCode = prefs.latestKnownVersionCode,
+                releaseTitle = AppUpdateService.formatReleaseNotesForDisplay(prefs.latestKnownTitle)
+                    .ifBlank { prefs.latestKnownTag },
+                releaseNotes = AppUpdateService.formatReleaseNotesForDisplay(prefs.latestKnownNotes),
+                publishedAt = prefs.latestKnownPublishedAt,
+                releasePageUrl = prefs.latestKnownReleasePageUrl.ifBlank { AppUpdateService.GITHUB_RELEASES_URL },
+                preferredApkUrl = prefs.latestKnownDownloadUrl.ifBlank {
+                    prefs.latestKnownReleasePageUrl.ifBlank { AppUpdateService.GITHUB_RELEASES_URL }
+                },
+                preferredApkName = prefs.latestKnownApkName,
+                apkSizeBytes = 0L
+            )
+        } else {
+            null
+        }
+
         HomeUiState(
             isLoading = false,
             nowMillis = nowMillis,
@@ -223,6 +259,7 @@ class HomeViewModel(
             totalUnknownCount = unknownCount,
             syncStatusMessage = rawSyncMsg,
             hasSyncError = isSyncProblem,
+            availableAppUpdate = pendingUpdateAlert,
             selectedDetailCode = detailCode
         )
     }.stateIn(
@@ -251,6 +288,13 @@ class HomeViewModel(
 
     fun closeCircuitDetail() {
         selectedDetailCode.value = null
+    }
+
+    fun dismissAvailableAppUpdate() {
+        val tag = uiState.value.availableAppUpdate?.latestTag ?: return
+        viewModelScope.launch {
+            prefsRepo.dismissUpdateAlertTag(tag)
+        }
     }
 
     fun toggleFavorite(code: String) {

@@ -30,7 +30,8 @@ Al abrir la app por primera vez (o cuando eliges **Repetir asistente inicial** e
 
 La pantalla **Inicio** está diseñada para saber en segundos qué circuitos tienen electricidad y cuánto falta para el próximo cambio:
 
-- **Cabecera día/noche**: muestra la hora actual en vivo, la fecha, el indicador de cielo día/noche según los horarios solares configurados y el emblema reactivo de la Isla de la Juventud.
+- **Cabecera día/noche**: muestra la hora actual en vivo, la fecha completa sin recortes, el indicador de cielo día/noche según los horarios solares configurados y el emblema reactivo de la Isla de la Juventud.
+- **Aviso de nueva versión**: si la comprobación encuentra una actualización en GitHub Releases, aparece una tarjeta descartable en Inicio (y una notificación local) con acceso directo a *Actualizaciones y descargas*.
 - **Resumen general**: conteo rápido de circuitos *Con servicio*, *Sin servicio* y *Sin prog.*
 - **Búsqueda y filtros inteligentes**:
   - Barra de búsqueda por código oficial (ej. `A210`), nombre personalizado o localidad.
@@ -55,9 +56,10 @@ La pantalla **Inicio** está diseñada para saber en segundos qué circuitos tie
 
 ### Hoja de Detalles y Rueda 3D
 Al tocar un circuito (o pulsar **Detalles**) se abre su vista extendida:
-- **Rueda cilíndrica 3D continua**: desliza horizontalmente para recorrer días anteriores o futuros y ver cómo cambia la programación.
+- **Rueda cilíndrica 3D continua**: se adapta automáticamente al tema Claro u Oscuro y te permite deslizar horizontalmente para recorrer días anteriores o futuros.
 - **Sincronización con el selector de fechas**: mover la rueda 3D actualiza automáticamente la fecha seleccionada arriba, y cambiar la fecha en el selector mueve la rueda 3D al mismo día.
-- Lista de segmentos exactos del día, regla aplicada (*Excepción manual*, *Horario por fecha*, *Relación sincronizada*, *Horario fijo*, *Grupo rotativo*) y relaciones asociadas.
+- **Resumen diario de horas**: suma el total de horas **Con servicio** y **Sin servicio** del día seleccionado.
+- Lista de segmentos exactos del día en una sola línea legible, regla aplicada (*Excepción manual*, *Horario por fecha*, *Relación sincronizada*, *Horario fijo*, *Grupo rotativo*) y relaciones asociadas.
 
 ---
 
@@ -74,8 +76,8 @@ La pestaña **Calendario** permite planificar por fecha o por circuito:
 - **Modos de vista**:
   - **Día**: estado y línea de tiempo de cada circuito filtrado para la fecha elegida.
   - **Semana**: resumen visual de los próximos 7 días.
-  - **Por circuito**: foco en un circuito específico junto con su rueda 3D.
-  - **Grupos**: resumen ordenado de todos los grupos rotativos y sus horarios del día.
+  - **Detallado**: foco en un circuito específico con rueda 3D, resumen total de horas **Con servicio** / **Sin servicio** e intervalos diarios.
+  - **Rotativos** y **Fijos**: tarjetas ordenadas con los circuitos representados destacados en etiquetas de color pulsables para abrir su detalle.
 
 ---
 
@@ -115,15 +117,12 @@ Contiene 5 subsecciones:
 
 ## 6. Ajustes, Sincronización y Respaldos
 
-- **Categorías de Ajustes (`Estado y Hora`, `Apariencia`, `Datos y Sync`, `Avisos y App`)**: organizadas en cuadrícula `2×2` sin desplazamiento horizontal recortado.
-- **Estado de la aplicación y configuración**: muestra versión instalada, compilación y versión de datos activos.
-- **Zona horaria y formato de hora**: automático o selección manual (GMT / ciudades) y modo 12h AM/PM o 24h.
-- **Línea de tiempo**: activa o desactiva *Centrar línea de tiempo en la hora actual* (ventana móvil ±12h en Hoy).
-- **Tema, animaciones y barra**: tema Claro/Oscuro/Sistema, color dinámico (Android 12+), tarjetas compactas en Inicio, animaciones eléctricas sutiles y comportamiento de la barra inferior (*Automático* o *Píldora plegable*).
+- **Panel de Ajustes**: organiza en cuadrícula adaptable *Apariencia e interfaz*, *Zona horaria y formato*, *Sincronización por URL*, *Importar y exportar*, *Notificaciones locales*, *Actualizaciones y descargas* y *Acerca de Luz Isla*.
+- **Apariencia, barra y widgets**: tema Claro/Oscuro/Sistema, color dinámico (Android 12+), tarjetas compactas en Inicio, animaciones eléctricas, barra inferior (*Automático* o *Píldora plegable*) y estilo visual de los widgets en una sola fila de chips (*Automático*, *Claro*, *Oscuro*, *Transparente*).
+- **Zona horaria y formato de hora**: automático o selección manual (GMT / ciudades), modo 12h AM/PM o 24h y opción *Centrar línea de tiempo en la hora actual* (ventana móvil ±12h en Hoy).
 - **Ciclo solar, ícono y bienvenida**: sincronización automática diaria de amanecer/atardecer con `sunrisesunset.io` para Nueva Gerona (o ajuste manual), ícono dinámico del lanzador y acceso para repetir el asistente.
-- **Comprobación unificada**: botón y opción automática al abrir la app para validar en un solo paso la configuración JSON remota, el ciclo solar y nuevas versiones en GitHub Releases.
 - **Sincronización por URL (HTTPS)**:
-  - URL predeterminada: `https://raw.githubusercontent.com/willljp93/Luz-Isla/main/ConfCircuitos/luz_isla_config.json`.
+  - URL predeterminada: `https://raw.githubusercontent.com/willljp93/Luz-Isla/main/ConfCircuitos/luz_isla_config.json` (con tipografía compacta para visualizar más ruta).
   - Acepta también enlaces `github.com/.../blob/...` (los convierte automáticamente a `raw` y codifica espacios).
   - Selector desplegable de frecuencia (*Al abrir la app*, *Cada 1h*, *Cada 24h*).
   - Crea un respaldo local automático antes de aplicar cambios y **conserva siempre** tus favoritos, *Mi vivienda*, nombres personalizados y comentarios.
@@ -131,7 +130,8 @@ Contiene 5 subsecciones:
   - Exporta archivos `.json` con versionado automático diario (`YYYY.MM.DD.N`) o códigos compactos `LUZ1-...` listos para copiar/compartir por WhatsApp o Telegram.
   - Incluye botón **Restaurar respaldo anterior** para revertir la última importación/sincronización.
 - **Notificaciones locales**: menú desplegable de antelación (*Sin antelación*, *5 min*, *10 min*, *15 min*, *30 min* o *1 hora*), filtro para solo favoritos o todos, y avisos antes del inicio, fin o próximo restablecimiento.
-- **Actualizaciones y descargas**: verifica nuevas versiones en **GitHub Releases**, muestra las notas limpias de la versión disponible y abre el APK correspondiente a la arquitectura del dispositivo.
+- **Actualizaciones y descargas**: verifica nuevas versiones en **GitHub Releases**, detecta la ABI del teléfono (`arm64-v8a` / `armeabi-v7a` / `universal`) y permite activar o desactivar la **descarga directa del APK** sin abrir la web.
+- **Acerca de Luz Isla**: reúne el *Estado de la aplicación*, la *Comprobación unificada* (JSON, ciclo solar y actualizaciones), el *Aviso informativo*, los **créditos del autor** y el **Historial de novedades** por categorías (*Nuevo*, *Mejorado*, *Arreglado*, *Eliminado*).
 
 ---
 

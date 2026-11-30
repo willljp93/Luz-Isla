@@ -30,19 +30,19 @@ Aplicación Android nativa, ligera y **100 % funcional sin conexión (offline-fi
 
 ## Características principales
 
-- **Pantalla de Inicio interactiva**: reloj en vivo en la zona horaria elegida, fondo y emblema reactivos al cielo día/noche (`sunrisesunset.io` o manual), resumen general, vivienda principal y favoritos destacados al inicio, cuenta regresiva en vivo (**Quedan** cuando hay servicio / **Faltan** cuando no hay servicio), búsqueda rápida y filtros inteligentes que se ocultan cuando no aplican.
+- **Pantalla de Inicio interactiva**: reloj en vivo en la zona horaria elegida, fecha completa legible en la cabecera, fondo y emblema reactivos al cielo día/noche (`sunrisesunset.io` o manual), resumen general, tarjeta descartable cuando hay una nueva versión disponible, vivienda principal y favoritos destacados al inicio, cuenta regresiva en vivo (**Quedan** cuando hay servicio / **Faltan** cuando no hay servicio), búsqueda rápida y filtros inteligentes que se ocultan cuando no aplican.
 - **Línea de tiempo de 24 horas y Rueda 3D continua**:
   - Modo clásico (`00:00`–`24:00`) o **centrado en la hora actual** (ventana móvil de 12 h antes y 12 h después con `Ahora` fijo al centro, etiquetas limpias en punto, marcas cada 1 hora y contraste visual al cruzar la medianoche).
-  - Rueda cilíndrica 3D sincronizada bidireccionalmente con el selector de fechas para explorar días pasados y futuros.
-- **Calendario completo**: vistas por **Día**, **Semana** (7 días), **Por circuito** (con rueda 3D) y **Grupos**, con filtros por *Favoritos*, *Con servicio*, *Sin servicio*, *Sin info* y *Fijos*.
+  - Rueda cilíndrica 3D adaptable automáticamente a los modos Claro y Oscuro y sincronizada bidireccionalmente con el selector de fechas, junto con la suma total diaria de horas **Con servicio** y **Sin servicio**.
+- **Calendario completo**: vistas por **Día**, **Semana** (7 días), **Por circuito** (con rueda 3D), **Rotativos** y **Fijos** (con etiquetas de color pulsables para cada circuito), además de filtros por *Favoritos*, *Con servicio*, *Sin servicio*, *Sin info* y *Fijos*.
 - **Gestión avanzada de Circuitos y Programación**:
   - **Edición de circuitos**: alta/edición de código, nombre personalizado, localidad/comentario, modalidad (`Fijo`, `Rotativo`, `Por fecha`, `Sin prog.`), grupo, favoritos y vivienda principal.
   - **Programación**: **Ciclos** rotativos con cálculo automático de desfases, **Grupos**, **Horarios Fijos** (`L M X J V S D` y vigencia opcional), **Excepciones** puntuales o por **rango de fechas (Desde / Hasta)**, y **Relaciones** entre circuitos (*Mismo horario*, *Horario inverso*, *Dependiente*, *Personalizada* e *Informativa*).
-- **Sincronización y transferencia**:
+- **Sincronización, Acerca de y transferencia**:
   - Sincronización HTTPS directa desde GitHub (`ConfCircuitos/luz_isla_config.json` por defecto) con respaldo local previo y preservación de favoritos, vivienda principal, nombres y comentarios propios.
   - Exportación e importación offline en **JSON** o códigos alfanuméricos compactos **`LUZ1-`** (Deflate + Base32 Crockford + SHA-256).
-  - Comprobación unificada al abrir la app (JSON remoto, ciclo solar y nueva versión en GitHub Releases).
-- **Notificaciones locales, Widgets e Ícono dinámico**: avisos configurables (Sin antelación, 5, 10, 15, 30 min o 1 hora), barra inferior automática o píldora plegable translúcida, widgets de escritorio e ícono dinámico vinculado a *Mi vivienda*.
+  - **Acerca de Luz Isla**: unifica el estado de la aplicación, la comprobación unificada (JSON remoto, ciclo solar y GitHub Releases), créditos del autor e **Historial de novedades**.
+- **Notificaciones locales, Widgets e Ícono dinámico**: avisos configurables (Sin antelación, 5, 10, 15, 30 min o 1 hora), notificación local cuando hay nueva versión en GitHub Releases, barra inferior automática o píldora plegable translúcida, widgets de escritorio e ícono dinámico vinculado a *Mi vivienda*.
 
 ---
 

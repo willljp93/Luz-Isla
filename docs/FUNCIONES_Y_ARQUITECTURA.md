@@ -12,20 +12,20 @@ La aplicación sigue una arquitectura **MVVM + capas de dominio limpias** sin de
 app/src/main/java/com/example/
 ├── domain/
 │   ├── model/         # Modelos inmutables (Circuit, ScheduleGroup, RotationCycle, ManualException, etc.)
-│   ├── engine/        # ScheduleEngine puro en Kotlin (cálculo determinista por intervalos [inicio, fin))
-│   └── version/       # AppVersionConfig (formato YYYY.MM.DD.N y codificación YYMMDDNN)
+│   ├── engine/        # ScheduleEngine puro en Kotlin (intervalos [inicio, fin) y resumen diario de horas)
+│   └── version/       # AppVersionConfig (YYYY.MM.DD.N / YYMMDDNN) y AppChangelogCatalog (créditos e historial)
 ├── data/
 │   ├── local/         # Room AppDatabase (v3), DAOs, Entities y SeedDataProvider
 │   ├── preferences/   # DataStore Preferences (apariencia, zona, ciclo solar, sync HTTPS, actualizaciones, widgets)
 │   └── repository/    # LuzIslaRepository (transacciones atómicas, fusión segura, respaldos y ciclos)
 ├── transfer/          # ConfigCodec (JSON + firma SHA-256) y CrockfordBase32 (códigos LUZ1-)
-├── sync/              # HttpsSyncManager, ForecastSyncWorker, SunriseSunsetService, AppUpdateService, ShareHelper
-├── notifications/     # ScheduleNotificationManager y BroadcastReceivers (boot / cambio de hora)
+├── sync/              # HttpsSyncManager, UnifiedSyncCoordinator, ForecastSyncWorker, SunriseSunsetService, AppUpdateService
+├── notifications/     # ScheduleNotificationManager (alertas de horario y avisos de nueva versión) y BroadcastReceivers
 ├── widget/            # PrimaryFavoriteWidgetProvider, ConfigurableCircuitWidgetProvider, LauncherIconManager
 └── ui/
     ├── theme/         # Tema Material 3, fuentes locales y tokens semánticos
-    ├── components/    # Timeline24hBar, Continuous3DTickerTimeline, DayNightBackdrop, IslaEmblemBadge
-    └── screens/       # Onboarding, Home, Calendar, Circuits y Settings
+    ├── components/    # Timeline24hBar, TimelineDailyHoursSummaryCard, Continuous3DTickerTimeline, DayNightBackdrop, IslaEmblemBadge
+    └── screens/       # Onboarding, Home, Calendar, Circuits y Settings (hub + subpantallas)
 ```
 
 ---
@@ -51,11 +51,13 @@ Para determinar el estado de un circuito en un instante dado, el motor aplica el
    - **Grupos rotativos (`ScheduleGroup` / `RotationCycle`)**: aritmética modular continua usando `referenceEpochMillis`, `phaseOffsetMinutes`, `serviceDurationMinutes` y `outageDurationMinutes`.
 5. **Sin información (`ScheduledState.UNKNOWN`)**.
 
-### Ventana de línea de tiempo y eje horario
+### Ventana de línea de tiempo, resumen diario y rueda 3D
 - `Timeline24hBar` calcula las marcas del eje mediante `buildTimelineAxisTicks(...)`:
   - **Ticks menores** cada **1 hora**.
   - **Ticks mayores con etiqueta** cada **4 horas** (en modo centrado ±12 h se alinean a horas exactas en punto sin minutos).
   - **Cambio de día**: identifica los cruces de medianoche (`12am` / `00h`) para alternar el tono de las etiquetas del día contiguo.
+- `ScheduleEngine.summarizeTimelineDurations(...)` calcula las horas y minutos acumulados **Con servicio** y **Sin servicio** del día mostrado en `TimelineDailyHoursSummaryCard`.
+- `Continuous3DTickerTimeline` adapta toda su paleta de tambor, texto, retícula y degradados automáticamente al tema **Claro** u **Oscuro** activo.
 
 ---
 
@@ -192,7 +194,8 @@ En cada `push` a `main`/`master`, etiqueta `v*` o ejecución manual:
 2. Aplica `vars.CUSTOM_APP_ID` (si está definido, p. ej. `com.threeare.luzisla`) validando la sintaxis Android.
 3. Ejecuta `gradle :app:testDebugUnitTest` con la versión resuelta.
 4. Si existen `secrets.KEYSTORE_BASE64`, `secrets.STORE_PASSWORD` y `secrets.KEY_PASSWORD`, decodifica la llave `.jks` temporalmente y compila los APK en modo **`release`** con división por ABI (`arm64-v8a`, `armeabi-v7a`, `universal`) inyectando la misma versión en el manifiesto y `BuildConfig`; en caso contrario compila en `debug`.
-5. Genera las notas de la ficha a partir de `CHANGELOG.md` (o de los commits recientes), limpia activos obsoletos si existieran y publica los instaladores limpios (`LuzIsla-v<version>-<abi>.apk`) y sus checksums (`LuzIsla-v<version>-sha256.txt`) apuntando al commit actual en **GitHub Releases**.
+5. El job `release` descarga el historial completo (`fetch-depth: 0` y `fetch-tags: true`), genera las notas de la ficha a partir de `CHANGELOG.md` o del rango `prev_tag..HEAD` (excluyendo commits `[skip ci]`), limpia activos obsoletos si existieran y publica los instaladores limpios (`LuzIsla-v<version>-<abi>.apk`) y sus checksums (`LuzIsla-v<version>-sha256.txt`) apuntando al commit actual en **GitHub Releases**.
+6. `UnifiedSyncCoordinator` y `AppUpdateService.notifyIfNewVersionFound` emiten una notificación local única (con *deep link* `EXTRA_OPEN_UPDATES` hacia *Actualizaciones y descargas*) y muestran un aviso descartable en Inicio cuando detectan una versión remota superior.
 
 ---
 

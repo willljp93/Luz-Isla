@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -65,6 +67,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.testTag
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -800,6 +805,114 @@ fun TimelineSegmentDetailCard(
 }
 
 @Composable
+fun TimelineDailyHoursSummaryCard(
+    segments: List<TimelineSegment>,
+    modifier: Modifier = Modifier,
+    testTag: String? = null
+) {
+    val statusColors = LocalElectricStatusColors.current
+    val summary = remember(segments) { ScheduleEngine.summarizeTimelineDurations(segments) }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+    ) {
+        Text(
+            text = "Totales del período",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            DayHoursSummaryChip(
+                label = "Con servicio",
+                durationText = ScheduleEngine.formatDurationHuman(summary.serviceMillis),
+                accent = statusColors.service,
+                container = statusColors.serviceContainer.copy(alpha = 0.72f),
+                contentColor = statusColors.onServiceContainer,
+                icon = Icons.Filled.Bolt,
+                modifier = Modifier.weight(1f)
+            )
+            DayHoursSummaryChip(
+                label = "Sin servicio",
+                durationText = ScheduleEngine.formatDurationHuman(summary.outageMillis),
+                accent = statusColors.outage,
+                container = statusColors.outageContainer.copy(alpha = 0.72f),
+                contentColor = statusColors.onOutageContainer,
+                icon = Icons.Filled.PowerOff,
+                modifier = Modifier.weight(1f)
+            )
+            if (summary.unknownMillis > 0L) {
+                DayHoursSummaryChip(
+                    label = "Sin info",
+                    durationText = ScheduleEngine.formatDurationHuman(summary.unknownMillis),
+                    accent = statusColors.unknown,
+                    container = statusColors.unknownContainer.copy(alpha = 0.72f),
+                    contentColor = statusColors.onUnknownContainer,
+                    icon = Icons.AutoMirrored.Filled.HelpOutline,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayHoursSummaryChip(
+    label: String,
+    durationText: String,
+    accent: Color,
+    container: Color,
+    contentColor: Color,
+    icon: ImageVector,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = container,
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+        modifier = modifier.semantics(mergeDescendants = true) {}
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = contentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text(
+                text = durationText,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = contentColor,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}
+
+@Composable
 fun TimelineIntervalsSummaryList(
     segments: List<TimelineSegment>,
     selectedSegment: TimelineSegment?,
@@ -827,12 +940,14 @@ fun TimelineIntervalsSummaryList(
                     statusColors.unknown,
                     statusColors.onUnknownContainer,
                     Icons.AutoMirrored.Filled.HelpOutline,
-                    "Sin información"
+                    "Sin info"
                 )
             }
             val isSelected = selectedSegment?.startMillis == seg.startMillis && selectedSegment.endMillis == seg.endMillis
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            val rangeStr = "${ScheduleEngine.formatTime(seg.startMillis, use24h, zoneId)}\u2060–\u2060${ScheduleEngine.formatTime(seg.endMillis, use24h, zoneId)}"
+            val badgeStr = "$label (${ScheduleEngine.formatDurationHuman(seg.durationMillis)})"
+
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 48.dp)
@@ -843,35 +958,63 @@ fun TimelineIntervalsSummaryList(
                     )
                     .clickable { onSelect(seg) }
                     .semantics(mergeDescendants = true) {}
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
-                Box(
-                    contentAlignment = Alignment.Center,
+                val tight = maxWidth < 305.dp
+                val timeFontSize = if (tight) 11.2.sp else 12.4.sp
+                val badgeFontSize = if (tight) 10.8.sp else 12.sp
+                val letterSpace = if (tight) (-0.2).sp else 0.sp
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(accent)
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 10.dp)
                 ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(12.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f, fill = false)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clip(CircleShape)
+                                .background(accent)
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(11.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = rangeStr,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontSize = timeFontSize,
+                                letterSpacing = letterSpace
+                            ),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = badgeStr,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = badgeFontSize,
+                            letterSpacing = letterSpace
+                        ),
+                        color = onContainer,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = "${ScheduleEngine.formatTime(seg.startMillis, use24h, zoneId)}\u2060–\u2060${ScheduleEngine.formatTime(seg.endMillis, use24h, zoneId)}",
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "$label (${ScheduleEngine.formatDurationHuman(seg.durationMillis)})",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = onContainer,
-                    fontWeight = FontWeight.SemiBold
-                )
             }
         }
     }

@@ -27,12 +27,15 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PowerOff
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Schedule
@@ -68,11 +71,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.domain.engine.ScheduleEngine
+import com.example.domain.version.AppChangelogCatalog
+import com.example.domain.version.AppCreditsInfo
 import com.example.domain.version.AppVersionConfig
+import com.example.domain.version.ChangelogCategory
 import com.example.notifications.ScheduleNotificationManager
 import com.example.sync.AppUpdateService
 import com.example.sync.HttpsSyncManager
@@ -111,8 +120,21 @@ fun LazyListScope.dataSyncDetailItems(
                     OutlinedTextField(
                         value = syncUrlInput,
                         onValueChange = onSyncUrlChange,
-                        label = { Text("URL HTTPS de la configuración JSON") },
-                        placeholder = { Text(HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL) },
+                        textStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                        label = {
+                            Text(
+                                text = "URL HTTPS de la configuración JSON",
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        },
+                        placeholder = {
+                            Text(
+                                text = HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL,
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -941,11 +963,13 @@ fun LazyListScope.updatesDetailItems(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 fun LazyListScope.aboutDetailItems(
     state: SettingsUiState,
     activeZone: ZoneId,
     onSetCheckAllOnAppOpen: (Boolean) -> Unit,
-    onRunUnifiedCheckNow: () -> Unit
+    onRunUnifiedCheckNow: () -> Unit,
+    onOpenExternalUrl: (String) -> Unit = {}
 ) {
     val p = state.prefs
     val lastTimestamp = p.activeConfigTimestampMillis.takeIf { it > 0L }
@@ -1137,6 +1161,198 @@ fun LazyListScope.aboutDetailItems(
                     onCheckedChange = onSetCheckAllOnAppOpen,
                     modifier = Modifier.testTag("settings_check_all_on_open_switch")
                 )
+            }
+        }
+    }
+
+    item(key = "about_changelog_card") {
+        val statusColors = LocalElectricStatusColors.current
+        val history = remember { AppChangelogCatalog.releaseHistory() }
+        var showAllVersions by rememberSaveable { mutableStateOf(false) }
+        val visibleReleases = if (showAllVersions) history else history.take(1)
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PreferenceSectionHeader("Historial de novedades")
+            PreferenceGroupCard {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .padding(16.dp)
+                        .testTag("settings_about_changelog_card")
+                ) {
+                    visibleReleases.forEachIndexed { relIdx, release ->
+                        if (relIdx > 0) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = release.version,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest
+                                ) {
+                                    Text(
+                                        text = release.dateLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = release.highlight,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            release.categories.forEach { catGroup ->
+                                val (badgeBg, badgeFg) = when (catGroup.category) {
+                                    ChangelogCategory.NUEVO -> statusColors.serviceContainer to statusColors.onServiceContainer
+                                    ChangelogCategory.MEJORADO -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+                                    ChangelogCategory.ARREGLADO -> statusColors.favoriteContainer to statusColors.onFavoriteContainer
+                                    ChangelogCategory.ELIMINADO -> statusColors.outageContainer to statusColors.onOutageContainer
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = badgeBg
+                                    ) {
+                                        Text(
+                                            text = catGroup.category.label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = badgeFg,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                    catGroup.items.forEach { entry ->
+                                        Text(
+                                            text = "• $entry",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (history.size > 1) {
+                        OutlinedButton(
+                            onClick = { showAllVersions = !showAllVersions },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("settings_about_changelog_toggle")
+                        ) {
+                            Icon(
+                                imageVector = if (showAllVersions) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (showAllVersions) {
+                                    "Ocultar versiones anteriores"
+                                } else {
+                                    "Ver versiones anteriores (${history.size - 1})"
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    item(key = "about_credits_card") {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PreferenceSectionHeader("Créditos y autoría")
+            PreferenceGroupCard {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier
+                        .padding(16.dp)
+                        .testTag("settings_about_credits_card")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Filled.Person,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Creado por ${AppCreditsInfo.AUTHOR_HANDLE}",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "${AppCreditsInfo.PROJECT_NAME} · ${AppCreditsInfo.TARGET_REGION}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = AppCreditsInfo.TECH_SUMMARY,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable { onOpenExternalUrl(AppCreditsInfo.GITHUB_URL) }
+                            .padding(horizontal = 4.dp, vertical = 8.dp)
+                            .testTag("settings_about_github_link")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                            contentDescription = "Abrir repositorio en GitHub",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = AppCreditsInfo.GITHUB_URL,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            textDecoration = TextDecoration.Underline,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
         }
     }

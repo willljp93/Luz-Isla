@@ -369,6 +369,7 @@ class SettingsViewModel(
                 isCheckingUpdates.value = false
             }
             if (result is UpdateCheckResult.UpdateAvailable) {
+                AppUpdateService.notifyIfNewVersionFound(appContext, prefsRepo, result)
                 pendingUpdateAvailable.value = result
             }
             feedbackMessage.value = when (result) {

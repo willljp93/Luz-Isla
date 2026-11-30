@@ -50,6 +50,8 @@ import kotlinx.coroutines.delay
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
+    initialDestination: SettingsDestination? = null,
+    onConsumeInitialDestination: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -80,6 +82,13 @@ fun SettingsScreen(
     var showTimezoneDialog by remember { mutableStateOf(false) }
     var showDayNightDialog by remember { mutableStateOf(false) }
     var selectedDestination by rememberSaveable { mutableStateOf<SettingsDestination?>(null) }
+
+    LaunchedEffect(initialDestination) {
+        if (initialDestination != null) {
+            selectedDestination = initialDestination
+            onConsumeInitialDestination()
+        }
+    }
 
     BackHandler(enabled = selectedDestination != null) {
         selectedDestination = null
@@ -277,7 +286,8 @@ fun SettingsScreen(
                                         state = state,
                                         activeZone = activeZone,
                                         onSetCheckAllOnAppOpen = viewModel::setCheckAllOnAppOpen,
-                                        onRunUnifiedCheckNow = viewModel::runUnifiedSyncCheckNow
+                                        onRunUnifiedCheckNow = viewModel::runUnifiedSyncCheckNow,
+                                        onOpenExternalUrl = viewModel::openExternalUrl
                                     )
                                 }
                             }
