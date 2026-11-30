@@ -131,7 +131,7 @@ Contiene 5 subsecciones:
   - Incluye botón **Restaurar respaldo anterior** para revertir la última importación/sincronización.
 - **Notificaciones locales**: menú desplegable de antelación (*Sin antelación*, *5 min*, *10 min*, *15 min*, *30 min* o *1 hora*), filtro para solo favoritos o todos, y avisos antes del inicio, fin o próximo restablecimiento.
 - **Actualizaciones y descargas**: verifica nuevas versiones en **GitHub Releases**, detecta la ABI del teléfono (`arm64-v8a` / `armeabi-v7a` / `universal`) y permite activar o desactivar la **descarga directa del APK** sin abrir la web.
-- **Acerca de Luz Isla**: reúne el *Estado de la aplicación*, la *Comprobación unificada* (JSON, ciclo solar y actualizaciones), el *Aviso informativo*, los **créditos del autor** y el **Historial de novedades** por categorías (*Nuevo*, *Mejorado*, *Arreglado*, *Eliminado*).
+- **Acerca de Luz Isla**: reúne el *Estado de la aplicación*, la *Comprobación unificada* (JSON, ciclo solar, historial de novedades y actualizaciones), el *Aviso informativo*, los **créditos del autor** y el **Historial de novedades** sincronizado directamente desde `CHANGELOG.md` en GitHub (con caché offline y botón de actualización manual) por categorías (*Nuevo*, *Mejorado*, *Arreglado*, *Eliminado*).
 
 ---
 

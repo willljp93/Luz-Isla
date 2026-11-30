@@ -149,7 +149,7 @@ Generar APK separados por arquitectura (si se desea utilizar la configuración d
 ./gradlew :app:assembleRelease -PenableAbiSplits=true
 ```
 
-El workflow de GitHub Actions automatiza las pruebas, la compilación, la comprobación de los metadatos internos de los APK y la publicación de Releases.
+El repositorio incluye dos workflows en GitHub Actions: **Android CI** (`.github/workflows/android-ci.yml`), automático en cada cambio para validar pruebas y APK sin publicar versiones, y **Release Oficial** (`.github/workflows/release.yml`), manual mediante *Run workflow* (o etiquetas `v*`) para incrementar la versión, verificar metadatos y publicar los instaladores en GitHub Releases.
 
 ## Reportar problemas o sugerir mejoras
 

@@ -362,12 +362,14 @@ private fun NotificationsAndAppGroup(
             icon = Icons.Filled.SystemUpdate,
             title = "Actualizaciones y descargas",
             subtitle = if (updateAvailable) {
-                "Nueva versión disponible: ${AppUpdateService.normalizeVersionLabel(latestKnownTag)}"
+                "Nueva versión disponible en GitHub"
             } else {
                 "Comprobar nuevas versiones y canales oficiales"
             },
             badgeText = updateBadge,
             badgeHighlighted = updateAvailable,
+            badgeOnTopLine = updateAvailable,
+            badgeTestTag = "settings_hub_updates_badge",
             onClick = { onNavigate(SettingsDestination.UPDATES) },
             modifier = Modifier.testTag("settings_hub_updates")
         )

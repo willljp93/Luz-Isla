@@ -369,7 +369,9 @@ class SettingsViewModel(
             val report = try {
                 val prefs = prefsRepo.getSnapshot()
                 val zone = ScheduleEngine.effectiveZone(prefs.useSystemTimezone, prefs.manualTimezoneId)
-                unifiedSyncCoordinator.runChecks(zoneId = zone, isManualTrigger = true)
+                unifiedSyncCoordinator.runChecks(zoneId = zone, isManualTrigger = true).also {
+                    changelogHistory.value = changelogSyncService.getOrFetchChangelog(forceRefresh = false)
+                }
             } finally {
                 isCheckingUnified.value = false
             }

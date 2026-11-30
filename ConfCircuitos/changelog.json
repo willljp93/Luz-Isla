@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "source": "https://raw.githubusercontent.com/willljp93/Luz-Isla/main/CHANGELOG.md",
+  "releases": [
+    {
+      "version": "v2026.11.27.16",
+      "dateLabel": "30/11/2026",
+      "highlight": "Workflows duales CI/Release y sincronización dinámica del historial desde GitHub",
+      "categories": [
+        {
+          "category": "NUEVO",
+          "items": [
+            "Dos workflows independientes en GitHub Actions: Android CI automático sin releases y Release Oficial manual con versionado y publicación de APK.",
+            "Lectura y sincronización dinámica del historial de novedades directamente desde CHANGELOG.md en GitHub con caché local en DataStore."
+          ]
+        },
+        {
+          "category": "MEJORADO",
+          "items": [
+            "Tarjeta de Historial de novedades en Acerca de Luz Isla con indicador de origen en vivo, fecha de sincronización y botón de recarga manual."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "v2026.11.27.12",
+      "dateLabel": "29/11/2026",
+      "highlight": "Notificación de versiones, descarga directa APK, resumen diario de horas y rueda 3D adaptable",
+      "categories": [
+        {
+          "category": "NUEVO",
+          "items": [
+            "Notificación y aviso en Inicio para nuevas versiones en GitHub Releases con acceso directo a Actualizaciones y descargas.",
+            "Descarga directa de APK compatible (arm64-v8a, armeabi-v7a o universal) según la arquitectura detectada del dispositivo.",
+            "Resumen diario de horas Con servicio y Sin servicio en Detalle del día y hoja de detalles del circuito.",
+            "Créditos del autor e Historial de novedades categorizado en Acerca de Luz Isla."
+          ]
+        },
+        {
+          "category": "MEJORADO",
+          "items": [
+            "Fecha completa sin recortes en la cabecera de Inicio y ajuste tipográfico en tarjetas.",
+            "Rueda 3D continua adaptable a los modos Claro y Oscuro y etiquetas de color para circuitos en Rotativos y Fijos."
+          ]
+        },
+        {
+          "category": "ARREGLADO",
+          "items": [
+            "Corregido el recorte superior en la primera etiqueta de los formularios de edición de circuitos.",
+            "Evitados los saltos de línea en rangos horarios dentro de Detalle del día."
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -113,6 +113,7 @@ object AppChangelogCatalog {
                         line.replaceFirst(Regex("""^[-*]\s*"""), "")
                             .replace(Regex("""^\*\*([^*]+)\*\*:\s*"""), "$1: ")
                             .replace("**", "")
+                            .replace(Regex("""\*([^*]+)\*"""), "$1")
                             .replace("`", "")
                             .trim()
                     }

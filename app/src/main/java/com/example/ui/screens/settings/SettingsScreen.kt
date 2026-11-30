@@ -287,6 +287,7 @@ fun SettingsScreen(
                                         activeZone = activeZone,
                                         onSetCheckAllOnAppOpen = viewModel::setCheckAllOnAppOpen,
                                         onRunUnifiedCheckNow = viewModel::runUnifiedSyncCheckNow,
+                                        onRefreshChangelog = viewModel::refreshChangelog,
                                         onOpenExternalUrl = viewModel::openExternalUrl
                                     )
                                 }

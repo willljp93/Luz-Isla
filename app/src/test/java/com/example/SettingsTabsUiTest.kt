@@ -343,8 +343,12 @@ class SettingsTabsUiTest {
         composeRule.onNodeWithText("Aviso informativo").assertIsDisplayed()
 
         composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_about_changelog_refresh"))
+        composeRule.onNodeWithTag("settings_about_changelog_refresh").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_detail_list")
             .performScrollToNode(hasTestTag("settings_about_changelog_card"))
         composeRule.onNodeWithTag("settings_about_changelog_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_about_changelog_source_badge").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_about_changelog_toggle").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_about_changelog_toggle").performClick()
         composeRule.waitForIdle()
@@ -383,6 +387,20 @@ class SettingsTabsUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("settings_hub_list")
             .performScrollToNode(hasTestTag("settings_hub_updates"))
+        val updatesRowBounds = composeRule.onNodeWithTag("settings_hub_updates")
+            .fetchSemanticsNode().boundsInRoot
+        val updatesBadgeBounds = composeRule.onNodeWithTag("settings_hub_updates_badge", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val updatesTitleBounds = composeRule.onNodeWithText("Actualizaciones y descargas", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Version badge bottom (${updatesBadgeBounds.bottom}) must be above title top (${updatesTitleBounds.top}) on its own line",
+            updatesBadgeBounds.bottom <= updatesTitleBounds.top + 1f
+        )
+        assertTrue(
+            "Version badge must be aligned to the top-right of the row",
+            updatesBadgeBounds.left >= updatesRowBounds.left + (updatesRowBounds.width * 0.45f)
+        )
         composeRule.onNodeWithTag("settings_hub_updates").performClick()
         composeRule.waitForIdle()
 

@@ -175,6 +175,7 @@ La carpeta pública [`ConfCircuitos/`](../ConfCircuitos/) contiene la configurac
 | Servicio | Propósito | Comportamiento offline |
 | :--- | :--- | :--- |
 | **GitHub Raw (`ConfCircuitos/luz_isla_config.json`)** | Descarga de horarios comunitarios configurados por URL. | Conserva programación local sin sobrescribir nada. |
+| **GitHub Raw (`CHANGELOG.md`)** | Lectura directa del historial de novedades mostrado en *Acerca de Luz Isla* sin recompilar la app. | Muestra la última copia cacheada en DataStore o el historial incluido en la app. |
 | **GitHub Releases API** (`willljp93/Luz-Isla`) | Comprobación de nuevas versiones de la app y selección del APK según ABI del teléfono. | Muestra la última información cacheada sin bloquear la app. |
 | **SunriseSunset.io** | Horas reales de amanecer y atardecer para Nueva Gerona (`21.8867, -82.8056`) usadas en el degradado cielo día/noche. | Usa caché del día o los valores locales configurados (`06:30`–`18:30` por defecto). |
 
@@ -184,18 +185,20 @@ La carpeta pública [`ConfCircuitos/`](../ConfCircuitos/) contiene la configurac
 
 ### Versionado único (`version.properties`)
 `version.properties` centraliza el versionado diario `YYYY.MM.DD.N`:
-- Ejemplo actual base: `versionName = 2026.11.26.1` y `versionCode = 26112601` (`(YY * 1_000_000) + (MM * 10_000) + (DD * 100) + N`).
+- Formato compacto `versionCode = (YY * 1_000_000) + (MM * 10_000) + (DD * 100) + N` (por ejemplo `2026.11.27.16` → `26112716`).
 
-Tanto Gradle (`app/build.gradle.kts`, que admite `-PoverrideVersionName` y `-PoverrideVersionCode`) como GitHub Actions (`.github/workflows/android-ci.yml`) comparten esta misma fuente para mantener sincronizados `BuildConfig`, los nombres de APK, las etiquetas de Release, la ficha de texto en GitHub y las comparaciones de actualización de `AppUpdateService`.
+Tanto Gradle (`app/build.gradle.kts`, mediante `-PoverrideVersionName` y `-PoverrideVersionCode`) como los workflows de GitHub Actions comparten esta fuente única para mantener sincronizados `BuildConfig`, los nombres de APK, las etiquetas de Release, la ficha de texto en GitHub y las comparaciones de actualización de `AppUpdateService`.
 
-### Flujo de GitHub Actions
-En cada `push` a `main`/`master`, etiqueta `v*` o ejecución manual:
-1. Lee `version.properties`, compara la fecha actual (`America/Havana`) y los tags/releases remotos existentes: si hay un nuevo commit cuyo tag candidato ya fue publicado en otra revisión o pertenece a un día anterior, incrementa automáticamente el día/build (`N + 1`) para no sobrescribir versiones previas.
-2. Aplica `vars.CUSTOM_APP_ID` (si está definido, p. ej. `com.threeare.luzisla`) validando la sintaxis Android.
-3. Ejecuta `gradle :app:testDebugUnitTest` con la versión resuelta.
-4. Si existen `secrets.KEYSTORE_BASE64`, `secrets.STORE_PASSWORD` y `secrets.KEY_PASSWORD`, decodifica la llave `.jks` temporalmente y compila los APK en modo **`release`** con división por ABI (`arm64-v8a`, `armeabi-v7a`, `universal`) inyectando la misma versión en el manifiesto y `BuildConfig`; en caso contrario compila en `debug`.
-5. El job `release` descarga el historial completo (`fetch-depth: 0` y `fetch-tags: true`), genera las notas de la ficha a partir de `CHANGELOG.md` o del rango `prev_tag..HEAD` (excluyendo commits `[skip ci]`), limpia activos obsoletos si existieran y publica los instaladores limpios (`LuzIsla-v<version>-<abi>.apk`) y sus checksums (`LuzIsla-v<version>-sha256.txt`) apuntando al commit actual en **GitHub Releases**.
-6. `UnifiedSyncCoordinator` y `AppUpdateService.notifyIfNewVersionFound` emiten una notificación local única (con *deep link* `EXTRA_OPEN_UPDATES` hacia *Actualizaciones y descargas*) y muestran un aviso descartable en Inicio cuando detectan una versión remota superior.
+### Workflows independientes de GitHub Actions
+1. **CI automático sin Releases (`.github/workflows/android-ci.yml`)**:
+   - Se activa automáticamente en cada `push` o `pull_request` sobre `main`/`master` (y también puede lanzarse manualmente).
+   - Ejecuta `:app:testDebugUnitTest`, compila los APK Debug divididos por ABI, valida los metadatos internos con `scripts/verify_apk_metadata.py` y sube el artefacto temporal `luz-isla-ci-apks`.
+   - **No crea GitHub Releases, no publica etiquetas ni modifica `version.properties`.**
+2. **Release Oficial manual (`.github/workflows/release.yml`)**:
+   - Se activa manualmente mediante *Run workflow* (`workflow_dispatch`, permitiendo elegir entre incremento automático `auto_next`, usar `version.properties` exacto o indicar una versión `custom`) o al empujar una etiqueta `v*`.
+   - Aplica `vars.CUSTOM_APP_ID` si está definido, ejecuta las pruebas completas y compila los APK **`release`** firmados (si existen `secrets.KEYSTORE_BASE64`, `STORE_PASSWORD` y `KEY_PASSWORD`) divididos por ABI (`arm64-v8a`, `armeabi-v7a`, `universal`).
+   - Verifica la integridad y metadatos (`aapt`), extrae automáticamente las notas de `CHANGELOG.md` (o `prev_tag..HEAD` excluyendo `[skip ci]`), limpia activos obsoletos, publica el **GitHub Release** oficial e incrementa `version.properties` (`[skip ci]`) para el siguiente ciclo.
+   - `UnifiedSyncCoordinator` y `AppUpdateService.notifyIfNewVersionFound` emiten una notificación local única (con *deep link* `EXTRA_OPEN_UPDATES` hacia *Actualizaciones y descargas*) y muestran un aviso descartable en Inicio cuando detectan una versión remota superior, mientras que `ChangelogSyncService` actualiza el historial desde `CHANGELOG.md`.
 
 ---
 

@@ -54,6 +54,7 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
@@ -969,6 +970,7 @@ fun LazyListScope.aboutDetailItems(
     activeZone: ZoneId,
     onSetCheckAllOnAppOpen: (Boolean) -> Unit,
     onRunUnifiedCheckNow: () -> Unit,
+    onRefreshChangelog: () -> Unit = {},
     onOpenExternalUrl: (String) -> Unit = {}
 ) {
     val p = state.prefs
@@ -1167,12 +1169,39 @@ fun LazyListScope.aboutDetailItems(
 
     item(key = "about_changelog_card") {
         val statusColors = LocalElectricStatusColors.current
-        val history = remember { AppChangelogCatalog.releaseHistory() }
+        val history = state.changelogHistory.ifEmpty { AppChangelogCatalog.releaseHistory() }
         var showAllVersions by rememberSaveable { mutableStateOf(false) }
         val visibleReleases = if (showAllVersions) history else history.take(1)
+        val hasRemoteCache = p.cachedChangelogMarkdown.isNotBlank() && p.lastChangelogSyncEpochMillis > 0L
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PreferenceSectionHeader("Historial de novedades")
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                PreferenceSectionHeader("Historial de novedades")
+                IconButton(
+                    onClick = onRefreshChangelog,
+                    enabled = !state.isChangelogRefreshing,
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .testTag("settings_about_changelog_refresh")
+                ) {
+                    if (state.isChangelogRefreshing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Filled.Sync,
+                            contentDescription = "Actualizar historial desde GitHub",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
             PreferenceGroupCard {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1180,6 +1209,43 @@ fun LazyListScope.aboutDetailItems(
                         .padding(16.dp)
                         .testTag("settings_about_changelog_card")
                 ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = if (hasRemoteCache) {
+                                statusColors.serviceContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHighest
+                            },
+                            modifier = Modifier.testTag("settings_about_changelog_source_badge")
+                        ) {
+                            Text(
+                                text = if (hasRemoteCache) "GitHub • En vivo" else "Incluido en la app",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (hasRemoteCache) {
+                                    statusColors.onServiceContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                        if (hasRemoteCache) {
+                            Text(
+                                text = "Sync: ${ScheduleEngine.formatDateTimeReadable(p.lastChangelogSyncEpochMillis, p.use24HourFormat, activeZone)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
                     visibleReleases.forEachIndexed { relIdx, release ->
                         if (relIdx > 0) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))

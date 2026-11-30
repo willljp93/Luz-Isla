@@ -25,7 +25,20 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 -->
 
 ### Preparado para próximas versiones
-- Plantilla de notas limpia compatible con GitHub Releases y el lector de actualizaciones dentro de la app.
+- Plantilla de notas limpia compatible con GitHub Releases y el lector dinámico dentro de la app.
+
+---
+
+## [2026.11.27.16] - 2026-11-30 (`Build 26112716`)
+
+### Agregado
+- **Dos workflows independientes en GitHub Actions**:
+  - **Android CI** (`.github/workflows/android-ci.yml`): se ejecuta automáticamente en cada cambio o Pull Request sobre `main`/`master` para validar pruebas y compilar artefactos de verificación, **sin publicar Releases ni modificar versiones**.
+  - **Release Oficial** (`.github/workflows/release.yml`): se lanza manualmente mediante *Run workflow* (`workflow_dispatch`, con opción de autoincremento, versión de `version.properties` o personalizada) o por etiqueta `v*`; compila los APK firmados por arquitectura, publica el Release oficial en GitHub e incrementa `version.properties` para el siguiente ciclo.
+- **Historial de novedades dinámico desde GitHub**: `ChangelogSyncService` y `AppChangelogCatalog.parseChangelogMarkdown` leen directamente `CHANGELOG.md` desde GitHub al abrir la app o pulsar el botón de actualización en *Acerca de Luz Isla*, guardando una copia local en DataStore para lectura sin conexión.
+
+### Cambiado
+- **Acerca de Luz Isla**: la tarjeta *Historial de novedades* muestra la etiqueta de origen (*GitHub • En vivo* o *Incluido en la app*), fecha de última sincronización y botón de recarga manual sin necesidad de recompilar la aplicación para actualizar las notas.
 
 ---
 
