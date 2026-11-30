@@ -784,4 +784,32 @@ class NotificationContinuityTest {
         assertFalse(disabledResult.maintenanceWorkerActive)
         assertTrue(scheduledIntents().isEmpty())
     }
+
+    @Test
+    fun `10_notifyIfNewVersionFound posts update notification with deep link and deduplicates`() = runTest {
+        val updateResult = com.example.sync.UpdateCheckResult.UpdateAvailable(
+            latestTag = "v99.0.0",
+            versionLabel = "v99.0.0",
+            remoteVersionCode = 99999999,
+            releaseTitle = "Luz Isla v99.0.0",
+            releaseNotes = "Novedades y mejoras",
+            publishedAt = "2026-11-29T12:00:00Z",
+            releasePageUrl = "https://github.com/willljp93/Luz-Isla/releases/tag/v99.0.0",
+            preferredApkUrl = "https://github.com/willljp93/Luz-Isla/releases/download/v99.0.0/LuzIsla-v99.0.0-arm64-v8a.apk",
+            preferredApkName = "LuzIsla-v99.0.0-arm64-v8a.apk",
+            apkSizeBytes = 15_000_000L
+        )
+
+        // First notification post
+        com.example.sync.AppUpdateService.notifyIfNewVersionFound(context, prefsRepo, updateResult)
+
+        val posted = Shadows.shadowOf(notificationManager).allNotifications
+        assertEquals(1, posted.size)
+        assertEquals("Nueva versión disponible: v99.0.0", Shadows.shadowOf(posted.first()).contentTitle)
+        assertEquals("v99.0.0", prefsRepo.getSnapshot().lastNotifiedUpdateTag)
+
+        // Second call with same tag is deduplicated and does not post a second notification
+        com.example.sync.AppUpdateService.notifyIfNewVersionFound(context, prefsRepo, updateResult)
+        assertEquals(1, Shadows.shadowOf(notificationManager).allNotifications.size)
+    }
 }

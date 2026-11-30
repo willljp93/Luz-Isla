@@ -29,7 +29,7 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 
 ---
 
-## [2026.11.27.11] - 2026-11-29 (`Build 26112711`)
+## [2026.11.27.12] - 2026-11-29 (`Build 26112712`)
 
 ### Agregado
 - **Notificación y aviso en Inicio para nuevas versiones**: alerta local automática y tarjeta descartable en la pantalla principal al detectar una versión más reciente en GitHub Releases con acceso directo a *Actualizaciones y descargas*.

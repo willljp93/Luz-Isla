@@ -334,14 +334,27 @@ class GlobalUiUxAccessibilityTest {
         composeRule.onNodeWithText("Rotativos").assertExists()
         composeRule.onNodeWithText("Fijos").assertExists()
         composeRule.onNodeWithText("Sin info").assertDoesNotExist()
+
         composeRule.onNodeWithTag("calendar_mode_groups").performScrollTo().performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("rotativo_circuit_tag_A220").assertExists()
+
         composeRule.onNodeWithTag("calendar_mode_fixed").performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Circuitos (2): A030, A230").assertIsDisplayed()
+        composeRule.onNodeWithTag("fixed_circuit_tag_A030").assertIsDisplayed()
+        composeRule.onNodeWithTag("fixed_circuit_tag_A230").assertIsDisplayed()
         composeRule.onNodeWithTag("calendar_lazy_column")
-            .performScrollToNode(hasText("Circuito: A020"))
-        composeRule.onNodeWithText("Circuito: A020").assertIsDisplayed()
+            .performScrollToNode(hasTestTag("fixed_circuit_tag_A020"))
+        composeRule.onNodeWithTag("fixed_circuit_tag_A020").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("calendar_lazy_column").performScrollToIndex(0)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("calendar_mode_by_circuit").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Línea de tiempo 3D dinámica").assertDoesNotExist()
+        composeRule.onNodeWithTag("calendar_lazy_column")
+            .performScrollToNode(hasTestTag("calendar_day_hours_summary"))
+        composeRule.onNodeWithTag("calendar_day_hours_summary").assertIsDisplayed()
     }
 
     @Test
@@ -400,6 +413,7 @@ class GlobalUiUxAccessibilityTest {
         composeRule.onNodeWithContentDescription("Editar A210").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("circuit_editor_dialog").assertIsDisplayed()
+        composeRule.onNodeWithText("Código oficial (ej. A210)*").assertIsDisplayed()
 
         val scheduleChipTags = listOf(
             "circuit_schedule_type_fixed",

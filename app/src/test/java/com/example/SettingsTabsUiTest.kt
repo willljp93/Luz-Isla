@@ -213,6 +213,23 @@ class SettingsTabsUiTest {
         }
         composeRule.onNodeWithTag("settings_programming_info_default_switch").assertIsOn()
 
+        val widgetChipTags = listOf(
+            "settings_widget_style_system",
+            "settings_widget_style_light",
+            "settings_widget_style_dark",
+            "settings_widget_style_transparent"
+        )
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag(widgetChipTags.first()))
+        val firstWidgetBounds = composeRule.onNodeWithTag(widgetChipTags.first()).fetchSemanticsNode().boundsInRoot
+        widgetChipTags.drop(1).forEach { tag ->
+            val b = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            assertTrue(
+                "Widget style chip $tag must share vertical alignment with first chip",
+                kotlin.math.abs(b.top - firstWidgetBounds.top) <= 3f
+            )
+        }
+
         // Back via top circular back button
         composeRule.onNodeWithTag("settings_detail_list").performScrollToIndex(0)
         composeRule.onNodeWithTag("settings_back_button").performClick()
@@ -324,6 +341,18 @@ class SettingsTabsUiTest {
         composeRule.onNodeWithTag("settings_detail_list")
             .performScrollToNode(hasText("Aviso informativo"))
         composeRule.onNodeWithText("Aviso informativo").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_about_changelog_card"))
+        composeRule.onNodeWithTag("settings_about_changelog_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_about_changelog_toggle").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_about_changelog_toggle").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_about_credits_card"))
+        composeRule.onNodeWithTag("settings_about_credits_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_about_github_link").assertIsDisplayed()
     }
 
     @Test

@@ -100,6 +100,9 @@ fun CalendarScreen(
         if (state.selectedDate == today) state.nowMillis else null
     }
     var showCircuitPickerDialog by remember { mutableStateOf(false) }
+    val circuitByCode = remember(state.activeCircuits) {
+        state.activeCircuits.associateBy { it.code.uppercase() }
+    }
 
     val bottomOverlayPadding = LocalBottomOverlayPadding.current
     Box(
@@ -764,9 +767,6 @@ fun CalendarScreen(
                                 )
                             }
                         } else {
-                            val circuitByCode = remember(state.activeCircuits) {
-                                state.activeCircuits.associateBy { it.code.uppercase() }
-                            }
                             items(state.groupTimelines, key = { it.group.id }) { row ->
                                 Surface(
                                     shape = MaterialTheme.shapes.medium,
