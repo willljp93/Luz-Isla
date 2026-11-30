@@ -19,7 +19,6 @@ Luz Isla es una aplicación Android *offline-first* para consultar, organizar y 
   <a href="https://github.com/willljp93/Luz-Isla/releases">
     <img src="https://img.shields.io/github/downloads/willljp93/Luz-Isla/total?label=descargas" alt="Descargas">
   </a>
-  <a href="https://github.com/willljp93/Luz-Isla/releases/latest">
     <img src="https://img.shields.io/github/v/release/willljp93/Luz-Isla?display_name=tag&label=versión" alt="Última versión">
   </a>
   <img src="https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white" alt="Android 7.0 o superior">
