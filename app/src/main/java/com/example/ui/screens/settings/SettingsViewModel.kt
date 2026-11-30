@@ -344,6 +344,13 @@ class SettingsViewModel(
         }
     }
 
+    fun setTimelineHourStepHours(hours: Int) {
+        val normalized = UserPreferencesRepository.normalizeTimelineHourStep(hours)
+        viewModelScope.launch {
+            prefsRepo.setTimelineHourStepHours(normalized)
+        }
+    }
+
     fun setShowProgrammingCategoryInfoByDefault(enabled: Boolean) {
         viewModelScope.launch {
             prefsRepo.setShowProgrammingCategoryInfoByDefault(enabled)

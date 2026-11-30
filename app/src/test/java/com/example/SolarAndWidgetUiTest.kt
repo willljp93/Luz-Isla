@@ -106,6 +106,7 @@ class SolarAndWidgetUiTest {
         val defaults = UserPreferences()
         assertEquals(0, defaults.syncIntervalHours)
         assertEquals(12, defaults.updateCheckIntervalHours)
+        assertEquals(4, defaults.timelineHourStepHours)
         assertEquals(BottomBarBehavior.AUTO, defaults.bottomBarBehavior)
         assertTrue(defaults.autoSolarSyncEnabled)
         assertFalse(defaults.centerTimelineOnNow)
@@ -123,5 +124,10 @@ class SolarAndWidgetUiTest {
         assertEquals(24, UserPreferencesRepository.normalizeUpdateCheckInterval(24))
         assertEquals(48, UserPreferencesRepository.normalizeUpdateCheckInterval(48))
         assertEquals(12, UserPreferencesRepository.normalizeUpdateCheckInterval(99))
+
+        assertEquals(2, UserPreferencesRepository.normalizeTimelineHourStep(2))
+        assertEquals(3, UserPreferencesRepository.normalizeTimelineHourStep(3))
+        assertEquals(4, UserPreferencesRepository.normalizeTimelineHourStep(4))
+        assertEquals(4, UserPreferencesRepository.normalizeTimelineHourStep(99))
     }
 }

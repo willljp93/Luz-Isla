@@ -43,6 +43,12 @@ enum class ProgrammingSubTab(val label: String) {
     RELATIONS("Relaciones")
 }
 
+enum class CircuitSortMode(val shortLabel: String, val menuLabel: String) {
+    MANUAL("Manual", "Orden manual"),
+    NAME("Nombre", "Nombre (A–Z)"),
+    MODALITY("Modalidad", "Modalidad")
+}
+
 data class CircuitsAdminUiState(
     val isLoading: Boolean = true,
     val primaryTab: CircuitsPrimaryTab = CircuitsPrimaryTab.CIRCUIT_EDITOR,
@@ -52,6 +58,7 @@ data class CircuitsAdminUiState(
     val fixedOnly: Boolean = false,
     val favoritesOnly: Boolean = false,
     val showInactive: Boolean = true,
+    val sortMode: CircuitSortMode = CircuitSortMode.MANUAL,
     val favoritesCount: Int = 0,
     val inactiveCount: Int = 0,
     val fixedCount: Int = 0,
@@ -82,14 +89,16 @@ class CircuitsViewModel(
     private val fixedOnly = MutableStateFlow(false)
     private val favoritesOnly = MutableStateFlow(false)
     private val showInactive = MutableStateFlow(true)
+    private val sortMode = MutableStateFlow(CircuitSortMode.MANUAL)
     private val statusMessage = MutableStateFlow<String?>(null)
 
     private val selectionFilterFlow = combine(
         selectedGroupFilterId,
         fixedOnly,
-        favoritesOnly
-    ) { grpId, fixOnly, fav ->
-        Triple(grpId, fixOnly, fav)
+        favoritesOnly,
+        sortMode
+    ) { grpId, fixOnly, fav, sort ->
+        SelectionFilterState(grpId, fixOnly, fav, sort)
     }
 
     private val filterControlsFlow = combine(
@@ -98,7 +107,7 @@ class CircuitsViewModel(
         searchQuery,
         selectionFilterFlow
     ) { pTab, subTab, query, sel ->
-        FilterControls(pTab, subTab, query, sel.first, sel.second, sel.third)
+        FilterControls(pTab, subTab, query, sel.groupId, sel.fixedOnly, sel.favoritesOnly, sel.sortMode)
     }
 
     val uiState: StateFlow<CircuitsAdminUiState> = combine(
@@ -109,6 +118,21 @@ class CircuitsViewModel(
         statusMessage
     ) { snapshot, prefs, controls, showInact, msg ->
         val zoneId = ScheduleEngine.effectiveZone(prefs.useSystemTimezone, prefs.manualTimezoneId)
+        val groupNameMap = snapshot.groups.associate { it.id to it.name.lowercase() }
+        val comparator = when (controls.sortMode) {
+            CircuitSortMode.MANUAL ->
+                compareBy<Circuit> { !it.isActive }.thenBy { it.displayOrder }.thenBy { it.code }
+            CircuitSortMode.NAME ->
+                compareBy<Circuit> { !it.isActive }
+                    .thenBy { it.customName.ifBlank { it.code }.lowercase() }
+                    .thenBy { it.code.lowercase() }
+            CircuitSortMode.MODALITY ->
+                compareBy<Circuit> { !it.isActive }
+                    .thenBy { modalitySortRank(it.scheduleType) }
+                    .thenBy { groupNameMap[it.groupId] ?: "\uffff" }
+                    .thenBy { it.displayOrder }
+                    .thenBy { it.code }
+        }
         val filteredCircuits = snapshot.circuits
             .filter { c ->
                 val matchesActive = showInact || c.isActive
@@ -121,7 +145,7 @@ class CircuitsViewModel(
                     c.comment.contains(controls.searchQuery, ignoreCase = true)
                 matchesActive && matchesFav && matchesFixed && matchesGroup && matchesQuery
             }
-            .sortedWith(compareBy<Circuit> { !it.isActive }.thenBy { it.displayOrder }.thenBy { it.code })
+            .sortedWith(comparator)
 
         val baseVisibleCircuits = snapshot.circuits.filter { showInact || it.isActive }
         val favoritesCount = baseVisibleCircuits.count { it.isFavorite || it.isPrimaryHome }
@@ -140,6 +164,7 @@ class CircuitsViewModel(
             fixedOnly = controls.fixedOnly,
             favoritesOnly = controls.favoritesOnly,
             showInactive = showInact,
+            sortMode = controls.sortMode,
             favoritesCount = favoritesCount,
             inactiveCount = inactiveCount,
             fixedCount = fixedCount,
@@ -201,6 +226,10 @@ class CircuitsViewModel(
 
     fun toggleShowInactive() {
         showInactive.value = !showInactive.value
+    }
+
+    fun setSortMode(mode: CircuitSortMode) {
+        sortMode.value = mode
     }
 
     fun clearStatusMessage() {
@@ -574,13 +603,28 @@ class CircuitsViewModel(
             .toEpochMilli()
     }
 
+    private fun modalitySortRank(type: ScheduleType): Int = when (type) {
+        ScheduleType.ROTATING -> 0
+        ScheduleType.FIXED -> 1
+        ScheduleType.CUSTOM -> 2
+        ScheduleType.NONE -> 3
+    }
+
+    private data class SelectionFilterState(
+        val groupId: String?,
+        val fixedOnly: Boolean,
+        val favoritesOnly: Boolean,
+        val sortMode: CircuitSortMode
+    )
+
     private data class FilterControls(
         val primaryTab: CircuitsPrimaryTab,
         val programmingSubTab: ProgrammingSubTab,
         val searchQuery: String,
         val selectedGroupFilterId: String?,
         val fixedOnly: Boolean,
-        val favoritesOnly: Boolean
+        val favoritesOnly: Boolean,
+        val sortMode: CircuitSortMode
     )
 
     companion object {

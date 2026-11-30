@@ -62,9 +62,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.domain.engine.ScheduleEngine
 import com.example.domain.model.Circuit
@@ -558,6 +560,7 @@ fun CalendarScreen(
                                             zoneId = state.zoneId,
                                             sunriseMinutes = state.sunriseMinutes,
                                             sunsetMinutes = state.sunsetMinutes,
+                                            hourStepHours = state.timelineHourStepHours,
                                             enableElectricAnimations = state.enableElectricAnimations,
                                             onSegmentTap = {
                                                 viewModel.selectCircuit(row.circuit.code)
@@ -655,6 +658,7 @@ fun CalendarScreen(
                                                 zoneId = state.zoneId,
                                                 sunriseMinutes = state.sunriseMinutes,
                                                 sunsetMinutes = state.sunsetMinutes,
+                                                hourStepHours = state.timelineHourStepHours,
                                                 enableElectricAnimations = state.enableElectricAnimations,
                                                 selectedSegment = state.selectedSegment,
                                                 onSegmentTap = { seg ->
@@ -749,6 +753,7 @@ fun CalendarScreen(
                                             zoneId = state.zoneId,
                                             sunriseMinutes = state.sunriseMinutes,
                                             sunsetMinutes = state.sunsetMinutes,
+                                            hourStepHours = state.timelineHourStepHours,
                                             enableElectricAnimations = state.enableElectricAnimations
                                         )
                                     }
@@ -797,20 +802,24 @@ fun CalendarScreen(
                                             )
                                             if (row.memberCodes.isEmpty()) {
                                                 Surface(
-                                                    shape = RoundedCornerShape(8.dp),
+                                                    shape = RoundedCornerShape(6.dp),
                                                     color = MaterialTheme.colorScheme.surfaceContainerHigh
                                                 ) {
                                                     Text(
                                                         text = "Ninguno asignado",
-                                                        style = MaterialTheme.typography.labelMedium,
+                                                        style = MaterialTheme.typography.labelSmall.copy(
+                                                            fontSize = 9.5.sp,
+                                                            lineHeight = 11.5.sp,
+                                                            platformStyle = PlatformTextStyle(includeFontPadding = false)
+                                                        ),
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                                     )
                                                 }
                                             } else {
                                                 FlowRow(
-                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(4.dp),
                                                     modifier = Modifier.fillMaxWidth()
                                                 ) {
                                                     row.memberCodes.forEach { code ->
@@ -841,6 +850,7 @@ fun CalendarScreen(
                                             zoneId = state.zoneId,
                                             sunriseMinutes = state.sunriseMinutes,
                                             sunsetMinutes = state.sunsetMinutes,
+                                            hourStepHours = state.timelineHourStepHours,
                                             enableElectricAnimations = state.enableElectricAnimations
                                         )
                                     }
@@ -944,8 +954,8 @@ fun CalendarScreen(
                                                 color = MaterialTheme.colorScheme.primary
                                             )
                                             FlowRow(
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp),
                                                 modifier = Modifier.fillMaxWidth()
                                             ) {
                                                 row.circuits.forEach { circuit ->
@@ -974,6 +984,7 @@ fun CalendarScreen(
                                             zoneId = state.zoneId,
                                             sunriseMinutes = state.sunriseMinutes,
                                             sunsetMinutes = state.sunsetMinutes,
+                                            hourStepHours = state.timelineHourStepHours,
                                             enableElectricAnimations = state.enableElectricAnimations,
                                             onSegmentTap = {
                                                 if (targetCircuit != null) {
@@ -1138,44 +1149,48 @@ private fun ProminentCircuitTagChip(
     }
 
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(6.dp),
         color = containerColor,
-        border = BorderStroke(1.dp, borderColor),
+        border = BorderStroke(0.8.dp, borderColor),
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(6.dp))
             .clickable(onClick = onClick)
             .testTag(tagName)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
         ) {
             if (isPrimaryHome) {
                 Icon(
                     imageVector = Icons.Filled.Home,
                     contentDescription = "Mi vivienda",
                     tint = statusColors.favorite,
-                    modifier = Modifier.size(13.dp)
+                    modifier = Modifier.size(9.dp)
                 )
             } else if (isFavorite) {
                 Icon(
                     imageVector = Icons.Filled.Star,
                     contentDescription = "Favorito",
                     tint = statusColors.favorite,
-                    modifier = Modifier.size(13.dp)
+                    modifier = Modifier.size(9.dp)
                 )
             } else {
                 Icon(
                     imageVector = Icons.Filled.Bolt,
                     contentDescription = null,
                     tint = contentColor.copy(alpha = 0.85f),
-                    modifier = Modifier.size(13.dp)
+                    modifier = Modifier.size(9.dp)
                 )
             }
             Text(
                 text = label.ifBlank { code },
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 9.5.sp,
+                    lineHeight = 11.5.sp,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                ),
                 fontWeight = FontWeight.Bold,
                 color = contentColor,
                 maxLines = 1,

@@ -61,6 +61,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -348,6 +349,12 @@ class GlobalUiUxAccessibilityTest {
         composeRule.onNodeWithTag("calendar_mode_fixed").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("fixed_circuit_tag_A030").assertIsDisplayed()
+        val fixedTagBounds = composeRule.onNodeWithTag("fixed_circuit_tag_A030")
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Compact circuit tag height (${fixedTagBounds.height}px) should stay compact (< 42dp at density=$capturedDensity)",
+            fixedTagBounds.height < 42f * capturedDensity
+        )
         composeRule.onNodeWithTag("fixed_circuit_tag_A230").assertIsDisplayed()
         composeRule.onNodeWithTag("calendar_lazy_column")
             .performScrollToNode(hasTestTag("fixed_circuit_tag_A020"))
@@ -412,6 +419,29 @@ class GlobalUiUxAccessibilityTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("circuits_filter_all").performClick()
         composeRule.waitForIdle()
+
+        // Verify sort selector switches between Manual, Nombre, and Modalidad
+        composeRule.onNodeWithTag("circuits_sort_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("circuits_sort_option_name").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertEquals(com.example.ui.screens.circuits.CircuitSortMode.NAME, viewModel.uiState.value.sortMode)
+        val byNameTitles = viewModel.uiState.value.circuits
+            .filter { it.isActive }
+            .map { it.customName.ifBlank { it.code }.lowercase() }
+        assertEquals(byNameTitles.sorted(), byNameTitles)
+
+        composeRule.onNodeWithTag("circuits_sort_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("circuits_sort_option_modality").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertEquals(com.example.ui.screens.circuits.CircuitSortMode.MODALITY, viewModel.uiState.value.sortMode)
+
+        composeRule.onNodeWithTag("circuits_sort_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("circuits_sort_option_manual").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertEquals(com.example.ui.screens.circuits.CircuitSortMode.MANUAL, viewModel.uiState.value.sortMode)
 
         // Verify compact CircuitEditorDialog keeps schedule type chips on 1 single line + delete confirmation dialog
         composeRule.onNodeWithTag("circuits_lazy_column")
@@ -590,6 +620,16 @@ class GlobalUiUxAccessibilityTest {
             backBounds.width >= (48f * capturedDensity) - 1f &&
                 backBounds.height >= (48f * capturedDensity) - 1f
         )
+
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_timeline_hour_step_slider"))
+        composeRule.onNodeWithTag("settings_timeline_hour_step_slider").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_timeline_hour_step_2").performClick()
+        composeRule.waitUntil(3_000) {
+            viewModel.uiState.value.prefs.timelineHourStepHours == 2
+        }
+        composeRule.waitForIdle()
+        assertEquals(2, viewModel.uiState.value.prefs.timelineHourStepHours)
 
         composeRule.onNodeWithTag("settings_detail_list")
             .performScrollToNode(hasTestTag("settings_programming_info_default_switch"))

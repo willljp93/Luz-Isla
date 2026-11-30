@@ -2,7 +2,9 @@ package com.example.ui.screens.settings
 
 import android.os.Build
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -34,18 +37,23 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import com.example.data.preferences.UserPreferences
 import com.example.domain.engine.ScheduleEngine
 import com.example.domain.model.BottomBarBehavior
@@ -68,6 +76,7 @@ fun LazyListScope.appearanceDetailItems(
     onSetEnableElectricAnimations: (Boolean) -> Unit,
     onSetBottomBarBehavior: (BottomBarBehavior) -> Unit,
     onSetCenterTimelineOnNow: (Boolean) -> Unit,
+    onSetTimelineHourStepHours: (Int) -> Unit,
     onSetShowProgrammingInfoDefault: (Boolean) -> Unit,
     onSetWidgetCardStyle: (WidgetCardStyle) -> Unit,
     onSetDynamicLauncherIcon: (Boolean) -> Unit,
@@ -130,6 +139,11 @@ fun LazyListScope.appearanceDetailItems(
                     checked = p.centerTimelineOnNow,
                     onCheckedChange = onSetCenterTimelineOnNow,
                     modifier = Modifier.testTag("settings_center_timeline_switch")
+                )
+                PreferenceInsetDivider()
+                TimelineHourStepSliderRow(
+                    hourStepHours = p.timelineHourStepHours,
+                    onSelectHourStep = onSetTimelineHourStepHours
                 )
                 PreferenceInsetDivider()
                 PreferenceSwitchRow(
@@ -421,3 +435,142 @@ fun SettingsResponsiveButtonPair(
         }
     }
 }
+
+@Composable
+private fun TimelineHourStepSliderRow(
+    hourStepHours: Int,
+    onSelectHourStep: (Int) -> Unit
+) {
+    val steps = listOf(2, 3, 4)
+    val selectedIdx = steps.indexOf(hourStepHours).let { if (it >= 0) it else 2 }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Schedule,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .size(20.dp)
+            )
+            Column(
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Intervalo de horas en la línea",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = "Cada $hourStepHours h",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                                .testTag("settings_timeline_hour_step_value")
+                        )
+                    }
+                }
+                Text(
+                    text = "Define cada cuántas horas aparecen etiquetas (2 h, 3 h o 4 h). Su tamaño se ajusta automáticamente para evitar solapamientos.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Slider(
+            value = selectedIdx.toFloat(),
+            onValueChange = { raw ->
+                val snapped = steps[raw.roundToInt().coerceIn(0, steps.lastIndex)]
+                if (snapped != hourStepHours) {
+                    onSelectHourStep(snapped)
+                }
+            },
+            valueRange = 0f..2f,
+            steps = 1,
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics {
+                    contentDescription = "Intervalo de horas en línea de tiempo: cada $hourStepHours horas"
+                }
+                .testTag("settings_timeline_hour_step_slider")
+        )
+
+        Row(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            steps.forEach { step ->
+                val isSelected = hourStepHours == step
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onSelectHourStep(step) }
+                        .testTag("settings_timeline_hour_step_$step")
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainer
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            if (isSelected) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant
+                            }
+                        )
+                    ) {
+                        Text(
+                            text = "Cada ${step}h",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+

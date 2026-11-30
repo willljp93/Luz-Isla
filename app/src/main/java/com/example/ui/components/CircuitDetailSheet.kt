@@ -71,6 +71,7 @@ fun CircuitDetailBottomSheet(
     sunsetMinutes: Int = 18 * 60 + 30,
     enableElectricAnimations: Boolean = true,
     centerTimelineOnNow: Boolean = false,
+    hourStepHours: Int = 4,
     onDismiss: () -> Unit,
     onToggleFavorite: (String) -> Unit,
     onSetPrimaryHome: (String) -> Unit,
@@ -396,6 +397,7 @@ fun CircuitDetailBottomSheet(
                 zoneId = zoneId,
                 sunriseMinutes = sunriseMinutes,
                 sunsetMinutes = sunsetMinutes,
+                hourStepHours = hourStepHours,
                 enableElectricAnimations = enableElectricAnimations,
                 onSegmentTap = { selectedSegment = it }
             )

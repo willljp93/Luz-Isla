@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,12 +31,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.EventNote
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -52,6 +57,8 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -127,6 +134,7 @@ fun CircuitsScreen(
         mutableStateOf<Map<ProgrammingSubTab, Boolean>>(emptyMap())
     }
     var lastTappedFilterScrollKey by remember { mutableStateOf<String?>(null) }
+    var sortMenuExpanded by remember { mutableStateOf(false) }
 
     val bottomOverlayPadding = LocalBottomOverlayPadding.current
 
@@ -459,6 +467,125 @@ fun CircuitsScreen(
                                             )
                                         }
                                     }
+                                    HorizontalDivider(
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = "${state.circuits.size} circuito(s)",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(start = 4.dp)
+                                        )
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .clickable { sortMenuExpanded = true }
+                                                .testTag("circuits_sort_button")
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = if (state.sortMode == CircuitSortMode.MANUAL) {
+                                                    MaterialTheme.colorScheme.surfaceContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.primaryContainer
+                                                },
+                                                border = BorderStroke(
+                                                    1.dp,
+                                                    if (state.sortMode == CircuitSortMode.MANUAL) {
+                                                        MaterialTheme.colorScheme.outlineVariant
+                                                    } else {
+                                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                                                    }
+                                                ),
+                                                modifier = Modifier.height(32.dp)
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                    modifier = Modifier
+                                                        .fillMaxHeight()
+                                                        .padding(horizontal = 10.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.AutoMirrored.Filled.Sort,
+                                                        contentDescription = null,
+                                                        tint = if (state.sortMode == CircuitSortMode.MANUAL) {
+                                                            MaterialTheme.colorScheme.primary
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                                        },
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                    Text(
+                                                        text = "Orden: ${state.sortMode.shortLabel}",
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = if (state.sortMode == CircuitSortMode.MANUAL) {
+                                                            MaterialTheme.colorScheme.onSurface
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                                        },
+                                                        maxLines = 1,
+                                                        softWrap = false
+                                                    )
+                                                    Icon(
+                                                        imageVector = Icons.Filled.ArrowDropDown,
+                                                        contentDescription = "Cambiar orden",
+                                                        tint = if (state.sortMode == CircuitSortMode.MANUAL) {
+                                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                                        },
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                            }
+                                            DropdownMenu(
+                                                expanded = sortMenuExpanded,
+                                                onDismissRequest = { sortMenuExpanded = false }
+                                            ) {
+                                                CircuitSortMode.entries.forEach { mode ->
+                                                    val isSelected = state.sortMode == mode
+                                                    DropdownMenuItem(
+                                                        text = {
+                                                            Text(
+                                                                text = mode.menuLabel,
+                                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                                            )
+                                                        },
+                                                        trailingIcon = if (isSelected) {
+                                                            {
+                                                                Icon(
+                                                                    imageVector = Icons.Filled.Check,
+                                                                    contentDescription = null,
+                                                                    tint = MaterialTheme.colorScheme.primary,
+                                                                    modifier = Modifier.size(16.dp)
+                                                                )
+                                                            }
+                                                        } else {
+                                                            null
+                                                        },
+                                                        onClick = {
+                                                            viewModel.setSortMode(mode)
+                                                            sortMenuExpanded = false
+                                                        },
+                                                        modifier = Modifier.testTag("circuits_sort_option_${mode.name.lowercase()}")
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -498,6 +625,7 @@ fun CircuitsScreen(
                                     groupName = grpName,
                                     favoriteColor = statusColors.favorite,
                                     onFavoriteColor = statusColors.onFavoriteContainer,
+                                    allowManualReorder = state.sortMode == CircuitSortMode.MANUAL,
                                     onMoveUp = { viewModel.moveOrder(circuit.code, true) },
                                     onMoveDown = { viewModel.moveOrder(circuit.code, false) },
                                     onToggleFavorite = { viewModel.toggleFavorite(circuit.code) },
@@ -1064,6 +1192,7 @@ private fun ResponsiveCircuitAdminCard(
     groupName: String?,
     favoriteColor: Color,
     onFavoriteColor: Color,
+    allowManualReorder: Boolean,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onToggleFavorite: () -> Unit,
@@ -1196,10 +1325,18 @@ private fun ResponsiveCircuitAdminCard(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onMoveUp, modifier = Modifier.size(48.dp)) {
+                IconButton(
+                    onClick = onMoveUp,
+                    enabled = allowManualReorder,
+                    modifier = Modifier.size(48.dp)
+                ) {
                     Icon(Icons.Filled.ArrowUpward, contentDescription = "Subir orden de ${circuit.code}", modifier = Modifier.size(18.dp))
                 }
-                IconButton(onClick = onMoveDown, modifier = Modifier.size(48.dp)) {
+                IconButton(
+                    onClick = onMoveDown,
+                    enabled = allowManualReorder,
+                    modifier = Modifier.size(48.dp)
+                ) {
                     Icon(Icons.Filled.ArrowDownward, contentDescription = "Bajar orden de ${circuit.code}", modifier = Modifier.size(18.dp))
                 }
                 IconButton(onClick = onToggleActive, modifier = Modifier.size(48.dp)) {

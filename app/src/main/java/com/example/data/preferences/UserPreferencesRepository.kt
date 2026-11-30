@@ -45,6 +45,7 @@ data class UserPreferences(
     val dynamicLauncherIconEnabled: Boolean = false,
     val bottomBarBehavior: BottomBarBehavior = BottomBarBehavior.AUTO,
     val centerTimelineOnNow: Boolean = false,
+    val timelineHourStepHours: Int = 4,
     val showProgrammingCategoryInfoByDefault: Boolean = false,
     val activeConfigVersion: Int = AppVersionConfig.APP_VERSION_CODE,
     val activeConfigVersionName: String = AppVersionConfig.APP_VERSION_NAME,
@@ -116,6 +117,7 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         val DYNAMIC_LAUNCHER_ICON = booleanPreferencesKey("dynamic_launcher_icon")
         val BOTTOM_BAR_BEHAVIOR = stringPreferencesKey("bottom_bar_behavior")
         val CENTER_TIMELINE_ON_NOW = booleanPreferencesKey("center_timeline_on_now")
+        val TIMELINE_HOUR_STEP_HOURS = intPreferencesKey("timeline_hour_step_hours")
         val SHOW_PROGRAMMING_INFO_DEFAULT = booleanPreferencesKey("show_programming_info_default")
         val ACTIVE_CONFIG_VERSION = intPreferencesKey("active_config_version")
         val ACTIVE_CONFIG_VERSION_NAME = stringPreferencesKey("active_config_version_name")
@@ -218,6 +220,7 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
                 BottomBarBehavior.valueOf(prefs[Keys.BOTTOM_BAR_BEHAVIOR] ?: BottomBarBehavior.AUTO.name)
             }.getOrDefault(BottomBarBehavior.AUTO),
             centerTimelineOnNow = prefs[Keys.CENTER_TIMELINE_ON_NOW] ?: false,
+            timelineHourStepHours = normalizeTimelineHourStep(prefs[Keys.TIMELINE_HOUR_STEP_HOURS] ?: 4),
             showProgrammingCategoryInfoByDefault = prefs[Keys.SHOW_PROGRAMMING_INFO_DEFAULT] ?: false,
             activeConfigVersion = activeNum,
             activeConfigVersionName = activeName,
@@ -448,6 +451,10 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[Keys.CENTER_TIMELINE_ON_NOW] = enabled }
     }
 
+    suspend fun setTimelineHourStepHours(hours: Int) {
+        dataStore.edit { it[Keys.TIMELINE_HOUR_STEP_HOURS] = normalizeTimelineHourStep(hours) }
+    }
+
     suspend fun setShowProgrammingCategoryInfoByDefault(enabled: Boolean) {
         dataStore.edit { it[Keys.SHOW_PROGRAMMING_INFO_DEFAULT] = enabled }
     }
@@ -638,6 +645,12 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
             24 -> 24
             48 -> 48
             else -> 12
+        }
+
+        fun normalizeTimelineHourStep(hours: Int): Int = when (hours) {
+            2 -> 2
+            3 -> 3
+            else -> 4
         }
     }
 }

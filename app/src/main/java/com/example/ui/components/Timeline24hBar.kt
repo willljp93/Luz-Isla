@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -111,6 +112,7 @@ fun Timeline24hBar(
     zoneId: ZoneId = ScheduleEngine.HAVANA_ZONE,
     sunriseMinutes: Int = 6 * 60 + 30,
     sunsetMinutes: Int = 18 * 60 + 30,
+    hourStepHours: Int = 4,
     enableElectricAnimations: Boolean = true,
     onSegmentTap: (TimelineSegment) -> Unit = {}
 ) {
@@ -544,14 +546,15 @@ fun Timeline24hBar(
                     date
                 }
             }
-            val axisTicks = remember(dayStart, dayEnd, primaryDate, isCustomWindow, use24h, zoneId) {
+            val axisTicks = remember(dayStart, dayEnd, primaryDate, isCustomWindow, use24h, zoneId, hourStepHours) {
                 buildTimelineAxisTicks(
                     windowStartMillis = dayStart,
                     windowEndMillis = dayEnd,
                     primaryDate = primaryDate,
                     isCustomWindow = isCustomWindow,
                     use24h = use24h,
-                    zoneId = zoneId
+                    zoneId = zoneId,
+                    hourStepHours = hourStepHours
                 )
             }
             val textMeasurer = rememberTextMeasurer()
@@ -573,13 +576,14 @@ fun Timeline24hBar(
                 val w = size.width
                 if (w <= 0f) return@Canvas
 
+                val tickEdgePad = 0.5.dp.toPx()
                 val minorTickHeight = 3.5.dp.toPx()
                 val majorTickHeight = 6.5.dp.toPx()
                 val midnightTickHeight = 8.dp.toPx()
                 val labelTopY = 8.dp.toPx()
 
                 axisTicks.forEach { tick ->
-                    val x = (tick.fraction * w).coerceIn(0.5.dp.toPx(), (w - 0.5.dp.toPx()).coerceAtLeast(0.5.dp.toPx()))
+                    val x = (tick.fraction * w).coerceIn(tickEdgePad, (w - tickEdgePad).coerceAtLeast(tickEdgePad))
                     val highlightMidnight = isCustomWindow && tick.isMidnight
 
                     val tickHeight = when {
@@ -615,30 +619,65 @@ fun Timeline24hBar(
                             center = Offset(x, midnightTickHeight + 2.2.dp.toPx())
                         )
                     }
+                }
 
-                    val labelText = tick.label
-                    if (labelText != null) {
-                        val labelColor = when {
-                            highlightMidnight -> primaryColor
-                            tick.isPrimaryDay -> onSurfaceColor.copy(alpha = 0.94f)
-                            else -> onSurfaceVariantColor.copy(alpha = 0.54f)
+                val labeledItems = axisTicks.mapNotNull { tick ->
+                    val labelText = tick.label ?: return@mapNotNull null
+                    tick to labelText
+                }
+                if (labeledItems.isNotEmpty()) {
+                    val baseSp = if (baseLabelStyle.fontSize.isSp) baseLabelStyle.fontSize.value else 11f
+                    val minSp = (6.0f / density.fontScale.coerceAtLeast(1f)).coerceIn(4.2f, baseSp)
+                    val minGapPx = 2.5.dp.toPx()
+
+                    var candidateSp = baseSp
+                    var measuredLabels: List<Pair<Float, TextLayoutResult>>
+                    while (true) {
+                        val shrinkProgress = ((baseSp - candidateSp) / (baseSp - minSp).coerceAtLeast(0.5f)).coerceIn(0f, 1f)
+                        val candidateSpacing = -0.30f * shrinkProgress
+                        val candidateMeasured = labeledItems.map { (tick, labelText) ->
+                            val highlightMidnight = isCustomWindow && tick.isMidnight
+                            val labelColor = when {
+                                highlightMidnight -> primaryColor
+                                tick.isPrimaryDay -> onSurfaceColor.copy(alpha = 0.94f)
+                                else -> onSurfaceVariantColor.copy(alpha = 0.54f)
+                            }
+                            val labelWeight = when {
+                                highlightMidnight -> FontWeight.Bold
+                                tick.isPrimaryDay -> FontWeight.SemiBold
+                                else -> FontWeight.Normal
+                            }
+                            val x = (tick.fraction * w).coerceIn(tickEdgePad, (w - tickEdgePad).coerceAtLeast(tickEdgePad))
+                            val measured = textMeasurer.measure(
+                                text = labelText,
+                                style = baseLabelStyle.copy(
+                                    color = labelColor,
+                                    fontWeight = labelWeight,
+                                    fontSize = candidateSp.sp,
+                                    letterSpacing = candidateSpacing.sp
+                                ),
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            x to measured
                         }
-                        val labelWeight = when {
-                            highlightMidnight -> FontWeight.Bold
-                            tick.isPrimaryDay -> FontWeight.SemiBold
-                            else -> FontWeight.Normal
+                        val bounds = candidateMeasured.map { (x, res) ->
+                            computeAxisLabelHorizontalRange(x, res.size.width.toFloat(), w)
                         }
-                        val measured = textMeasurer.measure(
-                            text = labelText,
-                            style = baseLabelStyle.copy(
-                                color = labelColor,
-                                fontWeight = labelWeight
-                            ),
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                        val textW = measured.size.width.toFloat()
-                        val textX = (x - textW / 2f).coerceIn(0f, (w - textW).coerceAtLeast(0f))
+                        measuredLabels = candidateMeasured
+                        if (!hasAxisLabelOverlap(bounds, minGapPx) || candidateSp <= minSp + 0.05f) {
+                            break
+                        }
+                        candidateSp = (candidateSp - 0.5f).coerceAtLeast(minSp)
+                    }
+
+                    val finalBounds = measuredLabels.map { (x, res) ->
+                        computeAxisLabelHorizontalRange(x, res.size.width.toFloat(), w)
+                    }
+                    val visibleIndices = selectNonOverlappingLabelIndices(finalBounds, minGapPx)
+                    visibleIndices.forEach { idx ->
+                        val (_, measured) = measuredLabels[idx]
+                        val textX = finalBounds[idx].first
                         drawText(
                             textLayoutResult = measured,
                             topLeft = Offset(textX, labelTopY)
@@ -1036,8 +1075,14 @@ internal fun buildTimelineAxisTicks(
     primaryDate: LocalDate,
     isCustomWindow: Boolean,
     use24h: Boolean,
-    zoneId: ZoneId
+    zoneId: ZoneId,
+    hourStepHours: Int = 4
 ): List<TimelineAxisTick> {
+    val safeStepHours = when (hourStepHours) {
+        2 -> 2
+        3 -> 3
+        else -> 4
+    }
     val span = (windowEndMillis - windowStartMillis).coerceAtLeast(1L).toFloat()
     var cursor = Instant.ofEpochMilli(windowStartMillis).atZone(zoneId).truncatedTo(ChronoUnit.HOURS)
     if (cursor.toInstant().toEpochMilli() < windowStartMillis) {
@@ -1053,7 +1098,7 @@ internal fun buildTimelineAxisTicks(
     return hourInstants.mapIndexed { idx, zdt ->
         val millis = zdt.toInstant().toEpochMilli()
         val frac = ((millis - windowStartMillis).toFloat() / span).coerceIn(0f, 1f)
-        val isMajor = idx % 4 == 0
+        val isMajor = idx % safeStepHours == 0
         val isMidnight = zdt.hour == 0
         val isDayEndMidnight = !isCustomWindow && idx == hourInstants.lastIndex && zdt.hour == 0
         val label = if (isMajor) {
@@ -1077,6 +1122,55 @@ internal fun buildTimelineAxisTicks(
             isPrimaryDay = isPrimaryDay
         )
     }
+}
+
+internal fun computeAxisLabelHorizontalRange(
+    anchorX: Float,
+    labelWidth: Float,
+    totalWidth: Float
+): Pair<Float, Float> {
+    val left = (anchorX - labelWidth / 2f).coerceIn(0f, (totalWidth - labelWidth).coerceAtLeast(0f))
+    return left to (left + labelWidth)
+}
+
+internal fun hasAxisLabelOverlap(
+    ranges: List<Pair<Float, Float>>,
+    minGapPx: Float
+): Boolean {
+    for (i in 0 until ranges.lastIndex) {
+        if (ranges[i].second + minGapPx > ranges[i + 1].first) {
+            return true
+        }
+    }
+    return false
+}
+
+internal fun selectNonOverlappingLabelIndices(
+    ranges: List<Pair<Float, Float>>,
+    minGapPx: Float
+): Set<Int> {
+    if (ranges.isEmpty()) return emptySet()
+    if (ranges.size == 1) return setOf(0)
+    val chosen = mutableListOf<Int>()
+    for (i in ranges.indices) {
+        if (chosen.isEmpty()) {
+            chosen += i
+            continue
+        }
+        val prevIdx = chosen.last()
+        val prevRight = ranges[prevIdx].second
+        val currLeft = ranges[i].first
+        if (currLeft >= prevRight + minGapPx) {
+            chosen += i
+        } else if (i == ranges.lastIndex && chosen.size > 1) {
+            // Prefer keeping the final boundary label visible by replacing the colliding penultimate one if needed
+            val beforePrevRight = ranges[chosen[chosen.lastIndex - 1]].second
+            if (currLeft >= beforePrevRight + minGapPx) {
+                chosen[chosen.lastIndex] = i
+            }
+        }
+    }
+    return chosen.toSet()
 }
 
 internal fun formatAxisHourLabel(

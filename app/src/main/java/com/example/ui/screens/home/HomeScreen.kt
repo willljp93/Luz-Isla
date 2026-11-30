@@ -638,6 +638,7 @@ fun HomeScreen(
             sunsetMinutes = state.sunsetMinutes,
             enableElectricAnimations = state.enableElectricAnimations,
             centerTimelineOnNow = state.centerTimelineOnNow,
+            hourStepHours = state.timelineHourStepHours,
             onDismiss = viewModel::closeCircuitDetail,
             onToggleFavorite = viewModel::toggleFavorite,
             onSetPrimaryHome = viewModel::setPrimaryHome,

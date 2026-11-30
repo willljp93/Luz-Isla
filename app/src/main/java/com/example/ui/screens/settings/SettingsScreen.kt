@@ -199,6 +199,7 @@ fun SettingsScreen(
                                         onSetEnableElectricAnimations = viewModel::setEnableElectricAnimations,
                                         onSetBottomBarBehavior = viewModel::setBottomBarBehavior,
                                         onSetCenterTimelineOnNow = viewModel::setCenterTimelineOnNow,
+                                        onSetTimelineHourStepHours = viewModel::setTimelineHourStepHours,
                                         onSetShowProgrammingInfoDefault = viewModel::setShowProgrammingCategoryInfoByDefault,
                                         onSetWidgetCardStyle = viewModel::setWidgetCardStyle,
                                         onSetDynamicLauncherIcon = viewModel::setDynamicLauncherIconEnabled,

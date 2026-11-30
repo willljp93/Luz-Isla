@@ -105,4 +105,71 @@ class TimelineAxisTicksTest {
         )
         assertEquals(listOf("00h", "04h", "08h", "12h", "16h", "20h", "24h"), ticks24h.mapNotNull { it.label })
     }
+
+    @Test
+    fun `2h and 3h hour steps emit expected labels on full-day and centered windows`() {
+        val date = LocalDate.of(2026, 11, 25)
+        val dayStart = date.atStartOfDay(havana).toInstant().toEpochMilli()
+        val dayEnd = date.plusDays(1).atStartOfDay(havana).toInstant().toEpochMilli()
+
+        val ticks2h = buildTimelineAxisTicks(
+            windowStartMillis = dayStart,
+            windowEndMillis = dayEnd,
+            primaryDate = date,
+            isCustomWindow = false,
+            use24h = true,
+            zoneId = havana,
+            hourStepHours = 2
+        )
+        assertEquals(
+            listOf("00h", "02h", "04h", "06h", "08h", "10h", "12h", "14h", "16h", "18h", "20h", "22h", "24h"),
+            ticks2h.mapNotNull { it.label }
+        )
+
+        val ticks3h = buildTimelineAxisTicks(
+            windowStartMillis = dayStart,
+            windowEndMillis = dayEnd,
+            primaryDate = date,
+            isCustomWindow = false,
+            use24h = false,
+            zoneId = havana,
+            hourStepHours = 3
+        )
+        assertEquals(
+            listOf("12am", "3am", "6am", "9am", "12pm", "3pm", "6pm", "9pm", "12am"),
+            ticks3h.mapNotNull { it.label }
+        )
+    }
+
+    @Test
+    fun `anti-overlap helper detects tight intervals and selects non-overlapping subset`() {
+        val w = 260f
+        val wideBoxes = (0..12).map { idx ->
+            com.example.ui.components.computeAxisLabelHorizontalRange(
+                anchorX = (idx / 12f) * w,
+                labelWidth = 28f,
+                totalWidth = w
+            )
+        }
+        assertTrue(com.example.ui.components.hasAxisLabelOverlap(wideBoxes, minGapPx = 4f))
+
+        val fitBoxes = (0..12).map { idx ->
+            com.example.ui.components.computeAxisLabelHorizontalRange(
+                anchorX = (idx / 12f) * w,
+                labelWidth = 12f,
+                totalWidth = w
+            )
+        }
+        assertFalse(com.example.ui.components.hasAxisLabelOverlap(fitBoxes, minGapPx = 2f))
+
+        val visible = com.example.ui.components.selectNonOverlappingLabelIndices(wideBoxes, minGapPx = 4f)
+        assertTrue(0 in visible)
+        assertTrue(wideBoxes.lastIndex in visible)
+        val sortedVisible = visible.sorted()
+        for (i in 0 until sortedVisible.lastIndex) {
+            val leftBox = wideBoxes[sortedVisible[i]]
+            val rightBox = wideBoxes[sortedVisible[i + 1]]
+            assertTrue(leftBox.second + 4f <= rightBox.first)
+        }
+    }
 }
