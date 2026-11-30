@@ -16,11 +16,6 @@ Luz Isla es una aplicación Android *offline-first* para consultar, organizar y 
   <a href="https://github.com/willljp93/Luz-Isla/actions/workflows/android-ci.yml">
     <img src="https://github.com/willljp93/Luz-Isla/actions/workflows/android-ci.yml/badge.svg?branch=main" alt="Android CI">
   </a>
-  <a href="https://github.com/willljp93/Luz-Isla/releases">
-    <img src="https://img.shields.io/github/downloads/willljp93/Luz-Isla/total?label=descargas" alt="Descargas">
-  </a>
-    <img src="https://img.shields.io/github/v/release/willljp93/Luz-Isla?display_name=tag&label=versión" alt="Última versión">
-  </a>
   <img src="https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white" alt="Android 7.0 o superior">
   <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin y Jetpack Compose">
   <img src="https://img.shields.io/badge/Material%20Design-3-6750A4" alt="Material Design 3">
