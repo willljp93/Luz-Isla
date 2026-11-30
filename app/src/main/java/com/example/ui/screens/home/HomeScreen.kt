@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -79,6 +80,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.domain.engine.ScheduleEngine
 import com.example.domain.model.CircuitStatusEvaluation
@@ -850,53 +852,76 @@ private fun RichCircuitCard(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
 
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val periodStr = if (eval.currentIntervalStartMillis != null && eval.currentIntervalEndMillis != null) {
                     "${ScheduleEngine.formatTime(eval.currentIntervalStartMillis, use24h, zoneId)}\u2060–\u2060${ScheduleEngine.formatTime(eval.currentIntervalEndMillis, use24h, zoneId)}"
                 } else {
                     "Sin datos de horario"
                 }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Schedule,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Text(
-                        text = periodStr,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
+                val nextPrefix = if (maxWidth >= 280.dp) "Próx. servicio:" else "Próx. serv.:"
                 val nextStr = if (eval.nextServiceStartMillis != null) {
-                    "Próx. servicio: ${ScheduleEngine.formatTime(eval.nextServiceStartMillis, use24h, zoneId)}"
+                    "$nextPrefix ${ScheduleEngine.formatTime(eval.nextServiceStartMillis, use24h, zoneId)}"
                 } else {
-                    "Próx. servicio: --"
+                    "$nextPrefix --"
                 }
-                Text(
-                    text = nextStr,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                val footerFontSize = when {
+                    maxWidth >= 325.dp -> 11.5.sp
+                    maxWidth >= 285.dp -> 10.5.sp
+                    else -> 9.8.sp
+                }
+                val footerIconSize = if (maxWidth >= 285.dp) 14.dp else 13.dp
+                val footerLetterSpacing = if (maxWidth >= 325.dp) 0.sp else (-0.2).sp
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.weight(1f, fill = false)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Schedule,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(footerIconSize)
+                        )
+                        Text(
+                            text = periodStr,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = footerFontSize,
+                                letterSpacing = footerLetterSpacing
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip,
+                            modifier = Modifier.testTag("rich_card_period_${circuit.code}")
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = nextStr,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = footerFontSize,
+                            letterSpacing = footerLetterSpacing
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
+                        modifier = Modifier.testTag("rich_card_next_${circuit.code}")
+                    )
+                }
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CompactCircuitRow(
     eval: CircuitStatusEvaluation,
@@ -949,26 +974,30 @@ private fun CompactCircuitRow(
             .testTag("circuit_compact_${circuit.code}")
             .clickable(onClick = onClick)
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+        Column(
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
-            StatusEmblemIconBox(
-                state = eval.state,
-                accent = accent,
-                container = container,
-                icon = icon,
-                contentDescription = statusShort,
-                electricPulse = electricPulse,
-                enableAnimations = enableAnimations,
-                boxSize = 36.dp,
-                iconSize = 18.dp
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                StatusEmblemIconBox(
+                    state = eval.state,
+                    accent = accent,
+                    container = container,
+                    icon = icon,
+                    contentDescription = statusShort,
+                    electricPulse = electricPulse,
+                    enableAnimations = enableAnimations,
+                    boxSize = 34.dp,
+                    iconSize = 18.dp
+                )
+                Spacer(modifier = Modifier.width(10.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     if (circuit.isPrimaryHome) {
                         Icon(
@@ -982,42 +1011,59 @@ private fun CompactCircuitRow(
                         text = circuit.displayTitle(),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        softWrap = true
                     )
                 }
-                val sub = if (eval.currentIntervalStartMillis != null && eval.currentIntervalEndMillis != null) {
-                    "$statusShort • ${ScheduleEngine.formatTime(eval.currentIntervalStartMillis, use24h, zoneId)}\u2060–\u2060${ScheduleEngine.formatTime(eval.currentIntervalEndMillis, use24h, zoneId)}"
-                } else {
-                    statusShort
+                IconButton(
+                    onClick = onToggleFavorite,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        imageVector = if (circuit.isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                        contentDescription = if (circuit.isFavorite) "Quitar favorito" else "Agregar favorito",
+                        tint = if (circuit.isFavorite) statusColors.favorite else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                Text(
-                    text = sub,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = accent,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
-            if (eval.remainingMillis != null && eval.state != ScheduledState.UNKNOWN) {
-                Text(
-                    text = ScheduleEngine.formatDurationHms(eval.remainingMillis),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontFamily = JetBrainsMonoFontFamily,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
+
+            val sub = if (eval.currentIntervalStartMillis != null && eval.currentIntervalEndMillis != null) {
+                "$statusShort • ${ScheduleEngine.formatTime(eval.currentIntervalStartMillis, use24h, zoneId)}\u2060–\u2060${ScheduleEngine.formatTime(eval.currentIntervalEndMillis, use24h, zoneId)}"
+            } else {
+                statusShort
             }
-            IconButton(
-                onClick = onToggleFavorite,
-                modifier = Modifier.size(48.dp)
-            ) {
-                Icon(
-                    imageVector = if (circuit.isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                    contentDescription = if (circuit.isFavorite) "Quitar favorito" else "Agregar favorito",
-                    tint = if (circuit.isFavorite) statusColors.favorite else MaterialTheme.colorScheme.onSurfaceVariant
-                )
+
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val subFontSize = if (maxWidth >= 310.dp) 11.5.sp else 11.sp
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = sub,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = subFontSize,
+                            lineHeight = (subFontSize.value + 3f).sp
+                        ),
+                        color = accent,
+                        softWrap = true,
+                        modifier = Modifier
+                            .align(Alignment.CenterVertically)
+                            .testTag("compact_card_status_${circuit.code}")
+                    )
+                    if (eval.remainingMillis != null && eval.state != ScheduledState.UNKNOWN) {
+                        Text(
+                            text = ScheduleEngine.formatDurationHms(eval.remainingMillis),
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = subFontSize),
+                            fontFamily = JetBrainsMonoFontFamily,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.align(Alignment.CenterVertically)
+                        )
+                    }
+                }
             }
         }
     }

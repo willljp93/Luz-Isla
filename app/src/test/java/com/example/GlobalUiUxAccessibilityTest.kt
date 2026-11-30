@@ -199,9 +199,31 @@ class GlobalUiUxAccessibilityTest {
             composeRule.onNodeWithTag("home_lazy_column")
                 .performScrollToNode(hasTestTag("circuit_card_A888"))
             composeRule.onNodeWithTag("circuit_card_A888").assertIsDisplayed()
+            val periodBounds = composeRule.onNodeWithTag("rich_card_period_A888", useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot
+            val nextBounds = composeRule.onNodeWithTag("rich_card_next_A888", useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot
+            assertTrue(
+                "Rich card footer wrapped at $w (period=${periodBounds.top}..${periodBounds.bottom}, next=${nextBounds.top}..${nextBounds.bottom})",
+                kotlin.math.abs(periodBounds.top - nextBounds.top) <= 4f &&
+                    nextBounds.left >= periodBounds.right - 2f
+            )
             composeRule.onNodeWithTag("home_lazy_column")
                 .performScrollToIndex(0)
         }
+
+        // Toggle compact card view and confirm status/range renders without truncation
+        composeRule.onNodeWithTag("home_compact_toggle").performScrollTo().performClick()
+        composeRule.waitUntil(3_000) { viewModel.uiState.value.compactMode }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_lazy_column")
+            .performScrollToNode(hasTestTag("circuit_compact_A888"))
+        composeRule.onNodeWithTag("circuit_compact_A888").assertIsDisplayed()
+        composeRule.onNodeWithTag("compact_card_status_A888", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("home_lazy_column").performScrollToIndex(0)
+        composeRule.onNodeWithTag("home_compact_toggle").performScrollTo().performClick()
+        composeRule.waitUntil(3_000) { !viewModel.uiState.value.compactMode }
+        composeRule.waitForIdle()
 
         composeRule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("home_search_input")))
             .performScrollTo()
