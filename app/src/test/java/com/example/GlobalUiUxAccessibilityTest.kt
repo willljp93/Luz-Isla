@@ -113,7 +113,9 @@ class GlobalUiUxAccessibilityTest {
     @Test
     fun `home screen renders primary home spotlight, sync banner, empty reset, and 48dp targets across themes and widths`() {
         runBlocking<Unit> {
-            prefsRepo.setCheckAllOnAppOpen(false)
+            prefsRepo.setSyncConfig(prefsRepo.getSnapshot().syncUrl, autoSync = false, intervalHours = 0)
+            prefsRepo.setAutoSolarSyncEnabled(false)
+            prefsRepo.setUpdateCheckIntervalHours(0)
             prefsRepo.setEnableElectricAnimations(false)
             AppDatabase.seedIfEmpty(db)
             val snap = repository.getCurrentSnapshot()
@@ -242,7 +244,9 @@ class GlobalUiUxAccessibilityTest {
     @Test
     fun `home screen renders explicit empty catalog card when no active circuits exist`() {
         runBlocking<Unit> {
-            prefsRepo.setCheckAllOnAppOpen(false)
+            prefsRepo.setSyncConfig(prefsRepo.getSnapshot().syncUrl, autoSync = false, intervalHours = 0)
+            prefsRepo.setAutoSolarSyncEnabled(false)
+            prefsRepo.setUpdateCheckIntervalHours(0)
             prefsRepo.setEnableElectricAnimations(false)
             AppDatabase.seedIfEmpty(db)
         }
@@ -271,7 +275,9 @@ class GlobalUiUxAccessibilityTest {
     @Test
     fun `calendar screen keeps date bar and view modes clean across widths and large font with 48dp targets`() {
         runBlocking<Unit> {
-            prefsRepo.setCheckAllOnAppOpen(false)
+            prefsRepo.setSyncConfig(prefsRepo.getSnapshot().syncUrl, autoSync = false, intervalHours = 0)
+            prefsRepo.setAutoSolarSyncEnabled(false)
+            prefsRepo.setUpdateCheckIntervalHours(0)
             prefsRepo.setEnableElectricAnimations(false)
             AppDatabase.seedIfEmpty(db)
         }

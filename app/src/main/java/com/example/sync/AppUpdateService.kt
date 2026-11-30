@@ -112,6 +112,10 @@ sealed interface UpdateCheckResult {
         val cachedLatestTag: String,
         val cachedReleaseUrl: String
     ) : UpdateCheckResult
+
+    data class SkippedManualOnly(
+        val cachedLatestTag: String = ""
+    ) : UpdateCheckResult
 }
 
 class AppUpdateService(
@@ -122,42 +126,62 @@ class AppUpdateService(
         currentVersionName: String = BuildConfig.VERSION_NAME,
         currentVersionCode: Int = BuildConfig.VERSION_CODE,
         supportedAbis: List<String> = Build.SUPPORTED_ABIS?.toList().orEmpty(),
-        force: Boolean = false
+        force: Boolean = false,
+        nowMillis: Long = System.currentTimeMillis()
     ): UpdateCheckResult = withContext(Dispatchers.IO) {
         val prefs = prefsRepo.getSnapshot()
-        val now = System.currentTimeMillis()
-        val recentlyChecked = (now - prefs.lastUpdateCheckEpochMillis) in 0 until AUTO_CHECK_COOLDOWN_MS
+        val now = nowMillis
+        val intervalHours = UserPreferencesRepository.normalizeUpdateCheckInterval(prefs.updateCheckIntervalHours)
 
-        if (!force && recentlyChecked && prefs.latestKnownTag.isNotBlank()) {
-            val cachedNewer = isRemoteVersionNewer(
-                remoteTag = prefs.latestKnownTag,
-                releaseTitle = prefs.latestKnownTitle,
-                releaseBody = prefs.latestKnownNotes,
-                currentVersionName = currentVersionName,
-                currentVersionCode = currentVersionCode,
-                remoteVersionCodeOverride = prefs.latestKnownVersionCode.takeIf { it > 0 }
-            )
-            return@withContext if (cachedNewer) {
-                UpdateCheckResult.UpdateAvailable(
-                    latestTag = prefs.latestKnownTag,
-                    versionLabel = normalizeVersionLabel(prefs.latestKnownTag),
-                    remoteVersionCode = prefs.latestKnownVersionCode,
-                    releaseTitle = formatReleaseNotesForDisplay(prefs.latestKnownTitle).ifBlank { prefs.latestKnownTag },
-                    releaseNotes = formatReleaseNotesForDisplay(prefs.latestKnownNotes),
-                    publishedAt = prefs.latestKnownPublishedAt,
-                    releasePageUrl = prefs.latestKnownReleasePageUrl.ifBlank { GITHUB_RELEASES_URL },
-                    preferredApkUrl = prefs.latestKnownDownloadUrl.ifBlank {
-                        prefs.latestKnownReleasePageUrl.ifBlank { GITHUB_RELEASES_URL }
-                    },
-                    preferredApkName = prefs.latestKnownApkName,
-                    apkSizeBytes = 0L
+        fun buildCachedOutcomeOrNull(): UpdateCheckResult? {
+            if (prefs.latestKnownTag.isNotBlank()) {
+                val cachedNewer = isRemoteVersionNewer(
+                    remoteTag = prefs.latestKnownTag,
+                    releaseTitle = prefs.latestKnownTitle,
+                    releaseBody = prefs.latestKnownNotes,
+                    currentVersionName = currentVersionName,
+                    currentVersionCode = currentVersionCode,
+                    remoteVersionCodeOverride = prefs.latestKnownVersionCode.takeIf { it > 0 }
                 )
-            } else {
-                UpdateCheckResult.UpToDate(
-                    latestTag = prefs.latestKnownTag,
-                    versionLabel = normalizeVersionLabel(prefs.latestKnownTag),
-                    releasePageUrl = prefs.latestKnownReleasePageUrl.ifBlank { GITHUB_RELEASES_URL }
-                )
+                return if (cachedNewer) {
+                    UpdateCheckResult.UpdateAvailable(
+                        latestTag = prefs.latestKnownTag,
+                        versionLabel = normalizeVersionLabel(prefs.latestKnownTag),
+                        remoteVersionCode = prefs.latestKnownVersionCode,
+                        releaseTitle = formatReleaseNotesForDisplay(prefs.latestKnownTitle).ifBlank { prefs.latestKnownTag },
+                        releaseNotes = formatReleaseNotesForDisplay(prefs.latestKnownNotes),
+                        publishedAt = prefs.latestKnownPublishedAt,
+                        releasePageUrl = prefs.latestKnownReleasePageUrl.ifBlank { GITHUB_RELEASES_URL },
+                        preferredApkUrl = prefs.latestKnownDownloadUrl.ifBlank {
+                            prefs.latestKnownReleasePageUrl.ifBlank { GITHUB_RELEASES_URL }
+                        },
+                        preferredApkName = prefs.latestKnownApkName,
+                        apkSizeBytes = 0L
+                    )
+                } else {
+                    UpdateCheckResult.UpToDate(
+                        latestTag = prefs.latestKnownTag,
+                        versionLabel = normalizeVersionLabel(prefs.latestKnownTag),
+                        releasePageUrl = prefs.latestKnownReleasePageUrl.ifBlank { GITHUB_RELEASES_URL }
+                    )
+                }
+            }
+            return null
+        }
+
+        if (!force && intervalHours == 0) {
+            return@withContext buildCachedOutcomeOrNull()
+                ?: UpdateCheckResult.SkippedManualOnly(prefs.latestKnownTag)
+        }
+
+        val cooldownMs = intervalHours.toLong() * 60L * 60L * 1000L
+        val recentlyChecked = prefs.lastUpdateCheckEpochMillis > 0L &&
+            (now - prefs.lastUpdateCheckEpochMillis) in 0 until cooldownMs
+
+        if (!force && recentlyChecked) {
+            buildCachedOutcomeOrNull()?.let { return@withContext it }
+            if (prefs.latestKnownStatus.contains("Aún no hay versiones", ignoreCase = true)) {
+                return@withContext UpdateCheckResult.NoReleasesYet(GITHUB_RELEASES_URL)
             }
         }
 
@@ -277,7 +301,6 @@ class AppUpdateService(
         const val GITHUB_RELEASES_URL = "https://github.com/willljp93/Luz-Isla/releases"
         const val GITHUB_LATEST_API_URL = "https://api.github.com/repos/willljp93/Luz-Isla/releases/latest"
         const val GITHUB_RELEASES_API_URL = "https://api.github.com/repos/willljp93/Luz-Isla/releases?per_page=10"
-        private const val AUTO_CHECK_COOLDOWN_MS = 12L * 60L * 60L * 1000L
 
         private val json = Json { ignoreUnknownKeys = true }
         private val BUILD_REGEX = Regex("""(?:[-+]b|build[\s#:_-]*|versionCode[:\s=]+)([0-9]+)""", RegexOption.IGNORE_CASE)
@@ -479,6 +502,7 @@ class AppUpdateService(
         ) {
             if (result !is UpdateCheckResult.UpdateAvailable) return
             val prefs = prefsRepo.getSnapshot()
+            if (!prefs.notifyAppUpdates) return
             if (prefs.lastNotifiedUpdateTag == result.latestTag) return
             com.example.notifications.ScheduleNotificationManager.showAppUpdateNotification(
                 context = context,

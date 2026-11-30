@@ -201,11 +201,6 @@ fun SettingsScreen(
                                         onSetCenterTimelineOnNow = viewModel::setCenterTimelineOnNow,
                                         onSetShowProgrammingInfoDefault = viewModel::setShowProgrammingCategoryInfoByDefault,
                                         onSetWidgetCardStyle = viewModel::setWidgetCardStyle,
-                                        onOpenDayNightDialog = { showDayNightDialog = true },
-                                        onSyncSolarNow = viewModel::syncSolarTimesNow,
-                                        onOpenSolarAttribution = {
-                                            runCatching { uriHandler.openUri(SunriseSunsetService.ATTRIBUTION_URL) }
-                                        },
                                         onSetDynamicLauncherIcon = viewModel::setDynamicLauncherIconEnabled,
                                         onReplayOnboarding = viewModel::replayOnboarding
                                     )
@@ -241,7 +236,13 @@ fun SettingsScreen(
                                         onSaveSyncSettings = {
                                             viewModel.saveSyncSettings(syncUrlInput, autoSyncEnabled, syncIntervalHours)
                                         },
-                                        onTriggerManualSync = { viewModel.triggerManualSync(syncUrlInput) }
+                                        onTriggerManualSync = { viewModel.triggerManualSync(syncUrlInput) },
+                                        onSetAutoSolarSync = viewModel::setDayNightAutoMode,
+                                        onOpenDayNightDialog = { showDayNightDialog = true },
+                                        onSyncSolarNow = viewModel::syncSolarTimesNow,
+                                        onOpenSolarAttribution = {
+                                            runCatching { uriHandler.openUri(SunriseSunsetService.ATTRIBUTION_URL) }
+                                        }
                                     )
                                 }
 
@@ -266,7 +267,8 @@ fun SettingsScreen(
                                         state = state,
                                         context = context,
                                         notifPermLauncher = notifPermLauncher,
-                                        onUpdateNotificationPrefs = viewModel::updateNotificationPrefs
+                                        onUpdateNotificationPrefs = viewModel::updateNotificationPrefs,
+                                        onSetNotifyAppUpdates = viewModel::setNotifyAppUpdates
                                     )
                                 }
 
@@ -274,6 +276,7 @@ fun SettingsScreen(
                                     updatesDetailItems(
                                         state = state,
                                         activeZone = activeZone,
+                                        onSetUpdateCheckInterval = viewModel::setUpdateCheckIntervalHours,
                                         onCheckUpdatesNow = viewModel::checkAppUpdatesNow,
                                         onSetDirectUpdateDownload = viewModel::setDirectUpdateDownloadEnabled,
                                         onDownloadApkDirect = viewModel::downloadUpdateApkDirect,
@@ -285,8 +288,6 @@ fun SettingsScreen(
                                     aboutDetailItems(
                                         state = state,
                                         activeZone = activeZone,
-                                        onSetCheckAllOnAppOpen = viewModel::setCheckAllOnAppOpen,
-                                        onRunUnifiedCheckNow = viewModel::runUnifiedSyncCheckNow,
                                         onRefreshChangelog = viewModel::refreshChangelog,
                                         onOpenExternalUrl = viewModel::openExternalUrl
                                     )

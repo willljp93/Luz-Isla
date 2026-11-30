@@ -61,17 +61,13 @@ data class UserPreferences(
     val lastRemoteConfigVersionName: String = "",
     val lastRemoteJsonHash: String = "",
     val lastSyncStatus: String = "Sincronización GitHub lista",
-    val checkAllOnAppOpen: Boolean = true,
-    val lastUnifiedCheckEpochMillis: Long = 0L,
-    val lastUnifiedJsonStatus: String = "Pendiente",
-    val lastUnifiedSolarStatus: String = "Pendiente",
-    val lastUnifiedUpdateStatus: String = "Pendiente",
     val notifyServiceStart: Boolean = true,
     val notifyServiceEnd: Boolean = true,
     val notifyNextRestore: Boolean = false,
     val notifyNewForecast: Boolean = true,
     val notifyLeadMinutes: Int = 15,
     val notifyFavoritesOnly: Boolean = true,
+    val notifyAppUpdates: Boolean = true,
     val lastUpdateCheckEpochMillis: Long = 0L,
     val latestKnownTag: String = "",
     val latestKnownTitle: String = "",
@@ -82,6 +78,7 @@ data class UserPreferences(
     val latestKnownVersionCode: Int = 0,
     val latestKnownPublishedAt: String = "",
     val latestKnownStatus: String = "Sin comprobar actualizaciones",
+    val updateCheckIntervalHours: Int = 12,
     val directUpdateDownloadEnabled: Boolean = true,
     val lastNotifiedUpdateTag: String = "",
     val lastDismissedUpdateTag: String = "",
@@ -135,17 +132,13 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         val LAST_REMOTE_VERSION_NAME = stringPreferencesKey("last_remote_version_name")
         val LAST_REMOTE_JSON_HASH = stringPreferencesKey("last_remote_json_hash")
         val LAST_SYNC_STATUS = stringPreferencesKey("last_sync_status")
-        val CHECK_ALL_ON_APP_OPEN = booleanPreferencesKey("check_all_on_app_open")
-        val LAST_UNIFIED_CHECK_MILLIS = longPreferencesKey("last_unified_check_millis")
-        val LAST_UNIFIED_JSON_STATUS = stringPreferencesKey("last_unified_json_status")
-        val LAST_UNIFIED_SOLAR_STATUS = stringPreferencesKey("last_unified_solar_status")
-        val LAST_UNIFIED_UPDATE_STATUS = stringPreferencesKey("last_unified_update_status")
         val NOTIFY_SERVICE_START = booleanPreferencesKey("notify_service_start")
         val NOTIFY_SERVICE_END = booleanPreferencesKey("notify_service_end")
         val NOTIFY_NEXT_RESTORE = booleanPreferencesKey("notify_next_restore")
         val NOTIFY_NEW_FORECAST = booleanPreferencesKey("notify_new_forecast")
         val NOTIFY_LEAD_MINUTES = intPreferencesKey("notify_lead_minutes")
         val NOTIFY_FAVORITES_ONLY = booleanPreferencesKey("notify_favorites_only")
+        val NOTIFY_APP_UPDATES = booleanPreferencesKey("notify_app_updates")
         val LAST_UPDATE_CHECK_MILLIS = longPreferencesKey("last_update_check_millis")
         val LATEST_KNOWN_TAG = stringPreferencesKey("latest_known_tag")
         val LATEST_KNOWN_TITLE = stringPreferencesKey("latest_known_title")
@@ -156,6 +149,7 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         val LATEST_KNOWN_VERSION_CODE = intPreferencesKey("latest_known_version_code")
         val LATEST_KNOWN_PUBLISHED_AT = stringPreferencesKey("latest_known_published_at")
         val LATEST_KNOWN_STATUS = stringPreferencesKey("latest_known_status")
+        val UPDATE_CHECK_INTERVAL_HOURS = intPreferencesKey("update_check_interval_hours")
         val DIRECT_UPDATE_DOWNLOAD_ENABLED = booleanPreferencesKey("direct_update_download_enabled")
         val LAST_NOTIFIED_UPDATE_TAG = stringPreferencesKey("last_notified_update_tag")
         val LAST_DISMISSED_UPDATE_TAG = stringPreferencesKey("last_dismissed_update_tag")
@@ -242,17 +236,13 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
             lastRemoteConfigVersionName = prefs[Keys.LAST_REMOTE_VERSION_NAME].orEmpty(),
             lastRemoteJsonHash = prefs[Keys.LAST_REMOTE_JSON_HASH].orEmpty(),
             lastSyncStatus = prefs[Keys.LAST_SYNC_STATUS] ?: "Sincronización GitHub lista",
-            checkAllOnAppOpen = prefs[Keys.CHECK_ALL_ON_APP_OPEN] ?: true,
-            lastUnifiedCheckEpochMillis = prefs[Keys.LAST_UNIFIED_CHECK_MILLIS] ?: 0L,
-            lastUnifiedJsonStatus = prefs[Keys.LAST_UNIFIED_JSON_STATUS] ?: "Pendiente",
-            lastUnifiedSolarStatus = prefs[Keys.LAST_UNIFIED_SOLAR_STATUS] ?: "Pendiente",
-            lastUnifiedUpdateStatus = prefs[Keys.LAST_UNIFIED_UPDATE_STATUS] ?: "Pendiente",
             notifyServiceStart = prefs[Keys.NOTIFY_SERVICE_START] ?: true,
             notifyServiceEnd = prefs[Keys.NOTIFY_SERVICE_END] ?: true,
             notifyNextRestore = prefs[Keys.NOTIFY_NEXT_RESTORE] ?: false,
             notifyNewForecast = prefs[Keys.NOTIFY_NEW_FORECAST] ?: true,
             notifyLeadMinutes = prefs[Keys.NOTIFY_LEAD_MINUTES] ?: 15,
             notifyFavoritesOnly = prefs[Keys.NOTIFY_FAVORITES_ONLY] ?: true,
+            notifyAppUpdates = prefs[Keys.NOTIFY_APP_UPDATES] ?: true,
             lastUpdateCheckEpochMillis = prefs[Keys.LAST_UPDATE_CHECK_MILLIS] ?: 0L,
             latestKnownTag = prefs[Keys.LATEST_KNOWN_TAG].orEmpty(),
             latestKnownTitle = prefs[Keys.LATEST_KNOWN_TITLE].orEmpty(),
@@ -263,6 +253,7 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
             latestKnownVersionCode = prefs[Keys.LATEST_KNOWN_VERSION_CODE] ?: 0,
             latestKnownPublishedAt = prefs[Keys.LATEST_KNOWN_PUBLISHED_AT].orEmpty(),
             latestKnownStatus = prefs[Keys.LATEST_KNOWN_STATUS] ?: "Sin comprobar actualizaciones",
+            updateCheckIntervalHours = normalizeUpdateCheckInterval(prefs[Keys.UPDATE_CHECK_INTERVAL_HOURS] ?: 12),
             directUpdateDownloadEnabled = prefs[Keys.DIRECT_UPDATE_DOWNLOAD_ENABLED] ?: true,
             lastNotifiedUpdateTag = prefs[Keys.LAST_NOTIFIED_UPDATE_TAG].orEmpty(),
             lastDismissedUpdateTag = prefs[Keys.LAST_DISMISSED_UPDATE_TAG].orEmpty(),
@@ -419,6 +410,10 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         }
     }
 
+    suspend fun setUpdateCheckIntervalHours(hours: Int) {
+        dataStore.edit { it[Keys.UPDATE_CHECK_INTERVAL_HOURS] = normalizeUpdateCheckInterval(hours) }
+    }
+
     suspend fun setDirectUpdateDownloadEnabled(enabled: Boolean) {
         dataStore.edit { it[Keys.DIRECT_UPDATE_DOWNLOAD_ENABLED] = enabled }
     }
@@ -455,24 +450,6 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setShowProgrammingCategoryInfoByDefault(enabled: Boolean) {
         dataStore.edit { it[Keys.SHOW_PROGRAMMING_INFO_DEFAULT] = enabled }
-    }
-
-    suspend fun setCheckAllOnAppOpen(enabled: Boolean) {
-        dataStore.edit { it[Keys.CHECK_ALL_ON_APP_OPEN] = enabled }
-    }
-
-    suspend fun recordUnifiedCheckSummary(
-        timestampMillis: Long,
-        jsonStatus: String,
-        solarStatus: String,
-        updateStatus: String
-    ) {
-        dataStore.edit {
-            it[Keys.LAST_UNIFIED_CHECK_MILLIS] = timestampMillis
-            it[Keys.LAST_UNIFIED_JSON_STATUS] = jsonStatus
-            it[Keys.LAST_UNIFIED_SOLAR_STATUS] = solarStatus
-            it[Keys.LAST_UNIFIED_UPDATE_STATUS] = updateStatus
-        }
     }
 
     suspend fun recordActiveConfigMetadata(
@@ -566,7 +543,8 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         nextRestore: Boolean,
         newForecast: Boolean,
         leadMinutes: Int,
-        favoritesOnly: Boolean
+        favoritesOnly: Boolean,
+        appUpdates: Boolean? = null
     ) {
         dataStore.edit {
             it[Keys.NOTIFY_SERVICE_START] = serviceStart
@@ -575,6 +553,15 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
             it[Keys.NOTIFY_NEW_FORECAST] = newForecast
             it[Keys.NOTIFY_LEAD_MINUTES] = leadMinutes
             it[Keys.NOTIFY_FAVORITES_ONLY] = favoritesOnly
+            if (appUpdates != null) {
+                it[Keys.NOTIFY_APP_UPDATES] = appUpdates
+            }
+        }
+    }
+
+    suspend fun setNotifyAppUpdates(enabled: Boolean) {
+        dataStore.edit {
+            it[Keys.NOTIFY_APP_UPDATES] = enabled
         }
     }
 
@@ -643,6 +630,14 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
             1 -> 1
             24 -> 24
             else -> 0
+        }
+
+        fun normalizeUpdateCheckInterval(hours: Int): Int = when (hours) {
+            0 -> 0
+            12 -> 12
+            24 -> 24
+            48 -> 48
+            else -> 12
         }
     }
 }

@@ -200,11 +200,13 @@ class SunriseSunsetServiceTest {
     }
 
     @Test
-    fun `manual override disables auto sync and preserves user values until force sync`() = runTest {
+    fun `manual override disables auto sync and force sync preserves manual mode on success and offline error`() = runTest {
         var callCount = 0
+        var shouldFail = false
         val fetcher = object : SolarHttpFetcher {
             override fun fetchJson(url: String): String {
                 callCount++
+                if (shouldFail) throw IOException("Offline")
                 return """
                     {
                       "results": {
@@ -231,11 +233,56 @@ class SunriseSunsetServiceTest {
         assertEquals(7 * 60, prefsRepo.getSnapshot().sunriseMinutes)
         assertEquals(19 * 60, prefsRepo.getSnapshot().sunsetMinutes)
 
-        // Explicit force sync updates values and re-enables auto sync
-        val forced = service.syncIfNeeded(havana, today = day, force = true)
-        assertTrue(forced is SolarSyncOutcome.SyncedFromNetwork)
-        assertEquals(1, callCount)
-        assertTrue(prefsRepo.getSnapshot().autoSolarSyncEnabled)
+        // Explicit force sync offline must NOT silently flip autoSolarSyncEnabled to true
+        shouldFail = true
+        val forcedOffline = service.syncIfNeeded(havana, today = day, force = true)
+        assertTrue(forcedOffline is SolarSyncOutcome.OfflineFallback)
+        assertFalse(prefsRepo.getSnapshot().autoSolarSyncEnabled)
+        assertEquals(7 * 60, prefsRepo.getSnapshot().sunriseMinutes)
+
+        // Explicit force sync online updates solar times while keeping manual mode selected
+        shouldFail = false
+        val forcedOnline = service.syncIfNeeded(havana, today = day, force = true)
+        assertTrue(forcedOnline is SolarSyncOutcome.SyncedFromNetwork)
+        assertEquals(2, callCount)
+        assertFalse(prefsRepo.getSnapshot().autoSolarSyncEnabled)
         assertEquals(6 * 60 + 40, prefsRepo.getSnapshot().sunriseMinutes)
+        assertEquals(17 * 60 + 42, prefsRepo.getSnapshot().sunsetMinutes)
+    }
+
+    @Test
+    fun `changing timezone invalidates same-day solar cache and refetches`() = runTest {
+        var callCount = 0
+        val fetcher = object : SolarHttpFetcher {
+            override fun fetchJson(url: String): String {
+                callCount++
+                return """
+                    {
+                      "results": {
+                        "date": "2026-11-23",
+                        "sunrise": "06:40:00",
+                        "sunset": "17:42:00",
+                        "timezone": "America/Havana"
+                      },
+                      "status": "OK"
+                    }
+                """.trimIndent()
+            }
+        }
+        val service = SunriseSunsetService(prefsRepo, fetcher)
+        val day = LocalDate.of(2026, 11, 23)
+
+        service.syncIfNeeded(ZoneId.of("America/Havana"), today = day, force = false)
+        assertEquals(1, callCount)
+
+        // Same zone hits cache
+        val cached = service.syncIfNeeded(ZoneId.of("America/Havana"), today = day, force = false)
+        assertTrue(cached is SolarSyncOutcome.UsedTodayCache)
+        assertEquals(1, callCount)
+
+        // Different zone invalidates cache and triggers refetch
+        val refetched = service.syncIfNeeded(ZoneId.of("Europe/Madrid"), today = day, force = false)
+        assertTrue(refetched is SolarSyncOutcome.SyncedFromNetwork)
+        assertEquals(2, callCount)
     }
 }

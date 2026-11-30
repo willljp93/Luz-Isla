@@ -812,4 +812,33 @@ class NotificationContinuityTest {
         com.example.sync.AppUpdateService.notifyIfNewVersionFound(context, prefsRepo, updateResult)
         assertEquals(1, Shadows.shadowOf(notificationManager).allNotifications.size)
     }
+
+    @Test
+    fun `11_notifyAppUpdates disabled suppresses new update notifications and cancels existing`() = runTest {
+        val updateResult = com.example.sync.UpdateCheckResult.UpdateAvailable(
+            latestTag = "v99.1.0",
+            versionLabel = "v99.1.0",
+            remoteVersionCode = 99999999,
+            releaseTitle = "Luz Isla v99.1.0",
+            releaseNotes = "Mejoras",
+            publishedAt = "2026-11-30T12:00:00Z",
+            releasePageUrl = "https://github.com/willljp93/Luz-Isla/releases/tag/v99.1.0",
+            preferredApkUrl = "https://github.com/willljp93/Luz-Isla/releases/download/v99.1.0/LuzIsla-v99.1.0-arm64-v8a.apk",
+            preferredApkName = "LuzIsla-v99.1.0-arm64-v8a.apk",
+            apkSizeBytes = 15_000_000L
+        )
+
+        prefsRepo.setNotifyAppUpdates(false)
+        com.example.sync.AppUpdateService.notifyIfNewVersionFound(context, prefsRepo, updateResult)
+        assertTrue(Shadows.shadowOf(notificationManager).allNotifications.isEmpty())
+        assertEquals("", prefsRepo.getSnapshot().lastNotifiedUpdateTag)
+
+        // Enabling posts notification; cancelling removes it
+        prefsRepo.setNotifyAppUpdates(true)
+        com.example.sync.AppUpdateService.notifyIfNewVersionFound(context, prefsRepo, updateResult)
+        assertEquals(1, Shadows.shadowOf(notificationManager).allNotifications.size)
+
+        ScheduleNotificationManager.cancelAppUpdateNotification(context)
+        assertTrue(Shadows.shadowOf(notificationManager).allNotifications.isEmpty())
+    }
 }

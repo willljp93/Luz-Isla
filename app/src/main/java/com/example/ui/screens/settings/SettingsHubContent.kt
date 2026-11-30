@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import com.example.domain.engine.ScheduleEngine
 import com.example.domain.model.ThemeMode
 import com.example.domain.version.AppVersionConfig
-import com.example.sync.AppUpdateService
 import com.example.ui.components.AdaptiveScreenHeader
 import com.example.ui.components.IslaEmblemBadge
 import com.example.ui.components.PreferenceGroupCard
@@ -55,7 +54,7 @@ enum class SettingsDestination(
 ) {
     APPEARANCE(
         title = "Apariencia e interfaz",
-        subtitle = "Tema visual, animaciones, widgets y ciclo solar"
+        subtitle = "Tema visual, animaciones, widgets e ícono"
     ),
     TIMEZONE_FORMAT(
         title = "Zona horaria y formato",
@@ -63,7 +62,7 @@ enum class SettingsDestination(
     ),
     DATA_SYNC(
         title = "Sincronización",
-        subtitle = "Fuente JSON por HTTPS y actualización en segundo plano"
+        subtitle = "Configuración JSON por HTTPS y horarios solares"
     ),
     IMPORT_EXPORT(
         title = "Importar, exportar y respaldos",
@@ -79,7 +78,7 @@ enum class SettingsDestination(
     ),
     ABOUT(
         title = "Acerca de Luz Isla",
-        subtitle = "Estado de la app, comprobación unificada, origen y aviso"
+        subtitle = "Estado de las fuentes, novedades y aviso"
     )
 }
 
@@ -108,8 +107,10 @@ fun SettingsHubContent(
     val formatLabel = if (p.use24HourFormat) "24 horas" else "12 horas"
 
     val notificationSubtitle = when {
+        !state.notificationSummary.anyAlertEnabled && !p.notifyAppUpdates ->
+            "Todas las alertas desactivadas • Toca para configurar"
         !state.notificationSummary.anyAlertEnabled ->
-            "Alertas desactivadas • Toca para configurar avisos"
+            "Horarios desactivados • Avisos de nueva versión activos"
         state.notificationSummary.favoritesOnly && state.notificationSummary.monitoredCircuitCount == 0 ->
             "Sin favoritos activos • Revisa el alcance de avisos"
         state.notificationSummary.favoritesOnly ->
@@ -125,12 +126,6 @@ fun SettingsHubContent(
             "Sincronización automática cada ${p.syncIntervalHours} h • URL HTTPS"
         else ->
             "Sincronización manual • Fuente JSON por HTTPS"
-    }
-
-    val updateBadge = if (state.updateAvailable) {
-        AppUpdateService.normalizeVersionLabel(p.latestKnownTag)
-    } else {
-        "Al día"
     }
 
     BoxWithConstraints(
@@ -224,8 +219,6 @@ fun SettingsHubContent(
                             NotificationsAndAppGroup(
                                 notificationSubtitle = notificationSubtitle,
                                 updateAvailable = state.updateAvailable,
-                                updateBadge = updateBadge,
-                                latestKnownTag = p.latestKnownTag,
                                 onNavigate = onNavigate
                             )
                         }
@@ -264,8 +257,6 @@ fun SettingsHubContent(
                         NotificationsAndAppGroup(
                             notificationSubtitle = notificationSubtitle,
                             updateAvailable = state.updateAvailable,
-                            updateBadge = updateBadge,
-                            latestKnownTag = p.latestKnownTag,
                             onNavigate = onNavigate
                         )
                     }
@@ -286,7 +277,7 @@ private fun PersonalizationGroup(
         PreferenceNavigationRow(
             icon = Icons.Filled.Palette,
             title = "Apariencia e interfaz",
-            subtitle = "Tema $themeLabel • Widgets: $widgetStyleLabel • Ciclo solar y barra",
+            subtitle = "Tema $themeLabel • Widgets: $widgetStyleLabel • Barra e ícono",
             badgeText = themeLabel,
             onClick = { onNavigate(SettingsDestination.APPEARANCE) },
             modifier = Modifier.testTag("settings_hub_appearance")
@@ -344,8 +335,6 @@ private fun SyncAndDataGroup(
 private fun NotificationsAndAppGroup(
     notificationSubtitle: String,
     updateAvailable: Boolean,
-    updateBadge: String,
-    latestKnownTag: String,
     onNavigate: (SettingsDestination) -> Unit
 ) {
     PreferenceSectionHeader("Avisos y aplicación")
@@ -366,10 +355,9 @@ private fun NotificationsAndAppGroup(
             } else {
                 "Comprobar nuevas versiones y canales oficiales"
             },
-            badgeText = updateBadge,
-            badgeHighlighted = updateAvailable,
-            badgeOnTopLine = updateAvailable,
-            badgeTestTag = "settings_hub_updates_badge",
+            showNewIndicatorDot = updateAvailable,
+            newIndicatorTestTag = "settings_hub_updates_dot",
+            newIndicatorContentDescription = "Nueva versión disponible",
             onClick = { onNavigate(SettingsDestination.UPDATES) },
             modifier = Modifier.testTag("settings_hub_updates")
         )
@@ -377,7 +365,7 @@ private fun NotificationsAndAppGroup(
         PreferenceNavigationRow(
             icon = Icons.Filled.Info,
             title = "Acerca de Luz Isla",
-            subtitle = "Estado, comprobación unificada y aviso informativo",
+            subtitle = "Estado de las fuentes, novedades y aviso informativo",
             onClick = { onNavigate(SettingsDestination.ABOUT) },
             modifier = Modifier.testTag("settings_hub_about")
         )

@@ -33,7 +33,6 @@ import com.example.sync.ShareHelper
 import com.example.sync.SolarSyncOutcome
 import com.example.sync.SunriseSunsetService
 import com.example.sync.SyncOutcome
-import com.example.sync.UnifiedSyncCoordinator
 import com.example.sync.UpdateCheckResult
 import com.example.transfer.ConfigCodec
 import com.example.transfer.ConfigCodecException
@@ -75,7 +74,6 @@ data class SettingsUiState(
     val isSyncing: Boolean = false,
     val isSolarSyncing: Boolean = false,
     val isCheckingUpdates: Boolean = false,
-    val isCheckingUnified: Boolean = false,
     val updateAvailable: Boolean = false,
     val distributionChannels: List<DistributionChannel> = AppUpdateService.defaultDistributionChannels(),
     val hasBackup: Boolean = false,
@@ -102,8 +100,7 @@ private data class ExtraSettingsState(
 private data class SettingsSyncFlags(
     val urlSync: Boolean,
     val solarSync: Boolean,
-    val updateCheck: Boolean,
-    val unifiedCheck: Boolean
+    val updateCheck: Boolean
 )
 
 class SettingsViewModel(
@@ -115,7 +112,6 @@ class SettingsViewModel(
     private val isSyncing = MutableStateFlow(false)
     private val isSolarSyncing = MutableStateFlow(false)
     private val isCheckingUpdates = MutableStateFlow(false)
-    private val isCheckingUnified = MutableStateFlow(false)
     private val exportBundle = MutableStateFlow<ExportBundle?>(null)
     private val pendingImport = MutableStateFlow<PendingImportReview?>(null)
     private val pendingModifiedImportWarning = MutableStateFlow<PendingModifiedImportWarning?>(null)
@@ -125,7 +121,6 @@ class SettingsViewModel(
     private val syncManager = HttpsSyncManager(repository, prefsRepo, appContext = appContext)
     private val solarSyncService = SunriseSunsetService(prefsRepo)
     private val appUpdateService = AppUpdateService(prefsRepo)
-    private val unifiedSyncCoordinator = UnifiedSyncCoordinator(appContext, repository, prefsRepo)
 
     private val prefsAndBackupsFlow = combine(
         prefsRepo.preferencesFlow,
@@ -138,10 +133,9 @@ class SettingsViewModel(
     private val syncingStateFlow = combine(
         isSyncing,
         isSolarSyncing,
-        isCheckingUpdates,
-        isCheckingUnified
-    ) { urlSync, solarSync, updateCheck, unifiedCheck ->
-        SettingsSyncFlags(urlSync, solarSync, updateCheck, unifiedCheck)
+        isCheckingUpdates
+    ) { urlSync, solarSync, updateCheck ->
+        SettingsSyncFlags(urlSync, solarSync, updateCheck)
     }
 
     private val changelogHistory = MutableStateFlow<List<AppReleaseSummary>>(AppChangelogCatalog.releaseHistory())
@@ -193,7 +187,6 @@ class SettingsViewModel(
             isSyncing = syncFlags.urlSync,
             isSolarSyncing = syncFlags.solarSync,
             isCheckingUpdates = syncFlags.updateCheck,
-            isCheckingUnified = syncFlags.unifiedCheck,
             updateAvailable = updateAvailable,
             distributionChannels = AppUpdateService.defaultDistributionChannels(),
             hasBackup = hasBackup,
@@ -357,31 +350,10 @@ class SettingsViewModel(
         }
     }
 
-    fun setCheckAllOnAppOpen(enabled: Boolean) {
+    fun setUpdateCheckIntervalHours(hours: Int) {
+        val normalized = UserPreferencesRepository.normalizeUpdateCheckInterval(hours)
         viewModelScope.launch {
-            prefsRepo.setCheckAllOnAppOpen(enabled)
-        }
-    }
-
-    fun runUnifiedSyncCheckNow() {
-        viewModelScope.launch {
-            isCheckingUnified.value = true
-            val report = try {
-                val prefs = prefsRepo.getSnapshot()
-                val zone = ScheduleEngine.effectiveZone(prefs.useSystemTimezone, prefs.manualTimezoneId)
-                unifiedSyncCoordinator.runChecks(zoneId = zone, isManualTrigger = true).also {
-                    changelogHistory.value = changelogSyncService.getOrFetchChangelog(forceRefresh = false)
-                }
-            } finally {
-                isCheckingUnified.value = false
-            }
-            feedbackMessage.value = buildString {
-                append("Comprobación completada: ")
-                append("Sol (${report.solarStatus}) • App (${report.updateStatus})")
-                if (report.forecastUpdated) {
-                    append(" • Configuración actualizada")
-                }
-            }
+            prefsRepo.setUpdateCheckIntervalHours(normalized)
         }
     }
 
@@ -432,6 +404,8 @@ class SettingsViewModel(
                     "Aún no hay lanzamientos publicados en GitHub Releases."
                 is UpdateCheckResult.CheckFailed ->
                     result.reason
+                is UpdateCheckResult.SkippedManualOnly ->
+                    null
             }
         }
     }
@@ -785,6 +759,15 @@ class SettingsViewModel(
                 favoritesOnly = favoritesOnly
             )
             ScheduleNotificationManager.rescheduleUpcomingNotifications(appContext)
+        }
+    }
+
+    fun setNotifyAppUpdates(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setNotifyAppUpdates(enabled)
+            if (!enabled) {
+                ScheduleNotificationManager.cancelAppUpdateNotification(appContext)
+            }
         }
     }
 

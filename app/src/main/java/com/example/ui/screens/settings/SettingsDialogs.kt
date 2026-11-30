@@ -314,11 +314,9 @@ fun DayNightTimeDialog(
     var sunrise by remember(initialSunriseMinutes) { mutableIntStateOf(initialSunriseMinutes) }
     var sunset by remember(initialSunsetMinutes) { mutableIntStateOf(initialSunsetMinutes) }
 
-    LaunchedEffect(initialSunriseMinutes, initialSunsetMinutes, isAutoMode) {
-        if (isAutoMode) {
-            sunrise = initialSunriseMinutes
-            sunset = initialSunsetMinutes
-        }
+    LaunchedEffect(initialSunriseMinutes, initialSunsetMinutes) {
+        sunrise = initialSunriseMinutes
+        sunset = initialSunsetMinutes
     }
 
     AlertDialog(
@@ -393,10 +391,7 @@ fun DayNightTimeDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         OutlinedButton(
-                            onClick = {
-                                autoSelected = true
-                                onSyncNow()
-                            },
+                            onClick = onSyncNow,
                             enabled = !isSyncing,
                             modifier = Modifier
                                 .fillMaxWidth()

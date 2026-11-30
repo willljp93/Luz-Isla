@@ -230,6 +230,13 @@ class SettingsTabsUiTest {
             )
         }
 
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_replay_onboarding_button"))
+        composeRule.onNodeWithTag("settings_replay_onboarding_button").assertIsDisplayed()
+        // Solar controls moved out of Apariencia into Sincronización
+        composeRule.onNodeWithTag("settings_solar_auto_switch").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_solar_sync_now_button").assertDoesNotExist()
+
         // Back via top circular back button
         composeRule.onNodeWithTag("settings_detail_list").performScrollToIndex(0)
         composeRule.onNodeWithTag("settings_back_button").performClick()
@@ -251,7 +258,7 @@ class SettingsTabsUiTest {
         composeRule.onNodeWithTag("settings_back_button").performClick()
         composeRule.waitForIdle()
 
-        // 3. Navigate to Sincronización and test BackHandler + input preservation (Comprobación unificada moved to Acerca de)
+        // 3. Navigate to Sincronización: verify no global check, solar section moved here, and URL input preserved
         composeRule.onNodeWithTag("settings_hub_list")
             .performScrollToNode(hasTestTag("settings_hub_data_sync"))
         composeRule.onNodeWithTag("settings_hub_data_sync").performClick()
@@ -259,6 +266,18 @@ class SettingsTabsUiTest {
         composeRule.onNodeWithText("Sincronización por URL (HTTPS)").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_check_all_now_button").assertDoesNotExist()
         composeRule.onNodeWithTag("settings_check_all_on_open_switch").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_solar_auto_switch"))
+        composeRule.onNodeWithTag("settings_solar_auto_switch").assertIsDisplayed().assertIsOn()
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_solar_sync_now_button"))
+        composeRule.onNodeWithTag("settings_solar_sync_now_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_day_night_config_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_solar_attribution_link"))
+        composeRule.onNodeWithTag("settings_solar_attribution_link").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_detail_list").performScrollToIndex(0)
 
         val customUrl = "https://example.com/custom-horarios.json"
         composeRule.onNodeWithTag("settings_detail_list")
@@ -289,22 +308,23 @@ class SettingsTabsUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Notificaciones locales").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_notify_app_updates_switch"))
+        composeRule.onNodeWithTag("settings_notify_app_updates_switch")
+            .assertIsDisplayed()
+            .assertIsOn()
+            .performClick()
+        composeRule.waitUntil(3_000) { !viewModel.uiState.value.prefs.notifyAppUpdates }
+        composeRule.onNodeWithTag("settings_notify_app_updates_switch").assertIsOff()
+        composeRule.onNodeWithTag("settings_notify_app_updates_switch").performClick()
+        composeRule.waitUntil(3_000) { viewModel.uiState.value.prefs.notifyAppUpdates }
+        composeRule.onNodeWithTag("settings_detail_list")
             .performScrollToNode(hasTestTag("settings_notification_scope_card"))
         composeRule.onNodeWithTag("settings_notification_scope_card").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_detail_list")
             .performScrollToNode(hasTestTag("settings_notification_battery_note"))
         composeRule.onNodeWithTag("settings_notification_battery_note").assertIsDisplayed()
 
-        // 5. Return and verify Acerca de Luz Isla unifies Estado + Comprobación unificada + Datos badge below version
-        runBlocking<Unit> {
-            val activeCfgVer = viewModel.uiState.value.prefs.activeConfigVersionName
-            prefsRepo.recordUnifiedCheckSummary(
-                timestampMillis = System.currentTimeMillis(),
-                jsonStatus = "Al día ($activeCfgVer)",
-                solarStatus = "Sincronizado",
-                updateStatus = "Al día (v${com.example.domain.version.AppVersionConfig.APP_VERSION_NAME}-b${com.example.domain.version.AppVersionConfig.APP_VERSION_CODE})"
-            )
-        }
+        // 5. Return and verify Acerca de Luz Isla has strictly read-only Estado de las fuentes (no global buttons/switches)
         composeRule.onNodeWithTag("settings_detail_list").performScrollToIndex(0)
         composeRule.onNodeWithTag("settings_back_button").performClick()
         composeRule.waitForIdle()
@@ -314,30 +334,32 @@ class SettingsTabsUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Acerca de Luz Isla").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_about_status_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_about_sources_panel").assertIsDisplayed()
+        composeRule.onNodeWithText("Estado de las fuentes").assertIsDisplayed()
 
+        // No global check controls anywhere in Acerca de
+        composeRule.onNodeWithTag("settings_check_all_now_button").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_check_all_on_open_switch").assertDoesNotExist()
+        composeRule.onNodeWithText("Comprobación unificada").assertDoesNotExist()
+
+        // Datos badge lives inline with Configuración JSON, not floating under app version
+        composeRule.onNodeWithTag("settings_about_source_json").assertIsDisplayed()
         val appVersionBounds = composeRule.onNodeWithTag("settings_about_app_version")
             .fetchSemanticsNode().boundsInRoot
-        val dataBadgeBounds = composeRule.onNodeWithTag("settings_about_data_version_badge")
+        val dataBadgeBounds = composeRule.onNodeWithTag("settings_about_data_version_badge", useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot
         assertTrue(
-            "Datos badge (top=${dataBadgeBounds.top}) must be placed below app version (bottom=${appVersionBounds.bottom})",
+            "Datos badge (top=${dataBadgeBounds.top}) must be in Estado de las fuentes below app version (bottom=${appVersionBounds.bottom})",
             dataBadgeBounds.top >= appVersionBounds.bottom - 1f
         )
 
-        composeRule.onNodeWithText("Origen de la configuración").assertIsDisplayed()
-        composeRule.onNodeWithText("Comprobación unificada").assertIsDisplayed()
-        // Deduplication check: duplicate version string must not appear inside unified status rows
-        composeRule.onNodeWithText(
-            "Al día (v${com.example.domain.version.AppVersionConfig.APP_VERSION_NAME}-b${com.example.domain.version.AppVersionConfig.APP_VERSION_CODE})"
-        ).assertDoesNotExist()
         composeRule.onNodeWithTag("settings_detail_list")
-            .performScrollToNode(hasTestTag("settings_check_all_now_button"))
-        composeRule.onNodeWithTag("settings_check_all_now_button").assertIsDisplayed()
+            .performScrollToNode(hasTestTag("settings_about_source_solar"))
+        composeRule.onNodeWithTag("settings_about_source_solar").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_detail_list")
-            .performScrollToNode(hasTestTag("settings_check_all_on_open_switch"))
-        val initialCheckAll = viewModel.uiState.value.prefs.checkAllOnAppOpen
-        composeRule.onNodeWithTag("settings_check_all_on_open_switch").performClick()
-        composeRule.waitUntil(3_000) { viewModel.uiState.value.prefs.checkAllOnAppOpen == !initialCheckAll }
+            .performScrollToNode(hasTestTag("settings_about_source_updates"))
+        composeRule.onNodeWithTag("settings_about_source_updates").assertIsDisplayed()
+
         composeRule.onNodeWithTag("settings_detail_list")
             .performScrollToNode(hasText("Aviso informativo"))
         composeRule.onNodeWithText("Aviso informativo").assertIsDisplayed()
@@ -356,6 +378,7 @@ class SettingsTabsUiTest {
         composeRule.onNodeWithTag("settings_detail_list")
             .performScrollToNode(hasTestTag("settings_about_credits_card"))
         composeRule.onNodeWithTag("settings_about_credits_card").assertIsDisplayed()
+        composeRule.onNodeWithText("Creado por William JP").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_about_github_link").assertIsDisplayed()
     }
 
@@ -387,19 +410,24 @@ class SettingsTabsUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("settings_hub_list")
             .performScrollToNode(hasTestTag("settings_hub_updates"))
-        val updatesRowBounds = composeRule.onNodeWithTag("settings_hub_updates")
-            .fetchSemanticsNode().boundsInRoot
-        val updatesBadgeBounds = composeRule.onNodeWithTag("settings_hub_updates_badge", useUnmergedTree = true)
+        composeRule.onNodeWithText("v99.0.0", substring = true).assertDoesNotExist()
+        val updatesDotBounds = composeRule.onNodeWithTag("settings_hub_updates_dot", useUnmergedTree = true)
+            .assertIsDisplayed()
             .fetchSemanticsNode().boundsInRoot
         val updatesTitleBounds = composeRule.onNodeWithText("Actualizaciones y descargas", useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot
+        val dotCenterY = (updatesDotBounds.top + updatesDotBounds.bottom) / 2f
         assertTrue(
-            "Version badge bottom (${updatesBadgeBounds.bottom}) must be above title top (${updatesTitleBounds.top}) on its own line",
-            updatesBadgeBounds.bottom <= updatesTitleBounds.top + 1f
+            "Indicator dot centerY ($dotCenterY) must sit on the same line as title (${updatesTitleBounds.top}..${updatesTitleBounds.bottom})",
+            dotCenterY >= updatesTitleBounds.top - 2f && dotCenterY <= updatesTitleBounds.bottom + 2f
         )
         assertTrue(
-            "Version badge must be aligned to the top-right of the row",
-            updatesBadgeBounds.left >= updatesRowBounds.left + (updatesRowBounds.width * 0.45f)
+            "Indicator dot (left=${updatesDotBounds.left}) must appear beside title text (right=${updatesTitleBounds.right})",
+            updatesDotBounds.left >= updatesTitleBounds.right - 2f
+        )
+        assertTrue(
+            "Indicator dot must remain compact (${updatesDotBounds.width}px)",
+            updatesDotBounds.width <= 36f
         )
         composeRule.onNodeWithTag("settings_hub_updates").performClick()
         composeRule.waitForIdle()
@@ -437,6 +465,52 @@ class SettingsTabsUiTest {
         composeRule.onNodeWithTag("settings_direct_update_download_switch").performClick()
         composeRule.waitUntil(3_000) { viewModel.uiState.value.prefs.directUpdateDownloadEnabled }
         composeRule.onNodeWithTag("settings_download_update_button").assertTextContains("Descargar APK")
+
+        // Change automatic check interval via dropdown (12h -> 48h -> Solo manual 0h)
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_updates_interval_dropdown"))
+        composeRule.onNodeWithTag("settings_updates_interval_dropdown").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_updates_interval_48h").performClick()
+        composeRule.waitUntil(3_000) { viewModel.uiState.value.prefs.updateCheckIntervalHours == 48 }
+        composeRule.onNodeWithTag("settings_updates_interval_dropdown").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_updates_interval_0h").performClick()
+        composeRule.waitUntil(3_000) { viewModel.uiState.value.prefs.updateCheckIntervalHours == 0 }
+    }
+
+    @Test
+    fun `actualizaciones oculta bloque de version y ABI cuando no hay actualizacion y muestra Sin comprobar o Sin conexion`() {
+        composeRule.setContent {
+            LuzIslaTheme(themeMode = ThemeMode.LIGHT, dynamicColor = false) {
+                Box(modifier = Modifier.width(320.dp).height(840.dp)) {
+                    SettingsScreen(viewModel = viewModel)
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_hub_list")
+            .performScrollToNode(hasTestTag("settings_hub_updates"))
+        composeRule.onNodeWithTag("settings_hub_updates_dot", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_hub_updates").performClick()
+        composeRule.waitForIdle()
+
+        // Unchecked state should say "Sin comprobar", NOT "Al día"
+        composeRule.onNodeWithTag("settings_updates_status_badge").assertTextContains("Sin comprobar")
+        composeRule.onNodeWithTag("settings_updates_available_panel").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_device_abi_tag").assertDoesNotExist()
+
+        // Offline error state should say "Sin conexión", NOT "Al día"
+        runBlocking<Unit> {
+            prefsRepo.recordUpdateCheckStatus(
+                checkEpochMillis = 0L,
+                statusMessage = "No se pudo comprobar actualizaciones (sin conexión)"
+            )
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_updates_status_badge").assertTextContains("Sin conexión")
+        composeRule.onNodeWithTag("settings_updates_available_panel").assertDoesNotExist()
     }
 
     @Test

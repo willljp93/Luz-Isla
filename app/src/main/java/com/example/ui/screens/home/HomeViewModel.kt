@@ -16,8 +16,7 @@ import com.example.BuildConfig
 import com.example.notifications.ScheduleNotificationManager
 import com.example.sync.AppUpdateService
 import com.example.sync.ShareHelper
-import com.example.sync.SunriseSunsetService
-import com.example.sync.UnifiedSyncCoordinator
+import com.example.sync.StartupRefreshCoordinator
 import com.example.sync.UpdateCheckResult
 import com.example.widget.LauncherIconManager
 import com.example.widget.WidgetUpdateHelper
@@ -102,14 +101,8 @@ class HomeViewModel(
             WidgetUpdateHelper.refreshAllWidgets(appContext)
             val prefs = prefsRepo.getSnapshot()
             val zoneId = ScheduleEngine.effectiveZone(prefs.useSystemTimezone, prefs.manualTimezoneId)
-            if (prefs.checkAllOnAppOpen) {
-                UnifiedSyncCoordinator(appContext, repository, prefsRepo)
-                    .runChecks(zoneId = zoneId, isManualTrigger = false)
-            } else {
-                SunriseSunsetService(prefsRepo).syncIfNeeded(zoneId)
-                val update = AppUpdateService(prefsRepo).checkForUpdates(force = false)
-                AppUpdateService.notifyIfNewVersionFound(appContext, prefsRepo, update)
-            }
+            StartupRefreshCoordinator(appContext, repository, prefsRepo)
+                .refreshOnStartup(zoneId = zoneId)
         }
     }
 
@@ -209,6 +202,7 @@ class HomeViewModel(
             remoteVersionCodeOverride = prefs.latestKnownVersionCode.takeIf { it > 0 }
         )
         val pendingUpdateAlert = if (
+            prefs.notifyAppUpdates &&
             hasNewAppVersion &&
             prefs.latestKnownTag.isNotBlank() &&
             prefs.lastDismissedUpdateTag != prefs.latestKnownTag

@@ -2,11 +2,8 @@ package com.example.ui.screens.settings
 
 import android.os.Build
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,13 +14,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BrightnessAuto
-import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Language
@@ -35,11 +29,7 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -50,12 +40,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.preferences.UserPreferences
@@ -63,7 +51,6 @@ import com.example.domain.engine.ScheduleEngine
 import com.example.domain.model.BottomBarBehavior
 import com.example.domain.model.ThemeMode
 import com.example.domain.model.WidgetCardStyle
-import com.example.domain.version.AppVersionConfig
 import com.example.ui.components.IslaEmblemBadge
 import com.example.ui.components.PreferenceGroupCard
 import com.example.ui.components.PreferenceInsetDivider
@@ -74,7 +61,6 @@ import com.example.ui.components.SingleLineScrollableRow
 import java.time.Instant
 import java.time.ZoneId
 
-@OptIn(ExperimentalLayoutApi::class)
 fun LazyListScope.appearanceDetailItems(
     state: SettingsUiState,
     onSetThemeMode: (ThemeMode) -> Unit,
@@ -84,9 +70,6 @@ fun LazyListScope.appearanceDetailItems(
     onSetCenterTimelineOnNow: (Boolean) -> Unit,
     onSetShowProgrammingInfoDefault: (Boolean) -> Unit,
     onSetWidgetCardStyle: (WidgetCardStyle) -> Unit,
-    onOpenDayNightDialog: () -> Unit,
-    onSyncSolarNow: () -> Unit,
-    onOpenSolarAttribution: () -> Unit,
     onSetDynamicLauncherIcon: (Boolean) -> Unit,
     onReplayOnboarding: () -> Unit
 ) {
@@ -240,131 +223,10 @@ fun LazyListScope.appearanceDetailItems(
         }
     }
 
-    item(key = "appearance_solar_icon_group") {
+    item(key = "appearance_icon_assistant_group") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PreferenceSectionHeader("Ciclo solar, ícono y asistente")
+            PreferenceSectionHeader("Ícono y asistente")
             PreferenceGroupCard {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(16.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.WbTwilight,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = "Amanecer y atardecer",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (p.autoSolarSyncEnabled) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.secondaryContainer
-                            }
-                        ) {
-                            Text(
-                                text = if (p.autoSolarSyncEnabled) "Automático" else "Manual",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = "Día / Noche: ${ScheduleEngine.formatMinuteOfDay(p.sunriseMinutes, p.use24HourFormat)}\u2060–\u2060${ScheduleEngine.formatMinuteOfDay(p.sunsetMinutes, p.use24HourFormat)}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-
-                    Text(
-                        text = buildString {
-                            append(p.solarLastStatus)
-                            if (p.solarCachedDate.isNotBlank()) {
-                                append(" • Caché: ${p.solarCachedDate}")
-                            }
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    SettingsResponsiveButtonPair(
-                        first = { btnMod ->
-                            OutlinedButton(
-                                onClick = onOpenDayNightDialog,
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                                modifier = btnMod
-                                    .defaultMinSize(minHeight = 48.dp)
-                                    .testTag("settings_day_night_config_button")
-                            ) {
-                                Text("Configurar", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        },
-                        second = { btnMod ->
-                            Button(
-                                onClick = onSyncSolarNow,
-                                enabled = !state.isSolarSyncing,
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                                modifier = btnMod
-                                    .defaultMinSize(minHeight = 48.dp)
-                                    .testTag("settings_solar_sync_now_button")
-                            ) {
-                                if (state.isSolarSyncing) {
-                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                } else {
-                                    Icon(Icons.Filled.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
-                                }
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Sincronizar", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    )
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp)
-                            .clip(MaterialTheme.shapes.small)
-                            .clickable(onClick = onOpenSolarAttribution)
-                            .padding(horizontal = 4.dp, vertical = 8.dp)
-                            .testTag("settings_solar_attribution_link")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                            contentDescription = "Abrir sunrisesunset.io",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Text(
-                            text = "Horarios solares de Nueva Gerona por sunrisesunset.io",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            textDecoration = TextDecoration.Underline
-                        )
-                    }
-                }
-
-                PreferenceInsetDivider()
-
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),

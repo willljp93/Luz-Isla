@@ -499,4 +499,8 @@ object ScheduleNotificationManager {
             openUpdates = true
         )
     }
+
+    fun cancelAppUpdateNotification(context: Context) {
+        NotificationManagerCompat.from(context).cancel(NOTIF_ID_APP_UPDATE)
+    }
 }

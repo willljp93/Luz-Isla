@@ -314,4 +314,99 @@ class AppUpdateServiceTest {
         assertTrue(BuildConfig.VERSION_NAME.isNotBlank())
         assertTrue(BuildConfig.VERSION_CODE > 0)
     }
+
+    @Test
+    fun `checkForUpdates respects configurable 12h 24h 48h and manual-only intervals`() = runTest {
+        var calls = 0
+        val fetcher = object : ReleaseHttpFetcher {
+            override fun get(url: String): ReleaseHttpResponse {
+                calls++
+                return ReleaseHttpResponse(
+                    code = 200,
+                    body = """
+                        {
+                          "tag_name": "v2.0-b2",
+                          "name": "Luz Isla v2.0",
+                          "body": "Versión actual",
+                          "prerelease": false,
+                          "draft": false,
+                          "published_at": "2026-11-23T12:00:00Z",
+                          "html_url": "https://github.com/willljp93/Luz-Isla/releases/tag/v2.0-b2",
+                          "assets": []
+                        }
+                    """.trimIndent()
+                )
+            }
+        }
+        val service = AppUpdateService(prefsRepo, fetcher)
+        val t0 = 1_700_000_000_000L
+
+        // Manual-only (0h) skips network when force = false and nothing cached yet
+        prefsRepo.setUpdateCheckIntervalHours(0)
+        val manualSkipped = service.checkForUpdates(
+            currentVersionName = "2.0",
+            currentVersionCode = 2,
+            force = false,
+            nowMillis = t0
+        )
+        assertTrue(manualSkipped is UpdateCheckResult.SkippedManualOnly)
+        assertEquals(0, calls)
+
+        // Manual trigger (force = true) bypasses manual-only setting and fetches
+        val forced = service.checkForUpdates(
+            currentVersionName = "2.0",
+            currentVersionCode = 2,
+            force = true,
+            nowMillis = t0
+        )
+        assertTrue(forced is UpdateCheckResult.UpToDate)
+        assertEquals(1, calls)
+
+        // Manual-only after cached result returns cached outcome without network call even after 72h
+        val manualCached = service.checkForUpdates(
+            currentVersionName = "2.0",
+            currentVersionCode = 2,
+            force = false,
+            nowMillis = t0 + 72L * 3_600_000L
+        )
+        assertTrue(manualCached is UpdateCheckResult.UpToDate)
+        assertEquals(1, calls)
+
+        // 24h interval: 13h elapsed uses cache; 25h elapsed triggers network refresh
+        prefsRepo.setUpdateCheckIntervalHours(24)
+        service.checkForUpdates(
+            currentVersionName = "2.0",
+            currentVersionCode = 2,
+            force = false,
+            nowMillis = t0 + 13L * 3_600_000L
+        )
+        assertEquals(1, calls)
+
+        service.checkForUpdates(
+            currentVersionName = "2.0",
+            currentVersionCode = 2,
+            force = false,
+            nowMillis = t0 + 25L * 3_600_000L
+        )
+        assertEquals(2, calls)
+
+        // 48h interval: 30h since last check uses cache; 49h refreshes
+        prefsRepo.setUpdateCheckIntervalHours(48)
+        val t2 = t0 + 25L * 3_600_000L
+        service.checkForUpdates(
+            currentVersionName = "2.0",
+            currentVersionCode = 2,
+            force = false,
+            nowMillis = t2 + 30L * 3_600_000L
+        )
+        assertEquals(2, calls)
+
+        service.checkForUpdates(
+            currentVersionName = "2.0",
+            currentVersionCode = 2,
+            force = false,
+            nowMillis = t2 + 49L * 3_600_000L
+        )
+        assertEquals(3, calls)
+    }
 }

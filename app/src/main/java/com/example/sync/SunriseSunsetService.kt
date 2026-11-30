@@ -136,7 +136,7 @@ class SunriseSunsetService(
                 sunsetMinutes = parsed.sunsetMinutes,
                 rawJson = parsed.rawJson,
                 syncEpochMillis = System.currentTimeMillis(),
-                enableAutoMode = true,
+                enableAutoMode = prefs.autoSolarSyncEnabled,
                 statusMessage = "Sincronizado Nueva Gerona (${parsed.dateStr})"
             )
 
@@ -164,12 +164,7 @@ class SunriseSunsetService(
                 "Sin conexión; usando horas locales configuradas"
             }
 
-            if (force) {
-                // Re-enable auto mode if user explicitly pressed Sync Now, without wiping stored fallback hours
-                prefsRepo.setAutoSolarSyncEnabled(true, statusMessage = reason)
-            } else {
-                prefsRepo.recordSolarStatusSilently(reason)
-            }
+            prefsRepo.recordSolarStatusSilently(reason)
 
             SolarSyncOutcome.OfflineFallback(
                 reason = reason,

@@ -7,6 +7,7 @@ import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -44,8 +46,10 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Update
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
@@ -66,13 +70,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -93,9 +99,10 @@ import com.example.ui.components.PreferenceInsetDivider
 import com.example.ui.components.PreferenceSectionHeader
 import com.example.ui.components.PreferenceSwitchRow
 import com.example.ui.theme.LocalElectricStatusColors
+import java.time.LocalDate
 import java.time.ZoneId
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 fun LazyListScope.dataSyncDetailItems(
     state: SettingsUiState,
     activeZone: ZoneId,
@@ -106,7 +113,11 @@ fun LazyListScope.dataSyncDetailItems(
     syncIntervalHours: Int,
     onSyncIntervalChange: (Int) -> Unit,
     onSaveSyncSettings: () -> Unit,
-    onTriggerManualSync: () -> Unit
+    onTriggerManualSync: () -> Unit,
+    onSetAutoSolarSync: (Boolean) -> Unit,
+    onOpenDayNightDialog: () -> Unit,
+    onSyncSolarNow: () -> Unit,
+    onOpenSolarAttribution: () -> Unit
 ) {
     val p = state.prefs
 
@@ -115,7 +126,7 @@ fun LazyListScope.dataSyncDetailItems(
             PreferenceSectionHeader("Sincronización por URL (HTTPS)")
             PreferenceGroupCard {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.padding(16.dp)
                 ) {
                     OutlinedTextField(
@@ -160,7 +171,8 @@ fun LazyListScope.dataSyncDetailItems(
 
                 PreferenceSwitchRow(
                     title = "Sincronización automática de URL",
-                    subtitle = "Descarga actualizaciones de horarios en segundo plano según la frecuencia",
+                    subtitle = "Descarga actualizaciones de horarios según la frecuencia elegida",
+                    icon = Icons.Filled.CloudSync,
                     checked = autoSyncEnabled,
                     onCheckedChange = onAutoSyncChange
                 )
@@ -228,6 +240,35 @@ fun LazyListScope.dataSyncDetailItems(
                         }
                     }
 
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        val lastSyncStr = if (p.lastSyncEpochMillis > 0L) {
+                            val remoteVerLabel = AppVersionConfig.formatConfigVersionDisplay(
+                                numericVersion = p.lastRemoteConfigVersion,
+                                versionName = p.lastRemoteConfigVersionName,
+                                fallbackTimestampMillis = p.lastSyncEpochMillis
+                            )
+                            "Última descarga: ${ScheduleEngine.formatDateTimeReadable(p.lastSyncEpochMillis, p.use24HourFormat, activeZone)} • v$remoteVerLabel"
+                        } else {
+                            "Sin descargas HTTPS recientes"
+                        }
+                        Text(
+                            text = lastSyncStr,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "Versión aplicada: v${p.activeConfigVersionName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = p.lastSyncStatus,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
                     SettingsResponsiveButtonPair(
                         first = { btnMod ->
                             OutlinedButton(
@@ -257,22 +298,179 @@ fun LazyListScope.dataSyncDetailItems(
                             }
                         }
                     )
+                }
+            }
+        }
+    }
 
-                    val lastSyncStr = if (p.lastSyncEpochMillis > 0L) {
-                        val remoteVerLabel = AppVersionConfig.formatConfigVersionDisplay(
-                            numericVersion = p.lastRemoteConfigVersion,
-                            versionName = p.lastRemoteConfigVersionName,
-                            fallbackTimestampMillis = p.lastSyncEpochMillis
-                        )
-                        "Última descarga: ${ScheduleEngine.formatDateTimeReadable(p.lastSyncEpochMillis, p.use24HourFormat, activeZone)} • v$remoteVerLabel"
+    item(key = "sync_solar_section") {
+        val statusColors = LocalElectricStatusColors.current
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PreferenceSectionHeader("Horarios solares")
+            PreferenceGroupCard {
+                PreferenceSwitchRow(
+                    title = "Actualizar horarios solares automáticamente",
+                    subtitle = if (p.autoSolarSyncEnabled) {
+                        "Consulta una vez al día los datos de Nueva Gerona y los guarda en caché"
                     } else {
-                        "Sin descargas recientes"
+                        "Modo manual activo: conserva tus horarios configurados"
+                    },
+                    icon = Icons.Filled.WbTwilight,
+                    checked = p.autoSolarSyncEnabled,
+                    onCheckedChange = onSetAutoSolarSync,
+                    modifier = Modifier.testTag("settings_solar_auto_switch")
+                )
+
+                PreferenceInsetDivider()
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier
+                        .padding(16.dp)
+                        .testTag("settings_solar_sync_card")
+                ) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Amanecer y atardecer",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.align(Alignment.CenterVertically)
+                        )
+                        val solarOffline = p.solarLastStatus.contains("sin conexión", ignoreCase = true)
+                        val (solarBadgeLabel, solarBadgeBg, solarBadgeFg, solarBadgeIcon) = when {
+                            solarOffline -> Quad(
+                                "Sin conexión",
+                                MaterialTheme.colorScheme.errorContainer,
+                                MaterialTheme.colorScheme.onErrorContainer,
+                                Icons.Filled.CloudOff
+                            )
+                            p.autoSolarSyncEnabled -> Quad(
+                                "Automático",
+                                statusColors.serviceContainer,
+                                statusColors.onServiceContainer,
+                                Icons.Filled.CheckCircle
+                            )
+                            else -> Quad(
+                                "Manual",
+                                MaterialTheme.colorScheme.secondaryContainer,
+                                MaterialTheme.colorScheme.onSecondaryContainer,
+                                Icons.Filled.Tune
+                            )
+                        }
+                        SourceSemanticBadge(
+                            label = solarBadgeLabel,
+                            icon = solarBadgeIcon,
+                            containerColor = solarBadgeBg,
+                            contentColor = solarBadgeFg,
+                            modifier = Modifier
+                                .align(Alignment.CenterVertically)
+                                .testTag("settings_solar_mode_badge")
+                        )
                     }
+
+                    val sunriseStr = ScheduleEngine.formatMinuteOfDay(p.sunriseMinutes, p.use24HourFormat)
+                    val sunsetStr = ScheduleEngine.formatMinuteOfDay(p.sunsetMinutes, p.use24HourFormat)
                     Text(
-                        text = "$lastSyncStr\n${p.lastSyncStatus}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "Alba $sunriseStr · Ocaso $sunsetStr",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.testTag("settings_solar_times_summary")
                     )
+
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            text = if (p.solarCachedDate.isNotBlank()) {
+                                "Fecha en caché: ${p.solarCachedDate}"
+                            } else {
+                                "Caché diario: valores locales predeterminados"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (p.solarLastSyncEpochMillis > 0L) {
+                            Text(
+                                text = "Última sincronización: ${ScheduleEngine.formatDateTimeReadable(p.solarLastSyncEpochMillis, p.use24HourFormat, activeZone)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            text = p.solarLastStatus,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "Los horarios solares se descargan como máximo una vez al día para tu zona horaria y se reutilizan desde caché sin consultas repetidas.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                        )
+                    }
+
+                    SettingsResponsiveButtonPair(
+                        first = { btnMod ->
+                            OutlinedButton(
+                                onClick = onOpenDayNightDialog,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = btnMod
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("settings_day_night_config_button")
+                            ) {
+                                Text("Configurar", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        },
+                        second = { btnMod ->
+                            Button(
+                                onClick = onSyncSolarNow,
+                                enabled = !state.isSolarSyncing,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = btnMod
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("settings_solar_sync_now_button")
+                            ) {
+                                if (state.isSolarSyncing) {
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Icon(Icons.Filled.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
+                                }
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (state.isSolarSyncing) "Actualizando…" else "Actualizar ahora",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable(onClick = onOpenSolarAttribution)
+                            .padding(horizontal = 4.dp, vertical = 8.dp)
+                            .testTag("settings_solar_attribution_link")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                            contentDescription = "Abrir sunrisesunset.io",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = "Horarios solares de Nueva Gerona por sunrisesunset.io",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            textDecoration = TextDecoration.Underline
+                        )
+                    }
                 }
             }
         }
@@ -389,7 +587,8 @@ fun LazyListScope.notificationsDetailItems(
     state: SettingsUiState,
     context: Context,
     notifPermLauncher: ManagedActivityResultLauncher<String, Boolean>,
-    onUpdateNotificationPrefs: (Boolean, Boolean, Boolean, Boolean, Int, Boolean) -> Unit
+    onUpdateNotificationPrefs: (Boolean, Boolean, Boolean, Boolean, Int, Boolean) -> Unit,
+    onSetNotifyAppUpdates: (Boolean) -> Unit
 ) {
     val p = state.prefs
 
@@ -451,6 +650,34 @@ fun LazyListScope.notificationsDetailItems(
                     icon = Icons.Filled.Star,
                     checked = p.notifyFavoritesOnly,
                     onCheckedChange = { ensurePermAndSave(favOnly = it) }
+                )
+            }
+        }
+    }
+
+    item(key = "notifications_app_updates_group") {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PreferenceSectionHeader("Actualizaciones de la app")
+            PreferenceGroupCard {
+                PreferenceSwitchRow(
+                    title = "Notificaciones de nueva versión",
+                    subtitle = if (p.notifyAppUpdates) {
+                        "Avisa por notificación y en Inicio cuando haya una nueva versión en GitHub"
+                    } else {
+                        "Desactivadas: no recibirás notificaciones ni avisos automáticos de nuevas versiones"
+                    },
+                    icon = Icons.Filled.SystemUpdate,
+                    checked = p.notifyAppUpdates,
+                    onCheckedChange = { enabled ->
+                        if (enabled &&
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            !ScheduleNotificationManager.hasNotificationPermission(context)
+                        ) {
+                            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                        onSetNotifyAppUpdates(enabled)
+                    },
+                    modifier = Modifier.testTag("settings_notify_app_updates_switch")
                 )
             }
         }
@@ -599,10 +826,11 @@ fun LazyListScope.notificationsDetailItems(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 fun LazyListScope.updatesDetailItems(
     state: SettingsUiState,
     activeZone: ZoneId,
+    onSetUpdateCheckInterval: (Int) -> Unit,
     onCheckUpdatesNow: () -> Unit,
     onSetDirectUpdateDownload: (Boolean) -> Unit,
     onDownloadApkDirect: (String, String) -> Unit,
@@ -611,166 +839,185 @@ fun LazyListScope.updatesDetailItems(
     val p = state.prefs
 
     item(key = "updates_main_group") {
+        val statusColors = LocalElectricStatusColors.current
         val supportedAbis = remember { Build.SUPPORTED_ABIS?.toList().orEmpty() }
         val primaryAbiTag = remember(supportedAbis) { AppUpdateService.detectDeviceAbiTag(supportedAbis) }
         val compatibleAbis = remember(supportedAbis) { AppUpdateService.compatibleAbiTagsForDevice(supportedAbis) }
         val secondaryAbis = remember(compatibleAbis, primaryAbiTag) { compatibleAbis.filterNot { it == primaryAbiTag } }
+
+        val normalizedFoundVersion = AppUpdateService.normalizeVersionLabel(p.latestKnownTag)
+        val isOfflineUpdate = p.latestKnownStatus.contains("Sin conexión", ignoreCase = true) ||
+            p.latestKnownStatus.contains("No se pudo", ignoreCase = true)
+        val isUnchecked = !state.updateAvailable && !isOfflineUpdate &&
+            p.lastUpdateCheckEpochMillis == 0L && p.latestKnownTag.isBlank()
+
+        val (statusLabel, badgeBg, badgeFg, statusIcon) = when {
+            state.updateAvailable -> Quad(
+                "Disponible $normalizedFoundVersion",
+                MaterialTheme.colorScheme.primaryContainer,
+                MaterialTheme.colorScheme.onPrimaryContainer,
+                Icons.Filled.SystemUpdate
+            )
+            isOfflineUpdate -> Quad(
+                "Sin conexión",
+                MaterialTheme.colorScheme.errorContainer,
+                MaterialTheme.colorScheme.onErrorContainer,
+                Icons.Filled.CloudOff
+            )
+            isUnchecked -> Quad(
+                "Sin comprobar",
+                MaterialTheme.colorScheme.surfaceContainerHighest,
+                MaterialTheme.colorScheme.onSurfaceVariant,
+                Icons.Filled.Schedule
+            )
+            else -> Quad(
+                "Al día",
+                statusColors.serviceContainer,
+                statusColors.onServiceContainer,
+                Icons.Filled.CheckCircle
+            )
+        }
+
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PreferenceSectionHeader("Actualizaciones de la aplicación")
             PreferenceGroupCard {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.padding(16.dp)
                 ) {
-                    Text(
-                        text = "Versión instalada: v${AppVersionConfig.APP_VERSION_NAME}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        softWrap = true,
-                        modifier = Modifier.testTag("settings_updates_installed_version")
-                    )
-                    Text(
-                        text = "Código interno: ${AppVersionConfig.APP_VERSION_CODE}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    val normalizedFoundVersion = AppUpdateService.normalizeVersionLabel(p.latestKnownTag)
-                    val displayStatus = AppUpdateService.formatUpdateStatusForDisplay(p.latestKnownStatus)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (state.updateAvailable) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerHighest
-                            },
-                            modifier = Modifier.testTag("settings_updates_status_badge")
-                        ) {
-                            Text(
-                                text = if (state.updateAvailable) {
-                                    "Disponible $normalizedFoundVersion"
-                                } else {
-                                    "Al día"
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (state.updateAvailable) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-                        if (displayStatus.isNotBlank()) {
-                            Text(
-                                text = displayStatus,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (state.updateAvailable) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                softWrap = true,
-                                modifier = Modifier.align(Alignment.CenterVertically)
-                            )
-                        }
-                    }
-
-                    // Device CPU architecture recommendation tag
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                        ) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.secondaryContainer,
-                                    modifier = Modifier.testTag("settings_device_abi_tag")
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Memory,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Text(
-                                            text = "Arquitectura: $primaryAbiTag",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-                                }
-                                Text(
-                                    text = "APK sugerida: $primaryAbiTag",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.align(Alignment.CenterVertically)
-                                )
-                            }
-                            Text(
-                                text = if (secondaryAbis.isNotEmpty()) {
-                                    "Descarga e instala la variante $primaryAbiTag (también compatible: ${secondaryAbis.joinToString(", ")})."
-                                } else {
-                                    "Descarga e instala la variante $primaryAbiTag para tu dispositivo."
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                softWrap = true
-                            )
-                        }
-                    }
-
-                    if (p.lastUpdateCheckEpochMillis > 0L) {
+                    // Block A: Installed version (shown once)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "Última comprobación: ${ScheduleEngine.formatDateTimeReadable(p.lastUpdateCheckEpochMillis, p.use24HourFormat, activeZone)}",
+                            text = "Versión instalada: v${AppVersionConfig.APP_VERSION_NAME}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            softWrap = true,
+                            modifier = Modifier.testTag("settings_updates_installed_version")
+                        )
+                        Text(
+                            text = "Código interno: ${AppVersionConfig.APP_VERSION_CODE}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
-                    val cleanReleaseTitle = AppUpdateService.formatReleaseNotesForDisplay(p.latestKnownTitle)
-                    val titleJustRepeatsVersion = cleanReleaseTitle.isBlank() ||
-                        (normalizedFoundVersion.isNotBlank() && cleanReleaseTitle.contains(normalizedFoundVersion, ignoreCase = true)) ||
-                        (p.latestKnownTag.isNotBlank() && cleanReleaseTitle.contains(p.latestKnownTag, ignoreCase = true))
-                    val cleanReleaseNotes = AppUpdateService.formatReleaseNotesForDisplay(p.latestKnownNotes)
-                    if (state.updateAvailable && (cleanReleaseNotes.isNotBlank() || p.latestKnownApkName.isNotBlank())) {
+                    // Block B: Single status badge + last check timestamp + frequency selector
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SourceSemanticBadge(
+                            label = statusLabel,
+                            icon = statusIcon,
+                            containerColor = badgeBg,
+                            contentColor = badgeFg,
+                            modifier = Modifier.testTag("settings_updates_status_badge")
+                        )
+
+                        Text(
+                            text = when {
+                                p.lastUpdateCheckEpochMillis > 0L ->
+                                    "Última comprobación: ${ScheduleEngine.formatDateTimeReadable(p.lastUpdateCheckEpochMillis, p.use24HourFormat, activeZone)}"
+                                isOfflineUpdate ->
+                                    "No se pudo conectar con GitHub Releases"
+                                else ->
+                                    "Todavía no se ha comprobado con GitHub Releases"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        val updateIntervalOptions = listOf(
+                            Triple(12, "Cada 12 h", Icons.Filled.Schedule),
+                            Triple(24, "Cada 24 h", Icons.Filled.Update),
+                            Triple(48, "Cada 48 h", Icons.Filled.History),
+                            Triple(0, "Solo manual", Icons.Filled.Tune)
+                        )
+                        val selectedUpdateInterval = updateIntervalOptions.firstOrNull {
+                            it.first == p.updateCheckIntervalHours
+                        } ?: updateIntervalOptions.first()
+                        var updateIntervalExpanded by remember { mutableStateOf(false) }
+
+                        ExposedDropdownMenuBox(
+                            expanded = updateIntervalExpanded,
+                            onExpandedChange = { updateIntervalExpanded = !updateIntervalExpanded },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            OutlinedTextField(
+                                value = selectedUpdateInterval.second,
+                                onValueChange = {},
+                                readOnly = true,
+                                singleLine = true,
+                                label = { Text("Comprobar automáticamente") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = selectedUpdateInterval.third,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                trailingIcon = {
+                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = updateIntervalExpanded)
+                                },
+                                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                                modifier = Modifier
+                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                    .fillMaxWidth()
+                                    .testTag("settings_updates_interval_dropdown")
+                            )
+                            ExposedDropdownMenu(
+                                expanded = updateIntervalExpanded,
+                                onDismissRequest = { updateIntervalExpanded = false }
+                            ) {
+                                updateIntervalOptions.forEach { (hrs, label, icon) ->
+                                    DropdownMenuItem(
+                                        text = { Text(label) },
+                                        leadingIcon = {
+                                            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        },
+                                        onClick = {
+                                            onSetUpdateCheckInterval(hrs)
+                                            updateIntervalExpanded = false
+                                        },
+                                        modifier = Modifier.testTag("settings_updates_interval_${hrs}h")
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = if (p.updateCheckIntervalHours == 0) {
+                                "Solo buscará nuevas versiones cuando pulses Comprobar ahora."
+                            } else {
+                                "Consulta GitHub Releases al abrir la app si ha transcurrido este intervalo."
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    // Block C: Update available details + concise single ABI recommendation (ONLY when updateAvailable)
+                    if (state.updateAvailable) {
+                        val cleanReleaseTitle = AppUpdateService.formatReleaseNotesForDisplay(p.latestKnownTitle)
+                        val titleJustRepeatsVersion = cleanReleaseTitle.isBlank() ||
+                            (normalizedFoundVersion.isNotBlank() && cleanReleaseTitle.contains(normalizedFoundVersion, ignoreCase = true)) ||
+                            (p.latestKnownTag.isNotBlank() && cleanReleaseTitle.contains(p.latestKnownTag, ignoreCase = true))
+                        val cleanReleaseNotes = AppUpdateService.formatReleaseNotesForDisplay(p.latestKnownNotes)
+                        val detectedVariant = if (p.latestKnownApkName.isNotBlank()) {
+                            AppUpdateService.extractApkVariantTag(p.latestKnownApkName, primaryAbiTag)
+                        } else {
+                            primaryAbiTag
+                        }
+
                         Surface(
                             shape = MaterialTheme.shapes.medium,
                             color = MaterialTheme.colorScheme.surfaceContainer,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("settings_updates_available_panel")
                         ) {
                             Column(
                                 modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
-                                    text = if (titleJustRepeatsVersion) "Novedades de la actualización" else cleanReleaseTitle,
+                                    text = if (titleJustRepeatsVersion) "Novedades de la versión" else cleanReleaseTitle,
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
                                     softWrap = true
@@ -785,18 +1032,34 @@ fun LazyListScope.updatesDetailItems(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                if (p.latestKnownApkName.isNotBlank()) {
-                                    val detectedVariant = AppUpdateService.extractApkVariantTag(p.latestKnownApkName, primaryAbiTag)
-                                    Text(
-                                        text = "Paquete APK compatible: $detectedVariant",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    SourceSemanticBadge(
+                                        label = "APK sugerida: $detectedVariant",
+                                        icon = Icons.Filled.Memory,
+                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier
+                                            .align(Alignment.CenterVertically)
+                                            .testTag("settings_device_abi_tag")
                                     )
+                                    if (secondaryAbis.isNotEmpty()) {
+                                        Text(
+                                            text = "Compatible: ${secondaryAbis.joinToString(", ")}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.align(Alignment.CenterVertically)
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
 
+                    // Block D: Controls
                     val hasDirectApk = state.updateAvailable &&
                         p.latestKnownDownloadUrl.isNotBlank() &&
                         (p.latestKnownApkName.endsWith(".apk", ignoreCase = true) ||
@@ -820,7 +1083,7 @@ fun LazyListScope.updatesDetailItems(
                                 }
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = if (state.isCheckingUpdates) "Buscando…" else "Comprobar",
+                                    text = if (state.isCheckingUpdates) "Buscando…" else "Comprobar ahora",
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -968,33 +1231,16 @@ fun LazyListScope.updatesDetailItems(
 fun LazyListScope.aboutDetailItems(
     state: SettingsUiState,
     activeZone: ZoneId,
-    onSetCheckAllOnAppOpen: (Boolean) -> Unit,
-    onRunUnifiedCheckNow: () -> Unit,
     onRefreshChangelog: () -> Unit = {},
     onOpenExternalUrl: (String) -> Unit = {}
 ) {
     val p = state.prefs
-    val lastTimestamp = p.activeConfigTimestampMillis.takeIf { it > 0L }
+    val lastConfigTimestamp = p.lastSyncEpochMillis.takeIf { it > 0L }
+        ?: p.activeConfigTimestampMillis.takeIf { it > 0L }
         ?: p.lastForecastUpdateEpochMillis.takeIf { it > 0L }
 
-    val jsonStatusDisplay = if (
-        p.lastUnifiedJsonStatus.startsWith("Al día (") &&
-        p.lastUnifiedJsonStatus.contains(p.activeConfigVersionName)
-    ) {
-        "Al día"
-    } else {
-        p.lastUnifiedJsonStatus
-    }
-    val updateStatusDisplay = if (
-        p.lastUnifiedUpdateStatus.startsWith("Al día (") &&
-        p.lastUnifiedUpdateStatus.contains(AppVersionConfig.APP_VERSION_NAME)
-    ) {
-        "Al día"
-    } else {
-        p.lastUnifiedUpdateStatus
-    }
-
     item(key = "about_status_and_brand_card") {
+        val statusColors = LocalElectricStatusColors.current
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PreferenceSectionHeader("Estado de la aplicación")
             PreferenceGroupCard {
@@ -1004,6 +1250,7 @@ fun LazyListScope.aboutDetailItems(
                         .padding(16.dp)
                         .testTag("settings_about_status_card")
                 ) {
+                    // App identity block (without floating Datos badge underneath)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1045,124 +1292,188 @@ fun LazyListScope.aboutDetailItems(
                         }
                     }
 
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.testTag("settings_about_data_version_badge")
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Verified,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Text(
-                                text = "Datos v${p.activeConfigVersionName}",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
 
-                    Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(12.dp)
-                        ) {
-                            Text(
-                                text = "Origen de la configuración",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = p.activeConfigSource,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            if (lastTimestamp != null) {
-                                Text(
-                                    text = "Actualizado: ${ScheduleEngine.formatDateTimeReadable(lastTimestamp, p.use24HourFormat, activeZone)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Text(
-                                text = "Zona horaria aplicada: ${ScheduleEngine.formatReadableZoneTitle(activeZone)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                                modifier = Modifier.padding(vertical = 2.dp)
-                            )
-
-                            Text(
-                                text = "Comprobación unificada",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold
-                            )
-                            UnifiedStatusRow("Configuración JSON", jsonStatusDisplay)
-                            UnifiedStatusRow("Horarios solares", p.lastUnifiedSolarStatus)
-                            UnifiedStatusRow("Actualizaciones de la app", updateStatusDisplay)
-                            if (p.lastUnifiedCheckEpochMillis > 0L) {
-                                Text(
-                                    text = "Última comprobación: ${ScheduleEngine.formatDateTimeReadable(p.lastUnifiedCheckEpochMillis, p.use24HourFormat, activeZone)}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    Button(
-                        onClick = onRunUnifiedCheckNow,
-                        enabled = !state.isCheckingUnified,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                    // Strictly read-only informational summary of the 3 external sources
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp)
-                            .testTag("settings_check_all_now_button")
+                            .testTag("settings_about_sources_panel")
                     ) {
-                        if (state.isCheckingUnified) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                        } else {
-                            Icon(Icons.Filled.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
-                        }
-                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = if (state.isCheckingUnified) "Comprobando todo…" else "Comprobar todo ahora",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            text = "Estado de las fuentes",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        // 1. Configuración JSON comunitaria
+                        val jsonLower = p.lastSyncStatus.lowercase()
+                        val jsonOffline = "error de red" in jsonLower || "sin conexión" in jsonLower || "error http" in jsonLower
+                        val jsonError = !jsonOffline && ("error" in jsonLower || "rechaz" in jsonLower || "inválid" in jsonLower || "incompat" in jsonLower || "excede" in jsonLower || "supera" in jsonLower)
+                        val jsonConciseStatus = when {
+                            jsonOffline -> "Sin conexión (se conservan datos locales)"
+                            jsonError -> p.lastSyncStatus
+                            "ya tienes la versión más reciente" in jsonLower || "al día" in jsonLower -> "Al día"
+                            "actualizado" in jsonLower -> "Actualizado desde HTTPS"
+                            p.lastSyncEpochMillis > 0L -> "Sincronizado"
+                            else -> "Sin descargas HTTPS recientes"
+                        }
+                        SourceSummaryItem(
+                            title = "Configuración JSON",
+                            badges = {
+                                SourceSemanticBadge(
+                                    label = "Datos v${p.activeConfigVersionName}",
+                                    icon = Icons.Filled.Verified,
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.testTag("settings_about_data_version_badge")
+                                )
+                                if (jsonOffline || jsonError) {
+                                    SourceSemanticBadge(
+                                        label = if (jsonOffline) "Sin conexión" else "Error",
+                                        icon = if (jsonOffline) Icons.Filled.CloudOff else Icons.Filled.ErrorOutline,
+                                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                                        contentColor = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                }
+                            },
+                            details = listOfNotNull(
+                                "Origen: ${p.activeConfigSource}",
+                                lastConfigTimestamp?.let {
+                                    "Última descarga: ${ScheduleEngine.formatDateTimeReadable(it, p.use24HourFormat, activeZone)}"
+                                },
+                                "Estado: $jsonConciseStatus",
+                                "Zona horaria: ${ScheduleEngine.formatReadableZoneTitle(activeZone)}"
+                            ),
+                            modifier = Modifier.testTag("settings_about_source_json")
+                        )
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                        // 2. Horarios solares de Nueva Gerona
+                        val todayIso = LocalDate.now(activeZone).toString()
+                        val solarOffline = "sin conexión" in p.solarLastStatus.lowercase()
+                        val hasTodaySolarCache = p.solarCachedDate == todayIso && p.solarCachedRawJson.isNotBlank()
+                        val (solarLabel, solarBg, solarFg, solarIcon) = when {
+                            solarOffline -> Quad(
+                                "Sin conexión",
+                                MaterialTheme.colorScheme.errorContainer,
+                                MaterialTheme.colorScheme.onErrorContainer,
+                                Icons.Filled.CloudOff
+                            )
+                            !p.autoSolarSyncEnabled -> Quad(
+                                "Manual",
+                                MaterialTheme.colorScheme.secondaryContainer,
+                                MaterialTheme.colorScheme.onSecondaryContainer,
+                                Icons.Filled.Tune
+                            )
+                            hasTodaySolarCache -> Quad(
+                                "Caché de hoy",
+                                statusColors.serviceContainer,
+                                statusColors.onServiceContainer,
+                                Icons.Filled.CheckCircle
+                            )
+                            p.solarLastSyncEpochMillis > 0L -> Quad(
+                                "Automático",
+                                MaterialTheme.colorScheme.primaryContainer,
+                                MaterialTheme.colorScheme.onPrimaryContainer,
+                                Icons.Filled.WbTwilight
+                            )
+                            else -> Quad(
+                                "Sin comprobar",
+                                MaterialTheme.colorScheme.surfaceContainerHighest,
+                                MaterialTheme.colorScheme.onSurfaceVariant,
+                                Icons.Filled.Schedule
+                            )
+                        }
+                        val srStr = ScheduleEngine.formatMinuteOfDay(p.sunriseMinutes, p.use24HourFormat)
+                        val ssStr = ScheduleEngine.formatMinuteOfDay(p.sunsetMinutes, p.use24HourFormat)
+                        SourceSummaryItem(
+                            title = "Horarios solares",
+                            badges = {
+                                SourceSemanticBadge(
+                                    label = solarLabel,
+                                    icon = solarIcon,
+                                    containerColor = solarBg,
+                                    contentColor = solarFg
+                                )
+                            },
+                            details = listOfNotNull(
+                                "Alba $srStr · Ocaso $ssStr",
+                                if (p.solarCachedDate.isNotBlank()) {
+                                    "Caché: ${p.solarCachedDate}"
+                                } else {
+                                    "Caché: Valores locales predeterminados"
+                                },
+                                p.solarLastSyncEpochMillis.takeIf { it > 0L }?.let {
+                                    "Última sincronización: ${ScheduleEngine.formatDateTimeReadable(it, p.use24HourFormat, activeZone)}"
+                                }
+                            ),
+                            modifier = Modifier.testTag("settings_about_source_solar")
+                        )
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                        // 3. Actualizaciones de la app
+                        val normalizedRemoteVer = AppUpdateService.normalizeVersionLabel(p.latestKnownTag)
+                        val isUpdateOffline = p.latestKnownStatus.contains("Sin conexión", ignoreCase = true) ||
+                            p.latestKnownStatus.contains("No se pudo", ignoreCase = true)
+                        val isUpdateUnchecked = !state.updateAvailable && !isUpdateOffline &&
+                            p.lastUpdateCheckEpochMillis == 0L && p.latestKnownTag.isBlank()
+                        val (updLabel, updBg, updFg, updIcon) = when {
+                            state.updateAvailable -> Quad(
+                                "Disponible $normalizedRemoteVer",
+                                MaterialTheme.colorScheme.primaryContainer,
+                                MaterialTheme.colorScheme.onPrimaryContainer,
+                                Icons.Filled.SystemUpdate
+                            )
+                            isUpdateOffline -> Quad(
+                                "Sin conexión",
+                                MaterialTheme.colorScheme.errorContainer,
+                                MaterialTheme.colorScheme.onErrorContainer,
+                                Icons.Filled.CloudOff
+                            )
+                            isUpdateUnchecked -> Quad(
+                                "Sin comprobar",
+                                MaterialTheme.colorScheme.surfaceContainerHighest,
+                                MaterialTheme.colorScheme.onSurfaceVariant,
+                                Icons.Filled.Schedule
+                            )
+                            else -> Quad(
+                                "Al día",
+                                statusColors.serviceContainer,
+                                statusColors.onServiceContainer,
+                                Icons.Filled.CheckCircle
+                            )
+                        }
+                        val freqLabel = when (p.updateCheckIntervalHours) {
+                            0 -> "Solo manual"
+                            else -> "Cada ${p.updateCheckIntervalHours} h"
+                        }
+                        SourceSummaryItem(
+                            title = "Actualizaciones de la app",
+                            badges = {
+                                SourceSemanticBadge(
+                                    label = updLabel,
+                                    icon = updIcon,
+                                    containerColor = updBg,
+                                    contentColor = updFg
+                                )
+                            },
+                            details = listOfNotNull(
+                                if (p.lastUpdateCheckEpochMillis > 0L) {
+                                    "Última comprobación: ${ScheduleEngine.formatDateTimeReadable(p.lastUpdateCheckEpochMillis, p.use24HourFormat, activeZone)}"
+                                } else {
+                                    "Sin comprobación reciente"
+                                },
+                                "Frecuencia automática: $freqLabel"
+                            ),
+                            modifier = Modifier.testTag("settings_about_source_updates")
                         )
                     }
                 }
-
-                PreferenceInsetDivider()
-
-                PreferenceSwitchRow(
-                    title = "Comprobar todo al abrir la app",
-                    subtitle = "Verifica configuración JSON, horarios solares y nuevas versiones al iniciar",
-                    icon = Icons.Filled.Sync,
-                    checked = p.checkAllOnAppOpen,
-                    onCheckedChange = onSetCheckAllOnAppOpen,
-                    modifier = Modifier.testTag("settings_check_all_on_open_switch")
-                )
             }
         }
     }
@@ -1468,48 +1779,83 @@ fun LazyListScope.aboutDetailItems(
     }
 }
 
+private data class Quad<A, B, C, D>(
+    val first: A,
+    val second: B,
+    val third: C,
+    val fourth: D
+)
+
 @Composable
-private fun UnifiedStatusRow(title: String, status: String) {
-    val statusColors = LocalElectricStatusColors.current
-    val lower = status.lowercase()
-    val (icon, tint) = when {
-        "error" in lower || "fallo" in lower || "rechaz" in lower || "no se pudo" in lower || "sin conexión" in lower ->
-            Icons.Filled.ErrorOutline to MaterialTheme.colorScheme.error
-        "pendiente" in lower || "sin comprobar" in lower || "desactivad" in lower || "omitid" in lower ->
-            Icons.Filled.Schedule to MaterialTheme.colorScheme.onSurfaceVariant
-        else ->
-            Icons.Filled.CheckCircle to statusColors.onServiceContainer
-    }
-    Column(
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics(mergeDescendants = true) {}
+private fun SourceSemanticBadge(
+    label: String,
+    icon: ImageVector,
+    containerColor: Color,
+    contentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = containerColor,
+        modifier = modifier.semantics(mergeDescendants = true) {}
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.fillMaxWidth()
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(16.dp)
+                tint = contentColor,
+                modifier = Modifier.size(14.dp)
             )
             Text(
-                text = title,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = contentColor,
                 softWrap = true
             )
         }
-        Text(
-            text = status,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            softWrap = true,
-            modifier = Modifier.padding(start = 22.dp)
-        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SourceSummaryItem(
+    title: String,
+    badges: @Composable () -> Unit,
+    details: List<String>,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {}
+    ) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                softWrap = true,
+                modifier = Modifier.align(Alignment.CenterVertically)
+            )
+            badges()
+        }
+        details.forEach { line ->
+            Text(
+                text = line,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                softWrap = true
+            )
+        }
     }
 }

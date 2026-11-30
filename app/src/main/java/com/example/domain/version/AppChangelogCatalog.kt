@@ -25,7 +25,7 @@ data class AppReleaseSummary(
 )
 
 object AppCreditsInfo {
-    const val AUTHOR_HANDLE = "willljp93"
+    const val AUTHOR_HANDLE = "William JP"
     const val PROJECT_NAME = "Luz Isla – Horarios Eléctricos"
     const val GITHUB_URL = "https://github.com/willljp93/Luz-Isla"
     const val TARGET_REGION = "Isla de la Juventud, Cuba"

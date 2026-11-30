@@ -105,8 +105,9 @@ class SolarAndWidgetUiTest {
     fun `preferences default to app-open sync, auto bottom bar, and normalize legacy intervals`() {
         val defaults = UserPreferences()
         assertEquals(0, defaults.syncIntervalHours)
+        assertEquals(12, defaults.updateCheckIntervalHours)
         assertEquals(BottomBarBehavior.AUTO, defaults.bottomBarBehavior)
-        assertTrue(defaults.checkAllOnAppOpen)
+        assertTrue(defaults.autoSolarSyncEnabled)
         assertFalse(defaults.centerTimelineOnNow)
         assertTrue(defaults.autoSyncEnabled)
         assertEquals(HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL, defaults.syncUrl)
@@ -116,5 +117,11 @@ class SolarAndWidgetUiTest {
         assertEquals(0, UserPreferencesRepository.normalizeSyncInterval(0))
         assertEquals(1, UserPreferencesRepository.normalizeSyncInterval(1))
         assertEquals(24, UserPreferencesRepository.normalizeSyncInterval(24))
+
+        assertEquals(0, UserPreferencesRepository.normalizeUpdateCheckInterval(0))
+        assertEquals(12, UserPreferencesRepository.normalizeUpdateCheckInterval(12))
+        assertEquals(24, UserPreferencesRepository.normalizeUpdateCheckInterval(24))
+        assertEquals(48, UserPreferencesRepository.normalizeUpdateCheckInterval(48))
+        assertEquals(12, UserPreferencesRepository.normalizeUpdateCheckInterval(99))
     }
 }
