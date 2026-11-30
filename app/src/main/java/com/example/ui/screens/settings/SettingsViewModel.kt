@@ -19,10 +19,13 @@ import com.example.domain.model.ScheduleSnapshot
 import com.example.domain.model.ScheduledState
 import com.example.domain.model.ThemeMode
 import com.example.domain.model.WidgetCardStyle
+import com.example.domain.version.AppChangelogCatalog
+import com.example.domain.version.AppReleaseSummary
 import com.example.domain.version.AppVersionConfig
 import com.example.notifications.NotificationMonitoringSummary
 import com.example.notifications.ScheduleNotificationManager
 import com.example.sync.AppUpdateService
+import com.example.sync.ChangelogSyncService
 import com.example.sync.DistributionChannel
 import com.example.sync.ForecastSyncWorker
 import com.example.sync.HttpsSyncManager
@@ -84,7 +87,16 @@ data class SettingsUiState(
     val pendingImport: PendingImportReview? = null,
     val pendingModifiedImportWarning: PendingModifiedImportWarning? = null,
     val pendingUpdateAvailable: UpdateCheckResult.UpdateAvailable? = null,
-    val feedbackMessage: String? = null
+    val feedbackMessage: String? = null,
+    val changelogHistory: List<AppReleaseSummary> = AppChangelogCatalog.releaseHistory(),
+    val isChangelogRefreshing: Boolean = false
+)
+
+private data class ExtraSettingsState(
+    val exportBundle: ExportBundle?,
+    val feedbackMessage: String?,
+    val changelogHistory: List<AppReleaseSummary>,
+    val isChangelogRefreshing: Boolean
 )
 
 private data class SettingsSyncFlags(
@@ -132,6 +144,10 @@ class SettingsViewModel(
         SettingsSyncFlags(urlSync, solarSync, updateCheck, unifiedCheck)
     }
 
+    private val changelogHistory = MutableStateFlow<List<AppReleaseSummary>>(AppChangelogCatalog.releaseHistory())
+    private val isChangelogRefreshing = MutableStateFlow(false)
+    private val changelogSyncService = ChangelogSyncService(prefsRepo)
+
     private val importFlow = combine(
         pendingImport,
         pendingModifiedImportWarning,
@@ -140,13 +156,21 @@ class SettingsViewModel(
         Triple(review, modifiedWarning, updateDialog)
     }
 
+    private val extraUiFlow = combine(
+        exportBundle,
+        feedbackMessage,
+        changelogHistory,
+        isChangelogRefreshing
+    ) { export, msg, history, refreshing ->
+        ExtraSettingsState(export, msg, history, refreshing)
+    }
+
     val uiState: StateFlow<SettingsUiState> = combine(
         prefsAndBackupsFlow,
         syncingStateFlow,
-        exportBundle,
         importFlow,
-        feedbackMessage
-    ) { base, syncFlags, export, importState, msg ->
+        extraUiFlow
+    ) { base, syncFlags, importState, extra ->
         val prefs = base.first
         val hasBackup = base.second
         val snapshot: ScheduleSnapshot = base.third
@@ -177,17 +201,42 @@ class SettingsViewModel(
             primaryHomeState = primaryEval?.state,
             primaryHomeLabel = primaryCircuit?.displayTitle().orEmpty(),
             notificationSummary = ScheduleNotificationManager.summarizeMonitoringScope(snapshot, prefs),
-            exportBundle = export,
+            exportBundle = extra.exportBundle,
             pendingImport = importState.first,
             pendingModifiedImportWarning = importState.second,
             pendingUpdateAvailable = importState.third,
-            feedbackMessage = msg
+            feedbackMessage = extra.feedbackMessage,
+            changelogHistory = extra.changelogHistory,
+            isChangelogRefreshing = extra.isChangelogRefreshing
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = SettingsUiState()
     )
+
+    init {
+        viewModelScope.launch {
+            loadChangelog(forceRefresh = false)
+        }
+    }
+
+    fun refreshChangelog() {
+        viewModelScope.launch {
+            loadChangelog(forceRefresh = true)
+        }
+    }
+
+    private suspend fun loadChangelog(forceRefresh: Boolean) {
+        isChangelogRefreshing.value = true
+        try {
+            val list = changelogSyncService.getOrFetchChangelog(forceRefresh)
+            changelogHistory.value = list
+        } catch (_: Exception) {
+        } finally {
+            isChangelogRefreshing.value = false
+        }
+    }
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch {

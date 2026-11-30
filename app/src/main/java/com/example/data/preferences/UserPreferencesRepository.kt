@@ -87,7 +87,9 @@ data class UserPreferences(
     val lastDismissedUpdateTag: String = "",
     val widgetCircuitMap: Map<Int, String> = emptyMap(),
     val widgetCardStyle: WidgetCardStyle = WidgetCardStyle.SYSTEM,
-    val widgetStyleMap: Map<Int, WidgetCardStyle> = emptyMap()
+    val widgetStyleMap: Map<Int, WidgetCardStyle> = emptyMap(),
+    val cachedChangelogMarkdown: String = "",
+    val lastChangelogSyncEpochMillis: Long = 0L
 )
 
 class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
@@ -160,6 +162,8 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         val WIDGET_CIRCUIT_MAP = stringPreferencesKey("widget_circuit_map")
         val WIDGET_CARD_STYLE = stringPreferencesKey("widget_card_style")
         val WIDGET_STYLE_MAP = stringPreferencesKey("widget_style_map")
+        val CACHED_CHANGELOG_MARKDOWN = stringPreferencesKey("cached_changelog_markdown")
+        val LAST_CHANGELOG_SYNC_MILLIS = longPreferencesKey("last_changelog_sync_millis")
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -264,8 +268,17 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
             lastDismissedUpdateTag = prefs[Keys.LAST_DISMISSED_UPDATE_TAG].orEmpty(),
             widgetCircuitMap = parsedWidgetMap,
             widgetCardStyle = parsedGlobalWidgetStyle,
-            widgetStyleMap = parsedWidgetStyleMap
+            widgetStyleMap = parsedWidgetStyleMap,
+            cachedChangelogMarkdown = prefs[Keys.CACHED_CHANGELOG_MARKDOWN].orEmpty(),
+            lastChangelogSyncEpochMillis = prefs[Keys.LAST_CHANGELOG_SYNC_MILLIS] ?: 0L
         )
+    }
+
+    suspend fun saveCachedChangelog(markdown: String, timestamp: Long = System.currentTimeMillis()) {
+        dataStore.edit { prefs ->
+            prefs[Keys.CACHED_CHANGELOG_MARKDOWN] = markdown
+            prefs[Keys.LAST_CHANGELOG_SYNC_MILLIS] = timestamp
+        }
     }
 
     suspend fun getSnapshot(): UserPreferences = preferencesFlow.first()

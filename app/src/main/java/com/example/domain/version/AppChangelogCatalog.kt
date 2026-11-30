@@ -1,5 +1,8 @@
 package com.example.domain.version
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 enum class ChangelogCategory(val label: String) {
     NUEVO("Nuevo"),
     MEJORADO("Mejorado"),
@@ -7,11 +10,13 @@ enum class ChangelogCategory(val label: String) {
     ELIMINADO("Eliminado")
 }
 
+@Serializable
 data class ChangelogCategoryItems(
     val category: ChangelogCategory,
     val items: List<String>
 )
 
+@Serializable
 data class AppReleaseSummary(
     val version: String,
     val dateLabel: String,
@@ -29,19 +34,134 @@ object AppCreditsInfo {
 
 object AppChangelogCatalog {
 
-    fun releaseHistory(currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME): List<AppReleaseSummary> = listOf(
+    const val GITHUB_CHANGELOG_URL = "https://raw.githubusercontent.com/willljp93/Luz-Isla/main/CHANGELOG.md"
+    const val GITHUB_CHANGELOG_JSON_URL = "https://raw.githubusercontent.com/willljp93/Luz-Isla/main/ConfCircuitos/changelog.json"
+
+    fun releaseHistory(currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME): List<AppReleaseSummary> {
+        return bundledReleaseHistory(currentAppVersion)
+    }
+
+    fun parseChangelogMarkdown(
+        markdown: String,
+        currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME
+    ): List<AppReleaseSummary> {
+        if (markdown.isBlank()) return emptyList()
+
+        // Strip HTML comments
+        val clean = markdown.replace(Regex("""<!--.*?-->""", RegexOption.DOT_MATCHES_ALL), "")
+        val sectionRegex = Regex("""(?m)^##\s+\[(.*?)\][^\n]*\n""")
+        val matches = sectionRegex.findAll(clean).toList()
+        if (matches.isEmpty()) return emptyList()
+
+        val results = mutableListOf<AppReleaseSummary>()
+
+        for (i in matches.indices) {
+            val currentMatch = matches[i]
+            val headerLine = currentMatch.value.trim()
+            val rawVersion = currentMatch.groupValues[1].trim()
+
+            if (rawVersion.equals("Unreleased", ignoreCase = true) || rawVersion.isBlank()) {
+                continue
+            }
+
+            val startIndex = currentMatch.range.last + 1
+            val endIndex = if (i + 1 < matches.size) matches[i + 1].range.first else clean.length
+            val block = clean.substring(startIndex, endIndex).trim()
+
+            val dateMatch = Regex("""-\s*([0-9]{4}[-/.][0-9]{1,2}[-/.][0-9]{1,2})""").find(headerLine)
+            val dateLabel = if (dateMatch != null) {
+                val d = dateMatch.groupValues[1].trim()
+                val parts = d.split("-", "/", ".")
+                if (parts.size == 3 && parts[0].length == 4) {
+                    "${parts[2]}/${parts[1]}/${parts[0]}"
+                } else {
+                    d
+                }
+            } else {
+                "Lanzamiento"
+            }
+
+            val versionLabel = if (rawVersion.startsWith("v", ignoreCase = true)) rawVersion else "v$rawVersion"
+
+            val categoryRegex = Regex("""(?m)^###\s+(.*?)$""")
+            val catMatches = categoryRegex.findAll(block).toList()
+            val categoryItemsList = mutableListOf<ChangelogCategoryItems>()
+
+            for (cIdx in catMatches.indices) {
+                val catMatch = catMatches[cIdx]
+                val catName = catMatch.groupValues[1].trim().lowercase()
+                val category = when {
+                    "nuevo" in catName || "agregado" in catName || "añadido" in catName || "novedad" in catName ->
+                        ChangelogCategory.NUEVO
+                    "cambiado" in catName || "mejorado" in catName || "modificado" in catName || "actualizado" in catName ->
+                        ChangelogCategory.MEJORADO
+                    "corregido" in catName || "arreglado" in catName || "reparado" in catName || "fix" in catName ->
+                        ChangelogCategory.ARREGLADO
+                    "eliminado" in catName || "retirado" in catName || "deprecado" in catName || "borrado" in catName ->
+                        ChangelogCategory.ELIMINADO
+                    else -> ChangelogCategory.MEJORADO
+                }
+
+                val cStart = catMatch.range.last + 1
+                val cEnd = if (cIdx + 1 < catMatches.size) catMatches[cIdx + 1].range.first else block.length
+                val catText = block.substring(cStart, cEnd)
+
+                val items = catText.lines()
+                    .map { it.trim() }
+                    .filter { it.startsWith("-") || it.startsWith("*") }
+                    .map { line ->
+                        line.replaceFirst(Regex("""^[-*]\s*"""), "")
+                            .replace(Regex("""^\*\*([^*]+)\*\*:\s*"""), "$1: ")
+                            .replace("**", "")
+                            .replace("`", "")
+                            .trim()
+                    }
+                    .filter { it.isNotBlank() }
+
+                if (items.isNotEmpty()) {
+                    categoryItemsList.add(ChangelogCategoryItems(category, items))
+                }
+            }
+
+            val firstItem = categoryItemsList.firstOrNull()?.items?.firstOrNull().orEmpty()
+            val highlight = if (firstItem.isNotBlank()) {
+                if (firstItem.contains(":")) firstItem.substringBefore(":").trim()
+                else if (firstItem.length > 70) firstItem.take(67) + "..."
+                else firstItem
+            } else {
+                "Actualización de funcionalidades y mejoras"
+            }
+
+            if (categoryItemsList.isNotEmpty()) {
+                results.add(
+                    AppReleaseSummary(
+                        version = versionLabel,
+                        dateLabel = dateLabel,
+                        highlight = highlight,
+                        categories = categoryItemsList
+                    )
+                )
+            }
+        }
+
+        return results
+    }
+
+    fun bundledReleaseHistory(currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME): List<AppReleaseSummary> = listOf(
         AppReleaseSummary(
             version = "v$currentAppVersion",
             dateLabel = "Actual",
-            highlight = "Rediseño integral Material 3, notificaciones de actualización y detalle diario",
+            highlight = "Workflows duales CI/Release y sincronización dinámica del historial de novedades",
             categories = listOf(
                 ChangelogCategoryItems(
                     category = ChangelogCategory.NUEVO,
                     items = listOf(
+                        "Separación de workflows de GitHub Actions: Android CI automático sin releases y Release Oficial manual con incremento de versión.",
+                        "Lectura y sincronización dinámica del historial de novedades directamente desde CHANGELOG.md en GitHub con caché local sin conexión.",
                         "Aviso y notificación local automática al detectar una nueva versión en GitHub Releases con acceso directo a Actualizaciones.",
                         "Descarga directa del APK compatible desde la app (arm64-v8a / armeabi-v7a / universal) con etiqueta de arquitectura detectada.",
                         "Resumen diario de horas totales Con servicio y Sin servicio en Detalle del día y en la hoja de circuito.",
-                        "Sección de créditos del autor e historial resumido de versiones en Acerca de Luz Isla."
+                        "Sección de créditos del autor e historial de novedades categorizado en Acerca de Luz Isla."
                     )
                 ),
                 ChangelogCategoryItems(

@@ -73,6 +73,7 @@ class UnifiedSyncCoordinator(
 
         val update = AppUpdateService(prefsRepo).checkForUpdates(force = isManualTrigger)
         AppUpdateService.notifyIfNewVersionFound(appContext, prefsRepo, update)
+        runCatching { ChangelogSyncService(prefsRepo).getOrFetchChangelog(forceRefresh = isManualTrigger) }
         val updateStatus = when (update) {
             is UpdateCheckResult.UpdateAvailable -> "Disponible ${update.latestTag}"
             is UpdateCheckResult.UpToDate -> "Al día (${update.latestTag})"
