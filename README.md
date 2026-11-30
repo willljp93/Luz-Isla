@@ -1,133 +1,169 @@
-# Luz Isla – Horarios Eléctricos
+# Luz Isla
 
-Aplicación Android nativa, ligera y **100 % funcional sin conexión (offline-first)** para consultar de forma visual, rápida e intuitiva los horarios programados del servicio eléctrico por circuito en la **Isla de la Juventud, Cuba**.
+![Luz Isla](app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png)
 
-> **Aviso de independencia:** Esta es una herramienta comunitaria independiente para consultar y gestionar horarios y reglas programadas. **No** es una aplicación oficial de la Empresa Eléctrica ni realiza mediciones físicas en tiempo real de la red eléctrica.
+**Horarios eléctricos de la Isla de la Juventud, Cuba.**
 
----
+Luz Isla es una aplicación Android *offline-first* para consultar, organizar y administrar horarios eléctricos programados por circuito. Reúne en un solo lugar los estados previstos, calendarios, ciclos rotativos, reglas fijas, excepciones y herramientas para compartir o sincronizar configuraciones.
 
-## Documentación disponible
+<p align="left">
+  <a href="https://github.com/willljp93/Luz-Isla/releases/latest">
+    <img src="https://img.shields.io/github/v/release/willljp93/Luz-Isla?display_name=tag&label=última%20versión" alt="Última versión">
+  </a>
+  <a href="https://github.com/willljp93/Luz-Isla/actions/workflows/android-ci.yml">
+    <img src="https://github.com/willljp93/Luz-Isla/actions/workflows/android-ci.yml/badge.svg?branch=main" alt="Android CI">
+  </a>
+  <a href="https://github.com/willljp93/Luz-Isla/releases">
+    <img src="https://img.shields.io/github/downloads/willljp93/Luz-Isla/total?label=descargas" alt="Descargas">
+  </a>
+  <img src="https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white" alt="Android 7.0 o superior">
+  <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin y Jetpack Compose">
+  <img src="https://img.shields.io/badge/Material%20Design-3-6750A4" alt="Material Design 3">
+</p>
 
-| Documento | Contenido |
-| :--- | :--- |
-| [**Guía de Uso**](./docs/GUIA_DE_USO.md) | Manual paso a paso de todas las pantallas, filtros, rueda 3D, calendario, circuitos, relaciones, excepciones, ajustes y widgets. |
-| [**Funciones y Arquitectura**](./docs/FUNCIONES_Y_ARQUITECTURA.md) | Arquitectura MVVM, motor `ScheduleEngine`, prioridad de reglas, formato JSON (`ConfCircuitos/`), código `LUZ1-`, ciclo solar y compilación CI/CD. |
-| [**Changelog**](./CHANGELOG.md) | Registro detallado de cambios por versión y plantilla lista para futuras versiones. |
-| [**Configuración JSON comunitaria**](./ConfCircuitos/luz_isla_config.json) | Archivo JSON por defecto alojado en `ConfCircuitos/` para sincronización automática desde GitHub. |
-
----
-
-## Tabla de contenidos
-
-1. [Características principales](#características-principales)
-2. [Descarga e instalación (GitHub Releases)](#descarga-e-instalación-github-releases)
-3. [Compatibilidad y requisitos](#compatibilidad-y-requisitos)
-4. [Estructura del repositorio](#estructura-del-repositorio)
-5. [Compilación y firma Release en GitHub Actions](#compilación-y-firma-release-en-github-actions)
-6. [Pruebas unitarias y de integración](#pruebas-unitarias-y-de-integración)
+> **Proyecto independiente y no oficial.** Luz Isla no pertenece a la Empresa Eléctrica, no está afiliada a ella y no mide el estado físico de la red en tiempo real. Los estados y las cuentas regresivas se calculan a partir de horarios y reglas programadas disponibles en la aplicación. Su exactitud depende de que esa información esté actualizada.
 
 ---
 
-## Características principales
+## ¿Qué puedes hacer con Luz Isla?
 
-- **Pantalla de Inicio interactiva**: reloj en vivo en la zona horaria elegida, fecha completa legible en la cabecera, fondo y emblema reactivos al cielo día/noche (`sunrisesunset.io` o manual), resumen general, tarjeta descartable cuando hay una nueva versión disponible, vivienda principal y favoritos destacados al inicio, cuenta regresiva en vivo (**Quedan** cuando hay servicio / **Faltan** cuando no hay servicio), búsqueda rápida y filtros inteligentes que se ocultan cuando no aplican.
-- **Línea de tiempo de 24 horas y Rueda 3D continua**:
-  - Modo clásico (`00:00`–`24:00`) o **centrado en la hora actual** (ventana móvil de 12 h antes y 12 h después con `Ahora` fijo al centro, etiquetas limpias en punto, marcas cada 1 hora y contraste visual al cruzar la medianoche).
-  - Rueda cilíndrica 3D adaptable automáticamente a los modos Claro y Oscuro y sincronizada bidireccionalmente con el selector de fechas, junto con la suma total diaria de horas **Con servicio** y **Sin servicio**.
-- **Calendario completo**: vistas por **Día**, **Semana** (7 días), **Por circuito** (con rueda 3D), **Rotativos** y **Fijos** (con etiquetas de color pulsables para cada circuito), además de filtros por *Favoritos*, *Con servicio*, *Sin servicio*, *Sin info* y *Fijos*.
-- **Gestión avanzada de Circuitos y Programación**:
-  - **Edición de circuitos**: alta/edición de código, nombre personalizado, localidad/comentario, modalidad (`Fijo`, `Rotativo`, `Por fecha`, `Sin prog.`), grupo, favoritos y vivienda principal.
-  - **Programación**: **Ciclos** rotativos con cálculo automático de desfases, **Grupos**, **Horarios Fijos** (`L M X J V S D` y vigencia opcional), **Excepciones** puntuales o por **rango de fechas (Desde / Hasta)**, y **Relaciones** entre circuitos (*Mismo horario*, *Horario inverso*, *Dependiente*, *Personalizada* e *Informativa*).
-- **Sincronización, Acerca de y transferencia**:
-  - Sincronización HTTPS directa desde GitHub (`ConfCircuitos/luz_isla_config.json` por defecto) con respaldo local previo y preservación de favoritos, vivienda principal, nombres y comentarios propios.
-  - Exportación e importación offline en **JSON** o códigos alfanuméricos compactos **`LUZ1-`** (Deflate + Base32 Crockford + SHA-256).
-  - **Acerca de Luz Isla**: unifica el estado de la aplicación, la comprobación unificada (JSON remoto, ciclo solar y GitHub Releases), créditos del autor e **Historial de novedades**.
-- **Notificaciones locales, Widgets e Ícono dinámico**: avisos configurables (Sin antelación, 5, 10, 15, 30 min o 1 hora), notificación local cuando hay nueva versión en GitHub Releases, barra inferior automática o píldora plegable translúcida, widgets de escritorio e ícono dinámico vinculado a *Mi vivienda*.
+### Consultar el estado de los circuitos
+- Ver de un vistazo los circuitos con servicio programado, sin servicio o sin información.
+- Consultar la hora actual, fecha, zona horaria y cuenta regresiva hasta el próximo cambio previsto.
+- Marcar circuitos como favoritos y configurar **Mi vivienda** para destacarla.
+- Buscar por código, nombre personalizado o comentario.
 
----
+### Explorar horarios y calendarios
+- Consultar la programación en las vistas **Diario**, **Semanal**, **Detallado**, **Rotativos** y **Fijos**.
+- Explorar líneas de tiempo y segmentos de servicio durante el día.
+- Navegar entre fechas y consultar la programación de cada circuito.
+- Visualizar grupos y ciclos de rotación.
 
-## Descarga e instalación (GitHub Releases)
+### Administrar la programación
+- Crear y editar circuitos, nombres, comentarios y favoritos.
+- Definir **grupos rotativos** y ciclos con duración de servicio, duración sin servicio, referencia temporal y desfases.
+- Configurar **horarios fijos** por días de la semana y rangos de vigencia.
+- Añadir **excepciones manuales** para fechas concretas o períodos.
+- Establecer relaciones entre circuitos, como mismo horario, horario inverso o dependiente.
 
-Las compilaciones oficiales de este repositorio se distribuyen directamente en [**GitHub Releases**](https://github.com/willljp93/Luz-Isla/releases):
+### Sincronizar, importar y compartir
+- Descargar configuraciones JSON mediante HTTPS.
+- Importar y exportar archivos JSON.
+- Compartir configuraciones mediante códigos compactos **LUZ1**.
+- Crear respaldos locales antes de aplicar importaciones o sincronizaciones.
+- Conservar datos personales como favoritos, Mi vivienda, nombres y comentarios al fusionar configuraciones compatibles.
 
-- `LuzIsla-v<versión>-arm64-v8a.apk` — Recomendado para la gran mayoría de teléfonos Android modernos (64 bits).
-- `LuzIsla-v<versión>-armeabi-v7a.apk` — Para dispositivos ARM más antiguos (32 bits).
-- `LuzIsla-v<versión>-universal.apk` — Compatible con cualquier arquitectura (archivo de mayor tamaño).
-- `LuzIsla-v<versión>-sha256.txt` — Sumas de verificación SHA-256 de los instaladores.
+### Recibir avisos y consultar widgets
+- Configurar notificaciones locales relacionadas con los cambios de servicio programados.
+- Elegir la anticipación de los avisos y si se aplican a todos los circuitos o solo a favoritos.
+- Añadir widgets para consultar un circuito favorito o uno elegido por el usuario.
+- Utilizar el icono dinámico del lanzador asociado al estado programado de Mi vivienda.
 
-> La propia app incluye en **Ajustes → Actualizaciones y descargas** la comprobación automática contra GitHub Releases y abre directamente el APK recomendado para la arquitectura de tu teléfono.
-
----
-
-## Compatibilidad y requisitos
-
-- **Android mínimo**: Android 7.0 Nougat (**API 24**).
-- **SDK objetivo / compilación**: API **36**.
-- **Sin dependencias propietarias de tiendas**: no utiliza Google Play Services, Firebase, anuncios ni permisos invasivos (solo red, notificaciones opcionales y arranque para reprogramar alertas).
-- **Tecnologías**: Kotlin, Jetpack Compose (Material Design 3), MVVM, Coroutines/StateFlow, Room (KSP, esquema v3), DataStore Preferences, WorkManager y `desugar_jdk_libs` para `java.time`.
-
----
-
-## Estructura del repositorio
-
-```text
-.
-├── ConfCircuitos/                      # Configuraciones JSON públicas sincronizables por HTTPS
-│   └── luz_isla_config.json
-├── docs/                               # Documentación completa para usuarios y colaboradores
-│   ├── GUIA_DE_USO.md
-│   └── FUNCIONES_Y_ARQUITECTURA.md
-├── .github/workflows/android-ci.yml    # CI/CD: pruebas, compilación APK y GitHub Release
-├── app/                                # Código fuente Android (Kotlin + Jetpack Compose)
-├── version.properties                  # Fuente de verdad del versionado YYYY.MM.DD.N
-├── CHANGELOG.md                        # Historial de versiones y plantilla de futuros cambios
-└── README.md
-```
+### Personalizar la experiencia
+- Interfaz basada en **Material Design 3**.
+- Tema claro, oscuro o del sistema.
+- Colores dinámicos en dispositivos compatibles.
+- Preferencias de zona horaria y formato de 12 o 24 horas.
+- Pantallas adaptables a diferentes tamaños y resoluciones.
 
 ---
 
-## Compilación y firma Release en GitHub Actions
+## Descargar e instalar
 
-### Requisitos locales
+<a href="https://github.com/willljp93/Luz-Isla/releases/latest">
+  <img src="https://img.shields.io/badge/Descargar_última_versión-2ea44f?style=for-the-badge&logo=android&logoColor=white" alt="Descargar última versión">
+</a>
 
-- JDK 21
-- Android SDK (`compileSdk 36`)
-- Gradle 9.3.1 (en GitHub Actions se configura automáticamente)
+Todas las compilaciones publicadas están en **[GitHub Releases](https://github.com/willljp93/Luz-Isla/releases)**.
 
-### Comandos principales
+En cada versión encontrarás, cuando estén disponibles, estas variantes:
+
+| Archivo | Dispositivo recomendado |
+|---|---|
+| `arm64-v8a.apk` | Teléfonos Android modernos de 64 bits. |
+| `armeabi-v7a.apk` | Dispositivos ARM de 32 bits. |
+| `universal.apk` | Instalador universal para las arquitecturas compatibles. |
+| `sha256.txt` | Checksums para verificar la integridad de los APK. |
+
+**Recomendación:** descarga `arm64-v8a` si tu teléfono es de 64 bits. Si no conoces la arquitectura, utiliza el APK universal.
+
+También puedes consultar nuevas versiones desde **Ajustes → Actualizaciones y descargas** dentro de la aplicación.
+
+## Compatibilidad
+
+- **Android mínimo:** Android 7.0 (API 24).
+- **Arquitecturas publicadas:** ARM de 32 bits (`armeabi-v7a`) y ARM de 64 bits (`arm64-v8a`), además del APK universal.
+- La consulta de la programación guardada y los cálculos locales no requieren conexión permanente.
+- La conexión se utiliza para tareas opcionales como descargar configuraciones, consultar información solar y comprobar nuevas versiones.
+
+## Documentación
+
+| Documento | Descripción |
+|---|---|
+| [Guía de uso](docs/GUIA_DE_USO.md) | Recorrido por Inicio, Calendario, Circuitos, Ajustes, notificaciones y widgets. |
+| [Funciones y arquitectura](docs/FUNCIONES_Y_ARQUITECTURA.md) | Motor de horarios, prioridades de reglas, formatos de intercambio, sincronización y CI/CD. |
+| [Changelog](CHANGELOG.md) | Historial de cambios del proyecto. |
+| [Configuración comunitaria](ConfCircuitos/luz_isla_config.json) | JSON de configuración utilizado como fuente predeterminada de sincronización. |
+| [Todas las versiones](https://github.com/willljp93/Luz-Isla/releases) | APK, checksums y notas de cada publicación. |
+
+## Tecnologías
+
+- **Kotlin** y **Jetpack Compose**.
+- **Material Design 3**.
+- Arquitectura **MVVM** y flujos reactivos con Coroutines / StateFlow.
+- **Room** para persistencia local.
+- **DataStore** para preferencias.
+- **WorkManager** y alarmas para tareas y notificaciones programadas.
+- **Gradle** y **GitHub Actions** para pruebas, compilaciones y publicaciones.
+
+## Compilar desde el código fuente
+
+### Requisitos
+- JDK 21.
+- Android SDK con las plataformas y herramientas requeridas por el proyecto.
+- Gradle Wrapper incluido en el repositorio.
+
+### Comandos
+
+Ejecutar las pruebas unitarias y Robolectric:
 
 ```bash
-# Ejecutar pruebas unitarias y de Robolectric
-gradle :app:testDebugUnitTest
-
-# Compilar APK estándar (Android Studio / pruebas rápidas)
-gradle :app:assembleDebug
-
-# Compilar los 3 APKs por arquitectura (Universal, armeabi-v7a, arm64-v8a)
-gradle :app:assembleDebug -PenableAbiSplits=true
-gradle :app:assembleRelease -PenableAbiSplits=true
+./gradlew :app:testDebugUnitTest
 ```
 
-### Configuración en GitHub (Firma Release e ID de paquete)
+Compilar APK de depuración:
 
-El flujo `.github/workflows/android-ci.yml` soporta:
+```bash
+./gradlew :app:assembleDebug
+```
 
-1. **Secrets** (**Settings → Secrets and variables → Actions → Secrets**):
-   - `KEYSTORE_BASE64`: archivo `.jks` (con alias `upload`) codificado en Base64 en una sola línea.
-   - `STORE_PASSWORD`: contraseña del almacén de llaves.
-   - `KEY_PASSWORD`: contraseña de la llave privada.
-   *(Si alguno falta, CI compila en modo `debug` como respaldo).*
-2. **Variables** (**Settings → Secrets and variables → Actions → Variables**):
-   - `CUSTOM_APP_ID`: *(opcional)* ID de paquete personalizado para los APK compilados en GitHub (por ejemplo `com.threeare.luzisla`). Cada segmento separado por puntos debe comenzar con una letra.
+Compilar APK Release:
+
+```bash
+./gradlew :app:assembleRelease
+```
+
+Generar APK separados por arquitectura (si se desea utilizar la configuración de ABI splits):
+
+```bash
+./gradlew :app:assembleRelease -PenableAbiSplits=true
+```
+
+El workflow de GitHub Actions automatiza las pruebas, la compilación, la comprobación de los metadatos internos de los APK y la publicación de Releases.
+
+## Reportar problemas o sugerir mejoras
+
+¿Encontraste un error, una diferencia en un horario o tienes una idea para mejorar Luz Isla?
+
+- [Reportar un problema](https://github.com/willljp93/Luz-Isla/issues/new)
+- [Consultar problemas existentes](https://github.com/willljp93/Luz-Isla/issues)
+- [Proponer cambios mediante Pull Request](https://github.com/willljp93/Luz-Isla/pulls)
+
+Al reportar una diferencia de programación, incluye el circuito, la fecha y la regla o configuración utilizada. No incluyas información personal sensible.
 
 ---
 
-## Pruebas unitarias y de integración
-
-Las pruebas se ejecutan en JVM mediante Robolectric sin necesidad de emulador ni ADB:
-
-```bash
-gradle :app:testDebugUnitTest
-```
-
-Incluye cobertura para `ScheduleEngineTest`, `TransferCodecTest`, `TimelineAxisTicksTest`, `AppUpdateServiceTest`, `SunriseSunsetServiceTest`, `SolarAndWidgetUiTest` y `ExampleRobolectricTest`.
+<p align="center">
+  <b>Luz Isla</b><br>
+  Una forma más clara de consultar los horarios eléctricos programados de la Isla de la Juventud.
+</p>
