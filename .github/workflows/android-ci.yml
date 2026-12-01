@@ -115,7 +115,7 @@ jobs:
             fi
             echo "app_id=${CUSTOM_APP_ID}" >> "$GITHUB_OUTPUT"
           else
-            echo "app_id=com.aistudio.luzisla.ijvapp" >> "$GITHUB_OUTPUT"
+            echo "app_id=com.threeare.luzisla" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Run Unit & Robolectric Tests

@@ -88,22 +88,18 @@ val resolvedVersionCode = if (overrideVersionCodeRaw != null) {
   expectedOverrideCode ?: defaultVersionCode
 }
 
-val resolvedApplicationId = project.findProperty("overrideApplicationId")
-  ?.toString()
-  ?.trim()
-  ?.takeIf { it.isNotEmpty() }
-  ?: "com.aistudio.luzisla.ijvapp"
-
-if (!Regex("""^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$""").matches(resolvedApplicationId)) {
-  throw GradleException("overrideApplicationId '$resolvedApplicationId' no es un ID de paquete Android válido.")
-}
-
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = resolvedApplicationId
+    applicationId = "com.threeare.luzisla"
+    project.findProperty("overrideApplicationId")?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { overrideId ->
+      if (!Regex("""^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$""").matches(overrideId)) {
+        throw GradleException("overrideApplicationId '$overrideId' no es un ID de paquete Android válido.")
+      }
+      applicationId = overrideId
+    }
     minSdk = 24
     targetSdk = 36
     versionCode = resolvedVersionCode
