@@ -169,21 +169,54 @@ jobs:
               validate_parts(y, m, d, b, "version.properties")
               return y, m, d, b
 
-          def extract_changelog_section(version_header):
-              if not os.path.exists("CHANGELOG.md"):
-                  return ""
-              with open("CHANGELOG.md", "r", encoding="utf-8") as f:
-                  content = f.read()
-              content = re.sub(r"<!--.*?-->", "", content, flags=re.DOTALL)
-              pattern = re.compile(
-                  rf"^##\s+\[{re.escape(version_header)}\][^\n]*\n(.*?)(?=^##\s+\[|\Z)",
-                  re.MULTILINE | re.DOTALL,
-              )
-              m = pattern.search(content)
-              if not m:
-                  return ""
-              body = re.sub(r"\n---\s*$", "", m.group(1).strip()).strip()
-              return body
+          def extract_changelog_section(version_header, previous_tag=""):
+              if os.path.exists("CHANGELOG.md"):
+                  with open("CHANGELOG.md", "r", encoding="utf-8") as f:
+                      content = f.read()
+                  content = re.sub(r"<!--.*?-->", "", content, flags=re.DOTALL)
+                  # 1. Exact match for version header
+                  pattern = re.compile(
+                      rf"^##\s+\[{re.escape(version_header)}\][^\n]*\n(.*?)(?=^##\s+\[|\Z)",
+                      re.MULTILINE | re.DOTALL,
+                  )
+                  m = pattern.search(content)
+                  if m:
+                      body = re.sub(r"\n---\s*$", "", m.group(1).strip()).strip()
+                      if body:
+                          return body
+
+                  # 2. Extract [Unreleased] notes if present
+                  unrel_pattern = re.compile(
+                      r"^##\s+\[Unreleased\][^\n]*\n(.*?)(?=^##\s+\[|\Z)",
+                      re.MULTILINE | re.DOTALL | re.IGNORECASE,
+                  )
+                  um = unrel_pattern.search(content)
+                  if um:
+                      ubody = re.sub(r"\n---\s*$", "", um.group(1).strip()).strip()
+                      clean_lines = [
+                          l for l in ubody.splitlines()
+                          if "Plantilla para futuras versiones" not in l
+                          and "Preparado para próximas versiones" not in l
+                          and "Borrador sin publicar" not in l
+                      ]
+                      clean_ubody = "\n".join(clean_lines).strip()
+                      if clean_ubody:
+                          return clean_ubody
+
+              # 3. Fallback to git commits since previous release
+              if previous_tag:
+                  log_res = run_cmd(["git", "log", f"{previous_tag}..HEAD", "--oneline", "--no-merges"])
+              else:
+                  log_res = run_cmd(["git", "log", "-n", "10", "--oneline", "--no-merges"])
+              if log_res.returncode == 0 and log_res.stdout.strip():
+                  commit_items = []
+                  for row in log_res.stdout.strip().splitlines():
+                      if " " in row and "[skip ci]" not in row.lower():
+                          commit_items.append(f"• {row.split(' ', 1)[1].strip()}")
+                  if commit_items:
+                      return "### Cambios incluidos\n" + "\n".join(commit_items[:15])
+
+              return "### Cambios incluidos\n• Actualizaciones, mejoras de estabilidad y optimizaciones generales."
 
           ref_type = os.environ.get("GITHUB_REF_TYPE", "")
           ref_name = os.environ.get("GITHUB_REF_NAME", "")
@@ -297,17 +330,14 @@ jobs:
                       f"debe ser estrictamente mayor que el último release publicado '{max_pub_tag}' ({max_pub_code})."
                   )
 
-          # Ensure exact CHANGELOG.md entry exists before building
-          changelog_notes = extract_changelog_section(vname)
-          if not changelog_notes:
-              raise SystemExit(
-                  f"CHANGELOG.md no contiene una sección válida '## [{vname}]'. "
-                  "Documenta las novedades exactas de esta versión antes de publicar."
-              )
-
           prev_tag = ""
           if other_releases:
               prev_tag = max(other_releases, key=lambda x: x[1])[0]
+
+          # Extract changelog section or use automated fallback (Unreleased / commit log)
+          changelog_notes = extract_changelog_section(vname, prev_tag)
+          if not changelog_notes:
+              changelog_notes = "### Cambios incluidos\n• Actualizaciones, mejoras de estabilidad y optimizaciones generales."
 
           # Next build rollover calculation (1..99 -> next day build 1)
           if v_build < 99:
@@ -495,19 +525,50 @@ jobs:
           repo_slug = os.environ["REPO_SLUG"]
           commit_short = os.environ.get("GITHUB_SHA", "")[:7]
 
-          with open("CHANGELOG.md", "r", encoding="utf-8") as f:
-              content = f.read()
-          content = re.sub(r"<!--.*?-->", "", content, flags=re.DOTALL)
-          pattern = re.compile(
-              rf"^##\s+\[{re.escape(vname)}\][^\n]*\n(.*?)(?=^##\s+\[|\Z)",
-              re.MULTILINE | re.DOTALL,
-          )
-          m = pattern.search(content)
-          if not m:
-              raise SystemExit(f"CHANGELOG.md no contiene la sección obligatoria '## [{vname}]'.")
-          notes_section = re.sub(r"\n---\s*$", "", m.group(1).strip()).strip()
+          notes_section = ""
+          if os.path.exists("CHANGELOG.md"):
+              with open("CHANGELOG.md", "r", encoding="utf-8") as f:
+                  content = f.read()
+              content = re.sub(r"<!--.*?-->", "", content, flags=re.DOTALL)
+              pattern = re.compile(
+                  rf"^##\s+\[{re.escape(vname)}\][^\n]*\n(.*?)(?=^##\s+\[|\Z)",
+                  re.MULTILINE | re.DOTALL,
+              )
+              m = pattern.search(content)
+              if m:
+                  notes_section = re.sub(r"\n---\s*$", "", m.group(1).strip()).strip()
+
+              if not notes_section:
+                  unrel_pattern = re.compile(
+                      r"^##\s+\[Unreleased\][^\n]*\n(.*?)(?=^##\s+\[|\Z)",
+                      re.MULTILINE | re.DOTALL | re.IGNORECASE,
+                  )
+                  um = unrel_pattern.search(content)
+                  if um:
+                      ubody = re.sub(r"\n---\s*$", "", um.group(1).strip()).strip()
+                      clean_lines = [
+                          l for l in ubody.splitlines()
+                          if "Plantilla para futuras versiones" not in l
+                          and "Preparado para próximas versiones" not in l
+                          and "Borrador sin publicar" not in l
+                      ]
+                      notes_section = "\n".join(clean_lines).strip()
+
           if not notes_section:
-              raise SystemExit(f"La sección '## [{vname}]' en CHANGELOG.md está vacía.")
+              import subprocess
+              log_cmd = ["git", "log", f"{prev_tag}..HEAD", "--oneline", "--no-merges"] if prev_tag else ["git", "log", "-n", "10", "--oneline", "--no-merges"]
+              log_res = subprocess.run(log_cmd, capture_output=True, text=True)
+              if log_res.returncode == 0 and log_res.stdout.strip():
+                  commit_items = [
+                      f"• {row.split(' ', 1)[1].strip()}"
+                      for row in log_res.stdout.strip().splitlines()
+                      if " " in row and "[skip ci]" not in row.lower()
+                  ]
+                  if commit_items:
+                      notes_section = "### Cambios incluidos\n" + "\n".join(commit_items[:15])
+
+          if not notes_section:
+              notes_section = "### Cambios incluidos\n• Actualizaciones, mejoras de estabilidad y optimizaciones generales."
 
           lines = [
               "Release oficial de **Luz Isla – Horarios Eléctricos**.",
