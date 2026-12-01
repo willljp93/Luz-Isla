@@ -29,6 +29,17 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 
 ---
 
+## [2026.12.01.3] - 2026-12-01 (`Build 26120103`)
+
+### Agregado
+- **Canales oficiales en Ajustes y documentación**: accesos directos validados y operativos para **Telegram** (`https://t.me/Luz_Isla`) y **WhatsApp** dentro de *Actualizaciones y descargas*.
+
+### Corregido
+- **Manejo resiliente de Pull Requests en Release oficial**: el workflow `.github/workflows/release.yml` ahora maneja de forma no bloqueante la restricción de permisos de GitHub Actions para crear Pull Requests, generando un resumen informativo con el enlace de apertura manual en 1 clic en lugar de marcar como fallido un Release ya publicado.
+- **Compatibilidad con Build-Tools 37.0.0**: verificación continua de firmas APK y certificados X.509 en CI y Release con respaldo de extracción binaria directa.
+
+---
+
 ## [2026.12.01.2] - 2026-12-01 (`Build 26120102`)
 
 ### Agregado

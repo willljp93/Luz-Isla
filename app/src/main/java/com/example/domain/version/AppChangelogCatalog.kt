@@ -152,6 +152,26 @@ object AppChangelogCatalog {
         AppReleaseSummary(
             version = "v$currentAppVersion",
             dateLabel = "Actual",
+            highlight = "Manejo resiliente de Pull Requests y verificación robusta de firmas APK",
+            categories = listOf(
+                ChangelogCategoryItems(
+                    category = ChangelogCategory.NUEVO,
+                    items = listOf(
+                        "Activados y verificados los canales oficiales de Telegram (t.me/Luz_Isla) y WhatsApp en Ajustes y documentación."
+                    )
+                ),
+                ChangelogCategoryItems(
+                    category = ChangelogCategory.ARREGLADO,
+                    items = listOf(
+                        "Manejo no bloqueante de permisos de Pull Request en el workflow de Release oficial con enlace manual en 1 clic.",
+                        "Compatibilidad completa de verificación de firmas con Android SDK Build-Tools 37.0.0."
+                    )
+                )
+            )
+        ),
+        AppReleaseSummary(
+            version = "v2026.12.01.2",
+            dateLabel = "01/12/2026",
             highlight = "Canales oficiales en Telegram y WhatsApp y verificación APK reforzada",
             categories = listOf(
                 ChangelogCategoryItems(
