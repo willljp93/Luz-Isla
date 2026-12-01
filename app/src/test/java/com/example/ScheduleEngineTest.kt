@@ -350,6 +350,62 @@ class ScheduleEngineTest {
         assertTrue(readableHavana.contains("La Habana"))
         assertTrue(readableHavana.contains("GMT-5"))
     }
+
+    @Test
+    fun `centered window bounds truncate sub-minute seconds so period totals always sum to 24h`() {
+        val nov22 = LocalDate.of(2026, 11, 22)
+        val dec1 = LocalDate.of(2026, 12, 1)
+        val groupG4 = ScheduleGroup(
+            id = "g4",
+            name = "G4",
+            serviceDurationMinutes = 240,
+            outageDurationMinutes = 720,
+            referenceEpochMillis = havanaMillis(nov22, 12, 0),
+            phaseOffsetMinutes = 720
+        )
+        val groupG2 = ScheduleGroup(
+            id = "g2",
+            name = "G2",
+            serviceDurationMinutes = 240,
+            outageDurationMinutes = 720,
+            referenceEpochMillis = havanaMillis(nov22, 16, 0),
+            phaseOffsetMinutes = 240
+        )
+        val a210 = Circuit("A210", groupId = "g4", scheduleType = ScheduleType.ROTATING)
+        val a060 = Circuit("A060", groupId = "g2", scheduleType = ScheduleType.ROTATING)
+        val snapshot = ScheduleSnapshot(listOf(a210, a060), listOf(groupG4, groupG2), emptyList(), emptyList(), emptyList(), emptyList())
+
+        // Exact timestamps from bug screenshots: 04:33:52.722 and 04:34:36.139
+        listOf(
+            a210 to (havanaMillis(dec1, 4, 33) + 52_722L),
+            a060 to (havanaMillis(dec1, 4, 34) + 36_139L)
+        ).forEach { (circuit, nowWithSeconds) ->
+            val (wStart, wEnd) = ScheduleEngine.centeredWindowBounds(nowWithSeconds)
+            assertEquals(0L, wStart % ScheduleEngine.MILLIS_PER_MINUTE)
+            assertEquals(0L, wEnd % ScheduleEngine.MILLIS_PER_MINUTE)
+            assertEquals(24L * 60L * ScheduleEngine.MILLIS_PER_MINUTE, wEnd - wStart)
+
+            val segs = ScheduleEngine.getTimelineForRange(circuit.code, snapshot, wStart, wEnd)
+            val summary = ScheduleEngine.summarizeTimelineDurations(segs)
+            assertEquals(0L, summary.serviceMillis % ScheduleEngine.MILLIS_PER_MINUTE)
+            assertEquals(0L, summary.outageMillis % ScheduleEngine.MILLIS_PER_MINUTE)
+            assertEquals(24L * 60L * ScheduleEngine.MILLIS_PER_MINUTE, summary.totalMillis)
+
+            val displayedMinutes = (summary.serviceMillis / 60_000L) +
+                (summary.outageMillis / 60_000L) +
+                (summary.unknownMillis / 60_000L)
+            assertEquals(1440L, displayedMinutes)
+        }
+
+        // Verify exact minute totals for A210 at 04:33:52: 4h 33m service + 19h 27m outage = 24h
+        val (a210Start, a210End) = ScheduleEngine.centeredWindowBounds(havanaMillis(dec1, 4, 33) + 52_722L)
+        val a210Segs = ScheduleEngine.getTimelineForRange("A210", snapshot, a210Start, a210End)
+        val a210Summary = ScheduleEngine.summarizeTimelineDurations(a210Segs)
+        assertEquals("4h 33m", ScheduleEngine.formatDurationHuman(a210Summary.serviceMillis))
+        assertEquals("19h 27m", ScheduleEngine.formatDurationHuman(a210Summary.outageMillis))
+        assertEquals("7h 27m", ScheduleEngine.formatDurationHuman(a210Segs.first().durationMillis))
+        assertEquals("33m", ScheduleEngine.formatDurationHuman(a210Segs.last().durationMillis))
+    }
 }
 
 

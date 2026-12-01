@@ -28,7 +28,7 @@ import kotlin.math.abs
 object ScheduleEngine {
 
     val HAVANA_ZONE: ZoneId = ZoneId.of("America/Havana")
-    private const val MILLIS_PER_MINUTE = 60_000L
+    const val MILLIS_PER_MINUTE = 60_000L
     private const val MINUTES_PER_DAY = 1440
     private const val LOOKAHEAD_DAYS = 14L
 
@@ -862,6 +862,14 @@ object ScheduleEngine {
     ) {
         val totalMillis: Long
             get() = serviceMillis + outageMillis + unknownMillis
+    }
+
+    fun centeredWindowBounds(
+        nowMillis: Long,
+        halfWindowMillis: Long = 12L * 60L * MILLIS_PER_MINUTE
+    ): Pair<Long, Long> {
+        val minuteAnchorMillis = Math.floorDiv(nowMillis, MILLIS_PER_MINUTE) * MILLIS_PER_MINUTE
+        return (minuteAnchorMillis - halfWindowMillis) to (minuteAnchorMillis + halfWindowMillis)
     }
 
     fun summarizeTimelineDurations(segments: List<TimelineSegment>): DayDurationSummary {

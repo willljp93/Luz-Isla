@@ -84,12 +84,12 @@ fun CircuitDetailBottomSheet(
     val today = remember(nowMillis, zoneId) {
         Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
     }
-    val windowStartMillis = remember(nowMillis, centerTimelineOnNow) {
-        if (centerTimelineOnNow) nowMillis - 12L * 60L * 60L * 1000L else null
+    val minuteBucket = Math.floorDiv(nowMillis, ScheduleEngine.MILLIS_PER_MINUTE)
+    val centeredWindowBounds = remember(minuteBucket, centerTimelineOnNow) {
+        if (centerTimelineOnNow) ScheduleEngine.centeredWindowBounds(nowMillis) else null
     }
-    val windowEndMillis = remember(nowMillis, centerTimelineOnNow) {
-        if (centerTimelineOnNow) nowMillis + 12L * 60L * 60L * 1000L else null
-    }
+    val windowStartMillis = centeredWindowBounds?.first
+    val windowEndMillis = centeredWindowBounds?.second
     val displayedTodaySegments = remember(
         circuit.code,
         snapshot,

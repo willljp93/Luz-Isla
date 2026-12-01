@@ -127,9 +127,9 @@ class CalendarViewModel(
         val date = controls.date
         val isToday = date == today
         val centeredWindow = isToday && prefs.centerTimelineOnNow
-        val halfDayMillis = 12L * 60L * 60L * 1000L
-        val windowStart = if (centeredWindow) nowMillis - halfDayMillis else null
-        val windowEnd = if (centeredWindow) nowMillis + halfDayMillis else null
+        val centeredBounds = if (centeredWindow) ScheduleEngine.centeredWindowBounds(nowMillis) else null
+        val windowStart = centeredBounds?.first
+        val windowEnd = centeredBounds?.second
 
         val activeCircuits = snapshot.circuits.filter { it.isActive }
 

@@ -457,6 +457,13 @@ class NotificationContinuityTest {
                 SettingsViewModel.Factory(context, repository, prefsRepo)
             )[SettingsViewModel::class.java]
             vm.setTimezonePreference(useSystem = false, manualTimezoneId = "Europe/Madrid")
+            kotlinx.coroutines.withContext(Dispatchers.IO) {
+                kotlinx.coroutines.withTimeout(5_000) {
+                    while (prefsRepo.getSnapshot().manualTimezoneId != "Europe/Madrid") {
+                        kotlinx.coroutines.delay(10)
+                    }
+                }
+            }
         } finally {
             vmStore.clear()
             Dispatchers.resetMain()
