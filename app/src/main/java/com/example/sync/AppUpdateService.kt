@@ -301,6 +301,8 @@ class AppUpdateService(
         const val GITHUB_RELEASES_URL = "https://github.com/willljp93/Luz-Isla/releases"
         const val GITHUB_LATEST_API_URL = "https://api.github.com/repos/willljp93/Luz-Isla/releases/latest"
         const val GITHUB_RELEASES_API_URL = "https://api.github.com/repos/willljp93/Luz-Isla/releases?per_page=10"
+        const val TELEGRAM_CHANNEL_URL = "https://t.me/Luz_Isla"
+        const val WHATSAPP_CHANNEL_URL = "https://whatsapp.com/channel/0029VbDi6cMIyPtYsb8FeR3a"
 
         private val json = Json { ignoreUnknownKeys = true }
         private val BUILD_REGEX = Regex("""(?:[-+]b|build[\s#:_-]*|versionCode[:\s=]+)([0-9]+)""", RegexOption.IGNORE_CASE)
@@ -315,23 +317,23 @@ class AppUpdateService(
                 status = UpdateChannelStatus.ACTIVE
             ),
             DistributionChannel(
-                id = "apklis",
-                name = "Apklis",
-                subtitle = "Centro de aplicaciones Android en Cuba",
-                url = null,
-                status = UpdateChannelStatus.COMING_SOON
-            ),
-            DistributionChannel(
                 id = "telegram",
                 name = "Canal de Telegram",
-                subtitle = "Descarga manual de APK y avisos",
-                url = null,
-                status = UpdateChannelStatus.COMING_SOON
+                subtitle = "t.me/Luz_Isla • Descarga directa de APK y avisos",
+                url = TELEGRAM_CHANNEL_URL,
+                status = UpdateChannelStatus.ACTIVE
             ),
             DistributionChannel(
                 id = "whatsapp",
                 name = "Canal de WhatsApp",
                 subtitle = "Novedades y enlaces directos de actualización",
+                url = WHATSAPP_CHANNEL_URL,
+                status = UpdateChannelStatus.ACTIVE
+            ),
+            DistributionChannel(
+                id = "apklis",
+                name = "Apklis",
+                subtitle = "Centro de aplicaciones Android en Cuba",
                 url = null,
                 status = UpdateChannelStatus.COMING_SOON
             )

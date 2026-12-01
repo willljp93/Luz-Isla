@@ -85,7 +85,10 @@ En cada versión encontrarás, cuando estén disponibles, estas variantes:
 
 **Recomendación:** descarga `arm64-v8a` si tu teléfono es de 64 bits. Si no conoces la arquitectura, utiliza el APK universal. Los instaladores oficiales usan el paquete `com.threeare.luzisla` y su firma puede verificarse con `sha256sum` y `apksigner` según se detalla en [Seguridad](SECURITY.md).
 
-También puedes consultar nuevas versiones desde **Ajustes → Actualizaciones y descargas** dentro de la aplicación (con descarga directa opcional del APK compatible).
+También puedes consultar nuevas versiones desde **Ajustes → Actualizaciones y descargas** dentro de la aplicación (con descarga directa opcional del APK compatible) o seguir los canales oficiales de difusión y descargas:
+
+- **Telegram:** [Canal oficial de Luz Isla](https://t.me/Luz_Isla) (`https://t.me/Luz_Isla`)
+- **WhatsApp:** [Canal oficial de Luz Isla](https://whatsapp.com/channel/0029VbDi6cMIyPtYsb8FeR3a)
 
 ## Compatibilidad
 
@@ -124,7 +127,7 @@ También puedes consultar nuevas versiones desde **Ajustes → Actualizaciones y
 - Gradle Wrapper incluido en el repositorio (`Gradle 9.9.3`).
 
 ### Versionado y Package ID
-La fuente única de verdad es [`version.properties`](version.properties) con formato `YYYY.MM.DD.N` y `versionCode` compacto `YYMMDDNN` (por ejemplo, `2026.12.01.1` → `26120101`). `app/build.gradle.kts` valida calendario y rango `1..99` directamente desde `version.properties`, usa `com.aistudio.luzisla.ijvapp` como `applicationId` predeterminado de desarrollo local y acepta `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId` (`com.threeare.luzisla` en Releases oficiales).
+La fuente única de verdad es [`version.properties`](version.properties) con formato `YYYY.MM.DD.N` y `versionCode` compacto `YYMMDDNN` (por ejemplo, `2026.12.01.2` → `26120102`). `app/build.gradle.kts` valida calendario y rango `1..99` directamente desde `version.properties`, usa `com.aistudio.luzisla.ijvapp` como `applicationId` predeterminado de desarrollo local y acepta `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId` (`com.threeare.luzisla` en Releases oficiales).
 
 ### Comandos
 

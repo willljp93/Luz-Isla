@@ -29,6 +29,16 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 
 ---
 
+## [2026.12.01.2] - 2026-12-01 (`Build 26120102`)
+
+### Agregado
+- **Canales oficiales activos en Telegram y WhatsApp**: activados dentro de *Ajustes → Actualizaciones y descargas* y en la documentación los enlaces directos al canal de **Telegram** (`https://t.me/Luz_Isla`) y al canal de **WhatsApp**.
+
+### Corregido
+- **Verificación de firma APK en CI/Release (`build-tools 37.0.0`)**: reforzado `scripts/verify_apk_metadata.py` y `.github/workflows/release.yml` para leer `stdout` + `stderr` de `apksigner` con expresiones flexibles, respaldo `--print-certs-pem` y extracción binaria directa del certificado X.509 desde `APK Sig Block 42` / PKCS#7 v1.
+
+---
+
 ## [2026.12.01.1] - 2026-12-01 (`Build 26120101`)
 
 ### Agregado

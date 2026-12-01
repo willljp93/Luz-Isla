@@ -1,12 +1,21 @@
 #!/usr/bin/env python3
 import argparse
+import base64
 import glob
 import hashlib
 import json
 import os
 import re
+import struct
 import subprocess
 import sys
+import zipfile
+
+
+APK_SIG_BLOCK_MAGIC = b"APK Sig Block 42"
+APK_SIGNATURE_SCHEME_V2_ID = 0x7109871A
+APK_SIGNATURE_SCHEME_V3_ID = 0xF05368C0
+APK_SIGNATURE_SCHEME_V31_ID = 0x1B93AD61
 
 
 def find_sdk_tool(tool_names):
@@ -14,6 +23,7 @@ def find_sdk_tool(tool_names):
     if not android_home:
         for p in [
             "/usr/local/android-sdk",
+            "/usr/local/lib/android/sdk",
             "/opt/android/sdk",
             "/opt/android-sdk",
             "/root/android/sdk",
@@ -44,6 +54,275 @@ def sha256_file(path):
         for chunk in iter(lambda: f.read(1024 * 1024), b""):
             h.update(chunk)
     return h.hexdigest().lower()
+
+
+def normalize_hex_sha256(raw_value):
+    if not raw_value:
+        return ""
+    cleaned = re.sub(r"[^0-9a-fA-F]", "", raw_value).lower()
+    if len(cleaned) == 64:
+        return cleaned
+    return ""
+
+
+def parse_apksigner_text(sig_out):
+    if not sig_out:
+        return "UNKNOWN", ""
+
+    dn_patterns = [
+        r"Signer\s*(?:\([^)]*\)\s*)?#1(?:\s*\([^)]*\))?\s+certificate\s+DN:\s*(.+)",
+        r"Certificate\s*#1\s+DN:\s*(.+)",
+        r"Signer\s+#1\s+DN:\s*(.+)",
+    ]
+    sha_patterns = [
+        r"Signer\s*(?:\([^)]*\)\s*)?#1(?:\s*\([^)]*\))?\s+certificate\s+SHA-256(?:\s+digest)?:\s*([0-9a-fA-F:\s]{64,120})",
+        r"Signer\s+#1\s+SHA-256(?:\s+digest)?:\s*([0-9a-fA-F:\s]{64,120})",
+        r"certificate\s+SHA-256(?:\s+digest)?:\s*([0-9a-fA-F:\s]{64,120})",
+    ]
+
+    signer_dn = "UNKNOWN"
+    for pat in dn_patterns:
+        m = re.search(pat, sig_out, flags=re.IGNORECASE)
+        if m:
+            candidate = m.group(1).strip()
+            if candidate:
+                signer_dn = candidate
+                break
+
+    cert_sha256 = ""
+    for pat in sha_patterns:
+        m = re.search(pat, sig_out, flags=re.IGNORECASE)
+        if m:
+            candidate = normalize_hex_sha256(m.group(1))
+            if candidate:
+                cert_sha256 = candidate
+                break
+
+    return signer_dn, cert_sha256
+
+
+def subject_dn_from_der(cert_der):
+    if not cert_der:
+        return "UNKNOWN"
+    try:
+        res = subprocess.run(
+            ["openssl", "x509", "-inform", "DER", "-noout", "-subject", "-nameopt", "RFC2253"],
+            input=cert_der,
+            capture_output=True,
+            check=False,
+        )
+        if res.returncode == 0:
+            raw = res.stdout.decode("utf-8", errors="replace").strip()
+            raw = re.sub(r"^subject\s*=\s*", "", raw).strip()
+            if raw:
+                return re.sub(r",(?!\s)", ", ", raw)
+    except FileNotFoundError:
+        pass
+
+    try:
+        pem = (
+            "-----BEGIN CERTIFICATE-----\n"
+            + base64.encodebytes(cert_der).decode("ascii")
+            + "-----END CERTIFICATE-----\n"
+        )
+        res = subprocess.run(
+            ["keytool", "-printcert"],
+            input=pem,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if res.returncode == 0:
+            m = re.search(r"Owner:\s*(.+)", res.stdout)
+            if m:
+                return m.group(1).strip()
+    except FileNotFoundError:
+        pass
+
+    return "UNKNOWN"
+
+
+def extract_first_pem_cert_info(pem_text):
+    if not pem_text:
+        return "UNKNOWN", ""
+    m = re.search(
+        r"-----BEGIN CERTIFICATE-----\s*([A-Za-z0-9+/=\s]+?)\s*-----END CERTIFICATE-----",
+        pem_text,
+    )
+    if not m:
+        return "UNKNOWN", ""
+    b64_body = re.sub(r"\s+", "", m.group(1))
+    try:
+        cert_der = base64.b64decode(b64_body, validate=True)
+    except Exception:
+        return "UNKNOWN", ""
+    cert_sha256 = hashlib.sha256(cert_der).hexdigest().lower()
+    signer_dn = subject_dn_from_der(cert_der)
+    return signer_dn, cert_sha256
+
+
+def _parse_v2_v3_signers(block_bytes):
+    certs = []
+    if len(block_bytes) < 4:
+        return certs
+    signers_len = struct.unpack_from("<I", block_bytes, 0)[0]
+    s_pos = 4
+    s_end = min(len(block_bytes), s_pos + signers_len)
+    while s_pos + 4 <= s_end:
+        signer_len = struct.unpack_from("<I", block_bytes, s_pos)[0]
+        signer_start = s_pos + 4
+        signer_end = signer_start + signer_len
+        if signer_end > s_end or signer_len < 4:
+            break
+        signed_data_len = struct.unpack_from("<I", block_bytes, signer_start)[0]
+        sd_pos = signer_start + 4
+        sd_end = min(signer_end, sd_pos + signed_data_len)
+        if sd_pos + 4 <= sd_end:
+            digests_len = struct.unpack_from("<I", block_bytes, sd_pos)[0]
+            certs_len_pos = sd_pos + 4 + digests_len
+            if certs_len_pos + 4 <= sd_end:
+                certs_len = struct.unpack_from("<I", block_bytes, certs_len_pos)[0]
+                c_pos = certs_len_pos + 4
+                c_end = min(sd_end, c_pos + certs_len)
+                if c_pos + 4 <= c_end:
+                    c_len = struct.unpack_from("<I", block_bytes, c_pos)[0]
+                    if c_pos + 4 + c_len <= c_end:
+                        certs.append(block_bytes[c_pos + 4 : c_pos + 4 + c_len])
+        s_pos = signer_end
+    return certs
+
+
+def extract_apk_signing_block_cert_info(apk_path):
+    """
+    Pure-Python fallback reading X.509 DER certificates directly from APK Signature Scheme
+    v2/v3/v3.1 (APK Sig Block 42) or v1 JAR PKCS#7 blocks.
+    """
+    try:
+        with open(apk_path, "rb") as f:
+            file_size = os.fstat(f.fileno()).st_size
+            tail_len = min(file_size, 65536 + 22)
+            f.seek(file_size - tail_len)
+            tail = f.read(tail_len)
+            eocd_rel = tail.rfind(b"PK\x05\x06")
+            if eocd_rel != -1 and eocd_rel + 20 <= len(tail):
+                cd_offset = struct.unpack_from("<I", tail, eocd_rel + 16)[0]
+                if 32 <= cd_offset <= file_size:
+                    f.seek(cd_offset - 24)
+                    footer_bytes = f.read(24)
+                    if len(footer_bytes) == 24 and footer_bytes[8:24] == APK_SIG_BLOCK_MAGIC:
+                        footer_size = struct.unpack_from("<Q", footer_bytes, 0)[0]
+                        block_start = cd_offset - footer_size - 8
+                        if block_start >= 0 and footer_size >= 32:
+                            f.seek(block_start)
+                            header_size = struct.unpack_from("<Q", f.read(8), 0)[0]
+                            if header_size == footer_size:
+                                pairs_len = footer_size - 24
+                                pairs_data = f.read(pairs_len)
+                                pos = 0
+                                by_scheme = {}
+                                while pos + 12 <= len(pairs_data):
+                                    pair_len = struct.unpack_from("<Q", pairs_data, pos)[0]
+                                    pair_id = struct.unpack_from("<I", pairs_data, pos + 8)[0]
+                                    val_start = pos + 12
+                                    val_end = pos + 8 + pair_len
+                                    if pair_len < 4 or val_end > len(pairs_data):
+                                        break
+                                    if pair_id in (
+                                        APK_SIGNATURE_SCHEME_V2_ID,
+                                        APK_SIGNATURE_SCHEME_V3_ID,
+                                        APK_SIGNATURE_SCHEME_V31_ID,
+                                    ):
+                                        certs = _parse_v2_v3_signers(pairs_data[val_start:val_end])
+                                        if certs:
+                                            by_scheme[pair_id] = certs
+                                    pos = val_end
+                                for scheme_id in (
+                                    APK_SIGNATURE_SCHEME_V2_ID,
+                                    APK_SIGNATURE_SCHEME_V3_ID,
+                                    APK_SIGNATURE_SCHEME_V31_ID,
+                                ):
+                                    certs = by_scheme.get(scheme_id)
+                                    if certs:
+                                        cert_der = certs[-1] if scheme_id != APK_SIGNATURE_SCHEME_V2_ID else certs[0]
+                                        return (
+                                            subject_dn_from_der(cert_der),
+                                            hashlib.sha256(cert_der).hexdigest().lower(),
+                                        )
+    except Exception:
+        pass
+
+    # v1 JAR signature block fallback
+    try:
+        with zipfile.ZipFile(apk_path, "r") as zf:
+            sig_files = [
+                n
+                for n in zf.namelist()
+                if n.upper().startswith("META-INF/")
+                and n.upper().endswith((".RSA", ".DSA", ".EC"))
+            ]
+            for sf in sorted(sig_files):
+                pkcs7_der = zf.read(sf)
+                res = subprocess.run(
+                    ["openssl", "pkcs7", "-inform", "DER", "-print_certs"],
+                    input=pkcs7_der,
+                    capture_output=True,
+                    check=False,
+                )
+                if res.returncode == 0:
+                    dn, sha = extract_first_pem_cert_info(
+                        res.stdout.decode("utf-8", errors="replace")
+                    )
+                    if sha:
+                        return dn, sha
+    except Exception:
+        pass
+
+    return "UNKNOWN", ""
+
+
+def extract_signer_info(apksigner, apk):
+    """
+    Verifies APK cryptographically using apksigner, then extracts Signer #1 DN and
+    SHA-256 certificate digest robustly across all Android SDK build-tools versions.
+    """
+    sig_res = subprocess.run(
+        [apksigner, "verify", "--verbose", "--print-certs", apk],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    combined_out = "\n".join(part for part in (sig_res.stdout, sig_res.stderr) if part)
+    if sig_res.returncode != 0:
+        return False, "UNKNOWN", "", combined_out, "apksigner verify failed"
+
+    signer_dn, cert_sha256 = parse_apksigner_text(combined_out)
+    note = ""
+
+    if not cert_sha256 or signer_dn == "UNKNOWN":
+        pem_res = subprocess.run(
+            [apksigner, "verify", "--print-certs-pem", apk],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        pem_out = "\n".join(part for part in (pem_res.stdout, pem_res.stderr) if part)
+        if pem_res.returncode == 0:
+            pem_dn, pem_sha = extract_first_pem_cert_info(pem_out)
+            if not cert_sha256 and pem_sha:
+                cert_sha256 = pem_sha
+                note = "extracted via apksigner --print-certs-pem"
+            if signer_dn == "UNKNOWN" and pem_dn != "UNKNOWN":
+                signer_dn = pem_dn
+
+    if not cert_sha256 or signer_dn == "UNKNOWN":
+        blk_dn, blk_sha = extract_apk_signing_block_cert_info(apk)
+        if not cert_sha256 and blk_sha:
+            cert_sha256 = blk_sha
+            note = "extracted via APK Signing Block parser"
+        if signer_dn == "UNKNOWN" and blk_dn != "UNKNOWN":
+            signer_dn = blk_dn
+
+    return True, signer_dn, cert_sha256, combined_out, note
 
 
 def verify_sha256_manifest(manifest_path, apks):
@@ -92,9 +371,15 @@ def main():
     parser = argparse.ArgumentParser(
         description="Verify Android APK metadata (aapt), cryptographic signature (apksigner), ABI variants, and SHA-256 manifests."
     )
-    parser.add_argument("apk_dir", help="Directory containing APK files")
-    parser.add_argument("expected_version_name", help="Expected Android versionName")
-    parser.add_argument("expected_version_code", help="Expected Android versionCode")
+    parser.add_argument(
+        "--print-cert-sha256",
+        metavar="APK_PATH",
+        default="",
+        help="Verify a single APK and print only Signer #1 SHA-256 certificate digest.",
+    )
+    parser.add_argument("apk_dir", nargs="?", default="", help="Directory containing APK files")
+    parser.add_argument("expected_version_name", nargs="?", default="", help="Expected Android versionName")
+    parser.add_argument("expected_version_code", nargs="?", default="", help="Expected Android versionCode")
     parser.add_argument(
         "expected_app_id",
         nargs="?",
@@ -129,14 +414,32 @@ def main():
 
     args = parser.parse_args()
 
+    apksigner = find_sdk_tool(["apksigner"])
+    if not apksigner:
+        print("Error: Could not find apksigner tool in Android SDK build-tools.", file=sys.stderr)
+        sys.exit(1)
+
+    if args.print_cert_sha256:
+        apk_path = args.print_cert_sha256
+        if not os.path.isfile(apk_path):
+            print(f"Error: APK file not found: {apk_path}", file=sys.stderr)
+            sys.exit(1)
+        verified, _, cert_sha256, combined_out, _ = extract_signer_info(apksigner, apk_path)
+        if not verified or not cert_sha256:
+            print(
+                f"Error: Could not verify or extract Signer #1 SHA-256 from {apk_path}.\n{combined_out}",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+        print(cert_sha256)
+        sys.exit(0)
+
+    if not args.apk_dir or not args.expected_version_name or not args.expected_version_code:
+        parser.error("apk_dir, expected_version_name, and expected_version_code are required unless --print-cert-sha256 is used.")
+
     aapt = find_sdk_tool(["aapt", "aapt2"])
     if not aapt:
         print("Error: Could not find aapt/aapt2 tool in Android SDK build-tools.")
-        sys.exit(1)
-
-    apksigner = find_sdk_tool(["apksigner"])
-    if not apksigner:
-        print("Error: Could not find apksigner tool in Android SDK build-tools.")
         sys.exit(1)
 
     print(f"Using aapt tool: {aapt}")
@@ -213,28 +516,21 @@ def main():
             print("  => MISMATCH: Version name mismatch!")
             failed = True
 
-        sig_res = subprocess.run(
-            [apksigner, "verify", "--verbose", "--print-certs", apk],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if sig_res.returncode != 0:
-            print(f"  => SIGNATURE ERROR: apksigner verify failed:\n{sig_res.stderr or sig_res.stdout}")
+        verified, signer_dn, cert_sha256, combined_out, note = extract_signer_info(apksigner, apk)
+        if not verified:
+            print(f"  => SIGNATURE ERROR: apksigner verify failed:\n{combined_out}")
             failed = True
             continue
 
-        sig_out = sig_res.stdout
-        dn_m = re.search(r"Signer #1 certificate DN:\s*(.+)", sig_out)
-        sha256_m = re.search(r"Signer #1 certificate SHA-256 digest:\s*([0-9a-fA-F]{64})", sig_out)
-        signer_dn = dn_m.group(1).strip() if dn_m else "UNKNOWN"
-        cert_sha256 = sha256_m.group(1).lower() if sha256_m else ""
-
+        if note:
+            print(f"  - Cert extraction note: {note}")
         print(f"  - Signer #1 DN: {signer_dn}")
         print(f"  - Signer #1 SHA-256: {cert_sha256}")
 
         if not cert_sha256:
             print("  => SIGNATURE ERROR: Could not extract Signer #1 SHA-256 digest.")
+            if combined_out.strip():
+                print("  => Raw apksigner output:\n" + "\n".join("     " + line for line in combined_out.splitlines()[:40]))
             failed = True
         else:
             observed_certs.add(cert_sha256)

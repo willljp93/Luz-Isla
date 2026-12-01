@@ -152,6 +152,25 @@ object AppChangelogCatalog {
         AppReleaseSummary(
             version = "v$currentAppVersion",
             dateLabel = "Actual",
+            highlight = "Canales oficiales en Telegram y WhatsApp y verificación APK reforzada",
+            categories = listOf(
+                ChangelogCategoryItems(
+                    category = ChangelogCategory.NUEVO,
+                    items = listOf(
+                        "Activados los canales oficiales de Luz Isla en Telegram (t.me/Luz_Isla) y WhatsApp dentro de Ajustes > Actualizaciones y descargas."
+                    )
+                ),
+                ChangelogCategoryItems(
+                    category = ChangelogCategory.ARREGLADO,
+                    items = listOf(
+                        "Reforzada la verificación de certificados APK en CI/Release para compatibilidad total con Android SDK build-tools 37.0.0."
+                    )
+                )
+            )
+        ),
+        AppReleaseSummary(
+            version = "v2026.12.01.1",
+            dateLabel = "01/12/2026",
             highlight = "Fuentes independientes, paso horario configurable, totales ±12 h exactos e ícono seguro",
             categories = listOf(
                 ChangelogCategoryItems(

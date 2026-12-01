@@ -213,9 +213,17 @@ class AppUpdateServiceTest {
         assertTrue(result is UpdateCheckResult.NoReleasesYet)
 
         val channels = AppUpdateService.defaultDistributionChannels()
-        assertEquals(UpdateChannelStatus.ACTIVE, channels.first { it.id == "github" }.status)
         assertEquals(
-            setOf("apklis", "telegram", "whatsapp"),
+            setOf("github", "telegram", "whatsapp"),
+            channels.filter { it.status == UpdateChannelStatus.ACTIVE }.map { it.id }.toSet()
+        )
+        assertEquals("https://t.me/Luz_Isla", channels.first { it.id == "telegram" }.url)
+        assertEquals(
+            "https://whatsapp.com/channel/0029VbDi6cMIyPtYsb8FeR3a",
+            channels.first { it.id == "whatsapp" }.url
+        )
+        assertEquals(
+            setOf("apklis"),
             channels.filter { it.status == UpdateChannelStatus.COMING_SOON }.map { it.id }.toSet()
         )
     }

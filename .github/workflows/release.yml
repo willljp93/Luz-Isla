@@ -413,10 +413,12 @@ jobs:
             if gh release download "$PREV_TAG" --pattern "*universal.apk" --dir prev-release-check >/dev/null 2>&1 || \
                gh release download "$PREV_TAG" --pattern "*.apk" --dir prev-release-check >/dev/null 2>&1; then
               PREV_APK=$(ls prev-release-check/*.apk | head -n1)
-              APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -r | head -n1)
-              PREV_CERT=$("$APKSIGNER" verify --verbose --print-certs "$PREV_APK" \
-                | sed -n 's/.*Signer #1 certificate SHA-256 digest:\s*\([0-9a-fA-F]*\).*/\1/p' | head -n1 | tr 'A-F' 'a-f')
-              if [ -n "$PREV_CERT" ] && [ "$PREV_CERT" != "$KEYSTORE_CERT_SHA256" ]; then
+              PREV_CERT=$(python3 scripts/verify_apk_metadata.py --print-cert-sha256 "$PREV_APK")
+              if [ -z "$PREV_CERT" ]; then
+                echo "::error::No se pudo extraer la huella SHA-256 de firma del release previo '$PREV_TAG'."
+                exit 1
+              fi
+              if [ "$PREV_CERT" != "$KEYSTORE_CERT_SHA256" ]; then
                 echo "::error::Ruptura de firma detectada: el release previo '$PREV_TAG' usa SHA-256 '$PREV_CERT', pero la compilación actual usa '$KEYSTORE_CERT_SHA256'."
                 exit 1
               fi
