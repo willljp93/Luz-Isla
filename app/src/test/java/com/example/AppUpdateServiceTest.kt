@@ -312,11 +312,29 @@ class AppUpdateServiceTest {
     @Test
     fun `verify BuildConfig version metadata is present and valid`() {
         assertTrue(BuildConfig.VERSION_NAME.isNotBlank())
-        assertTrue(
-            "Expected YYYY.MM.DD.N versionName, got ${BuildConfig.VERSION_NAME}",
-            Regex("""^\d{4}\.\d{2}\.\d{2}\.\d+$""").matches(BuildConfig.VERSION_NAME)
-        )
+        val (date, build) = com.example.domain.version.AppVersionConfig.parseStrictDateBuildVersion(BuildConfig.VERSION_NAME)
+        val expectedCode = com.example.domain.version.AppVersionConfig.encodeCompactVersionCode(date, build)
+        assertEquals(expectedCode, BuildConfig.VERSION_CODE)
         assertTrue(BuildConfig.VERSION_CODE >= 26120101)
+    }
+
+    @Test
+    fun `strict version parsing rejects impossible calendar dates and out-of-range builds`() {
+        val (parsedDate, parsedBuild) = com.example.domain.version.AppVersionConfig.parseStrictDateBuildVersion("2026.12.01.1")
+        assertEquals(java.time.LocalDate.of(2026, 12, 1), parsedDate)
+        assertEquals(1, parsedBuild)
+        assertEquals(26120101, com.example.domain.version.AppVersionConfig.encodeCompactVersionCode(parsedDate, parsedBuild))
+
+        val invalidSamples = listOf("2026.02.30.1", "2026.13.01.1", "2026.12.01.0", "2026.12.01.100", "2026.12.1.1")
+        for (sample in invalidSamples) {
+            val threw = try {
+                com.example.domain.version.AppVersionConfig.parseStrictDateBuildVersion(sample)
+                false
+            } catch (_: Exception) {
+                true
+            }
+            assertTrue("Expected failure for invalid version '$sample'", threw)
+        }
     }
 
     @Test

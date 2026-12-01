@@ -20,7 +20,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
 
@@ -28,13 +28,13 @@ jobs:
         run: chmod +x gradlew
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           java-version: '21'
           distribution: 'temurin'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
         with:
           gradle-version: '9.9.3'
 
@@ -44,26 +44,40 @@ jobs:
             yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           fi
 
-      - name: Read Version from version.properties
+      - name: Validate & Read Version from version.properties
         id: app_version
         run: |
           python3 - <<'PY'
+          import datetime
           import os
 
-          props = {}
-          if os.path.exists("version.properties"):
-              with open("version.properties", "r", encoding="utf-8") as f:
-                  for line in f:
-                      line = line.strip()
-                      if not line or line.startswith("#") or "=" not in line:
-                          continue
-                      k, v = line.split("=", 1)
-                      props[k.strip()] = v.strip()
+          if not os.path.exists("version.properties"):
+              raise SystemExit("Missing version.properties in repository root.")
 
-          y = int(props.get("APP_VERSION_YEAR", "2026"))
-          m = int(props.get("APP_VERSION_MONTH", "11"))
-          d = int(props.get("APP_VERSION_DAY", "27"))
-          b = max(1, min(99, int(props.get("APP_VERSION_BUILD", "1"))))
+          props = {}
+          with open("version.properties", "r", encoding="utf-8") as f:
+              for line in f:
+                  line = line.strip()
+                  if not line or line.startswith("#") or "=" not in line:
+                      continue
+                  k, v = line.split("=", 1)
+                  props[k.strip()] = v.strip()
+
+          required = ("APP_VERSION_YEAR", "APP_VERSION_MONTH", "APP_VERSION_DAY", "APP_VERSION_BUILD")
+          for key in required:
+              if key not in props or not props[key]:
+                  raise SystemExit(f"Missing required property '{key}' in version.properties.")
+
+          y = int(props["APP_VERSION_YEAR"])
+          m = int(props["APP_VERSION_MONTH"])
+          d = int(props["APP_VERSION_DAY"])
+          b = int(props["APP_VERSION_BUILD"])
+
+          if not (2024 <= y <= 2099):
+              raise SystemExit(f"APP_VERSION_YEAR out of range: {y}")
+          if not (1 <= b <= 99):
+              raise SystemExit(f"APP_VERSION_BUILD must be in 1..99, got: {b}")
+          datetime.date(y, m, d)
 
           version_code = ((y % 100) * 1000000) + (m * 10000) + (d * 100) + b
           version_name = f"{y}.{m:02d}.{d:02d}.{b}"
@@ -89,7 +103,7 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Resolve & Apply Package ID (vars.CUSTOM_APP_ID)
+      - name: Resolve Package ID (vars.CUSTOM_APP_ID or dev default)
         id: pkg_id
         env:
           CUSTOM_APP_ID: ${{ vars.CUSTOM_APP_ID }}
@@ -99,26 +113,33 @@ jobs:
               echo "::error::CUSTOM_APP_ID ('$CUSTOM_APP_ID') no es un ID de paquete Android válido."
               exit 1
             fi
-            sed -i "s/applicationId = \"com.aistudio.luzisla.ijvapp\"/applicationId = \"${CUSTOM_APP_ID}\"/" app/build.gradle.kts
             echo "app_id=${CUSTOM_APP_ID}" >> "$GITHUB_OUTPUT"
           else
-            DEFAULT_APP_ID=$(sed -n 's/.*applicationId[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n1)
-            echo "app_id=${DEFAULT_APP_ID}" >> "$GITHUB_OUTPUT"
+            echo "app_id=com.aistudio.luzisla.ijvapp" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Run Unit & Robolectric Tests
         run: |
           ./gradlew :app:testDebugUnitTest \
             -PoverrideVersionName="${{ steps.app_version.outputs.version_name }}" \
-            -PoverrideVersionCode="${{ steps.app_version.outputs.version_code }}"
+            -PoverrideVersionCode="${{ steps.app_version.outputs.version_code }}" \
+            -PoverrideApplicationId="${{ steps.pkg_id.outputs.app_id }}"
+
+      - name: Run Android Lint
+        run: |
+          ./gradlew :app:lintDebug \
+            -PoverrideVersionName="${{ steps.app_version.outputs.version_name }}" \
+            -PoverrideVersionCode="${{ steps.app_version.outputs.version_code }}" \
+            -PoverrideApplicationId="${{ steps.pkg_id.outputs.app_id }}"
 
       - name: Assemble Debug APKs (CI Check)
         run: |
           ./gradlew :app:assembleDebug -PenableAbiSplits=true \
             -PoverrideVersionName="${{ steps.app_version.outputs.version_name }}" \
-            -PoverrideVersionCode="${{ steps.app_version.outputs.version_code }}"
+            -PoverrideVersionCode="${{ steps.app_version.outputs.version_code }}" \
+            -PoverrideApplicationId="${{ steps.pkg_id.outputs.app_id }}"
 
-      - name: Stage CI APKs & Verify Metadata
+      - name: Stage CI APKs & Verify Metadata + Signatures
         run: |
           rm -rf ci-apks
           mkdir -p ci-apks
@@ -139,10 +160,11 @@ jobs:
             ci-apks \
             "${{ steps.app_version.outputs.version_name }}" \
             "${{ steps.app_version.outputs.version_code }}" \
-            "${{ steps.pkg_id.outputs.app_id }}"
+            "${{ steps.pkg_id.outputs.app_id }}" \
+            --require-variants arm64-v8a,armeabi-v7a,universal
 
       - name: Upload CI APK Artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: luz-isla-ci-apks
           path: ci-apks/

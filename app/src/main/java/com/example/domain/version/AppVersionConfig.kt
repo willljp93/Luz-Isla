@@ -14,24 +14,41 @@ object AppVersionConfig {
     val APP_VERSION_CODE: Int
         get() = BuildConfig.VERSION_CODE
 
+    private val STRICT_VERSION_REGEX = Regex("""^(\d{4})\.(\d{2})\.(\d{2})\.(\d{1,2})$""")
+
+    fun parseStrictDateBuildVersion(rawVersion: String): Pair<LocalDate, Int> {
+        val clean = rawVersion.trim().removePrefix("v").removePrefix("V")
+        val match = STRICT_VERSION_REGEX.matchEntire(clean)
+            ?: throw IllegalArgumentException("Versión '$rawVersion' no cumple con el formato YYYY.MM.DD.N.")
+        val year = match.groupValues[1].toInt()
+        val month = match.groupValues[2].toInt()
+        val day = match.groupValues[3].toInt()
+        val build = match.groupValues[4].toInt()
+        require(year in 2000..2099) { "Año fuera de rango (2000..2099): $year" }
+        require(build in 1..99) { "Número de compilación fuera de rango (1..99): $build" }
+        val date = LocalDate.of(year, month, day)
+        return date to build
+    }
+
     fun formatDateBuildVersion(date: LocalDate, buildNumber: Int): String {
-        val safeBuild = buildNumber.coerceAtLeast(1)
+        require(buildNumber >= 1) { "El número de compilación debe ser >= 1: $buildNumber" }
         return String.format(
             Locale.US,
             "%d.%02d.%02d.%d",
             date.year,
             date.monthValue,
             date.dayOfMonth,
-            safeBuild
+            buildNumber
         )
     }
 
     fun encodeCompactVersionCode(date: LocalDate, buildNumber: Int): Int {
-        val yy = (date.year % 100).coerceIn(0, 99)
-        val mm = date.monthValue.coerceIn(1, 12)
-        val dd = date.dayOfMonth.coerceIn(1, 31)
-        val nn = buildNumber.coerceIn(1, 99)
-        return (yy * 1_000_000) + (mm * 10_000) + (dd * 100) + nn
+        require(date.year in 2000..2099) { "Año fuera de rango (2000..2099): ${date.year}" }
+        require(buildNumber in 1..99) { "Número de compilación fuera de rango (1..99): $buildNumber" }
+        val yy = date.year % 100
+        val mm = date.monthValue
+        val dd = date.dayOfMonth
+        return (yy * 1_000_000) + (mm * 10_000) + (dd * 100) + buildNumber
     }
 
     fun formatConfigVersionDisplay(

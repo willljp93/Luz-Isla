@@ -1,0 +1,12 @@
+name: Sugerencia o mejora
+description: Propón una nueva función o mejora de experiencia en Luz Isla.
+title: "[Mejora] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Descripción de la mejora
+      placeholder: Explica qué problema resuelve y cómo te gustaría que funcionara.
+    validations:
+      required: true

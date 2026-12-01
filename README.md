@@ -83,7 +83,7 @@ En cada versión encontrarás, cuando estén disponibles, estas variantes:
 | `LuzIsla-v<versión>-universal.apk` | Instalador universal para las arquitecturas compatibles. |
 | `LuzIsla-v<versión>-sha256.txt` | Checksums para verificar la integridad de los APK. |
 
-**Recomendación:** descarga `arm64-v8a` si tu teléfono es de 64 bits. Si no conoces la arquitectura, utiliza el APK universal.
+**Recomendación:** descarga `arm64-v8a` si tu teléfono es de 64 bits. Si no conoces la arquitectura, utiliza el APK universal. Los instaladores oficiales usan el paquete `com.threeare.luzisla` y su firma puede verificarse con `sha256sum` y `apksigner` según se detalla en [Seguridad](SECURITY.md).
 
 También puedes consultar nuevas versiones desde **Ajustes → Actualizaciones y descargas** dentro de la aplicación (con descarga directa opcional del APK compatible).
 
@@ -99,7 +99,9 @@ También puedes consultar nuevas versiones desde **Ajustes → Actualizaciones y
 | Documento | Descripción |
 |---|---|
 | [Guía de uso](docs/GUIA_DE_USO.md) | Recorrido por Inicio, Calendario, Circuitos, Ajustes, notificaciones y widgets. |
-| [Funciones y arquitectura](docs/FUNCIONES_Y_ARQUITECTURA.md) | Motor de horarios, prioridades de reglas, formatos de intercambio, sincronización, versionado y CI/CD. |
+| [Funciones y arquitectura](docs/FUNCIONES_Y_ARQUITECTURA.md) | Motor de horarios, prioridades de reglas, Room v6, formatos de intercambio, versionado y CI/CD. |
+| [Privacidad](PRIVACY.md) | Datos locales, conexiones HTTPS opcionales y permisos declarados. |
+| [Seguridad](SECURITY.md) | Reporte de vulnerabilidades y verificación criptográfica de APK oficiales. |
 | [Changelog](CHANGELOG.md) | Historial de cambios del proyecto. |
 | [Configuración comunitaria](ConfCircuitos/luz_isla_config.json) | JSON de configuración utilizado como fuente predeterminada de sincronización. |
 | [Todas las versiones](https://github.com/willljp93/Luz-Isla/releases) | APK, checksums y notas de cada publicación. |
@@ -121,8 +123,8 @@ También puedes consultar nuevas versiones desde **Ajustes → Actualizaciones y
 - Android SDK con las plataformas y herramientas requeridas por el proyecto.
 - Gradle Wrapper incluido en el repositorio (`Gradle 9.9.3`).
 
-### Versionado
-La fuente única de verdad es [`version.properties`](version.properties) con formato `YYYY.MM.DD.N` y `versionCode` compacto `YYMMDDNN` (por ejemplo, `2026.12.01.1` → `26120101`). `app/build.gradle.kts` lee `version.properties` automáticamente y acepta sobrescritura mediante `-PoverrideVersionName` y `-PoverrideVersionCode` en CI/Release.
+### Versionado y Package ID
+La fuente única de verdad es [`version.properties`](version.properties) con formato `YYYY.MM.DD.N` y `versionCode` compacto `YYMMDDNN` (por ejemplo, `2026.12.01.1` → `26120101`). `app/build.gradle.kts` valida calendario y rango `1..99` directamente desde `version.properties`, usa `com.aistudio.luzisla.ijvapp` como `applicationId` predeterminado de desarrollo local y acepta `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId` (`com.threeare.luzisla` en Releases oficiales).
 
 ### Comandos
 
@@ -144,13 +146,13 @@ Compilar APK Release:
 ./gradlew :app:assembleRelease
 ```
 
-Generar APK separados por arquitectura (si se desea utilizar la configuración de ABI splits):
+Generar APK separados por arquitectura (por ejemplo con ID de paquete oficial):
 
 ```bash
-./gradlew :app:assembleRelease -PenableAbiSplits=true
+./gradlew :app:assembleRelease -PenableAbiSplits=true -PoverrideApplicationId=com.threeare.luzisla
 ```
 
-El repositorio incluye dos workflows en GitHub Actions: **Android CI** (`.github/workflows/android-ci.yml`), automático en cada cambio para validar pruebas y APK sin publicar versiones, y **Release Oficial** (`.github/workflows/release.yml`), manual mediante *Run workflow* (o etiquetas `v*`) para incrementar la versión, verificar metadatos y publicar los instaladores en GitHub Releases.
+El repositorio incluye dos workflows en GitHub Actions: **Android CI** (`.github/workflows/android-ci.yml`), automático en cada cambio para validar pruebas, lint y APK sin publicar versiones, y **Release Oficial** (`.github/workflows/release.yml`), manual mediante *Run workflow* (o etiquetas `v*`) para compilar los APK Release firmados, verificar su firma criptográfica y metadatos, publicar los instaladores en GitHub Releases y abrir un Pull Request para actualizar `version.properties`.
 
 ## Reportar problemas o sugerir mejoras
 

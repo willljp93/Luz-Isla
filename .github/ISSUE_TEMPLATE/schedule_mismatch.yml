@@ -1,0 +1,26 @@
+name: Diferencia en horario o circuito
+description: Reporta una discrepancia de horario, grupo rotativo o regla fija de un circuito.
+title: "[Horario] "
+labels: ["schedule"]
+body:
+  - type: input
+    id: circuit
+    attributes:
+      label: Circuito afectado
+      placeholder: "Ej.: A210 / G3"
+    validations:
+      required: true
+  - type: input
+    id: date_time
+    attributes:
+      label: Fecha y hora aproximada
+      placeholder: "Ej.: 2026-12-01, 08:00–16:00 (GMT-4/GMT-5)"
+    validations:
+      required: true
+  - type: textarea
+    id: rule_source
+    attributes:
+      label: Configuración utilizada y diferencia observada
+      placeholder: Indica si usas la configuración JSON comunitaria o regla manual, y qué bloque o duración difiere.
+    validations:
+      required: true

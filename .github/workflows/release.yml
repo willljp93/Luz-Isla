@@ -23,7 +23,7 @@ on:
         type: boolean
         default: false
       sync_version_properties:
-        description: 'Actualizar e incrementar version.properties al finalizar el release'
+        description: 'Crear PR para actualizar version.properties al siguiente build al finalizar'
         required: false
         type: boolean
         default: true
@@ -52,26 +52,50 @@ jobs:
       next_day: ${{ steps.app_version.outputs.next_day }}
       next_build: ${{ steps.app_version.outputs.next_build }}
       app_id: ${{ steps.pkg_id.outputs.app_id }}
-      build_variant: ${{ steps.build_apk.outputs.build_variant }}
+      cert_sha256: ${{ steps.verify_apks.outputs.cert_sha256 }}
+      signer_dn: ${{ steps.verify_apks.outputs.signer_dn }}
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
           fetch-tags: true
+
+      - name: Enforce Official Package ID (com.threeare.luzisla)
+        id: pkg_id
+        env:
+          CUSTOM_APP_ID: ${{ vars.CUSTOM_APP_ID }}
+        run: |
+          EXPECTED_APP_ID="com.threeare.luzisla"
+          if [ "$CUSTOM_APP_ID" != "$EXPECTED_APP_ID" ]; then
+            echo "::error::La release oficial exige vars.CUSTOM_APP_ID='${EXPECTED_APP_ID}', pero recibió '${CUSTOM_APP_ID}'."
+            exit 1
+          fi
+          echo "app_id=${EXPECTED_APP_ID}" >> "$GITHUB_OUTPUT"
+
+      - name: Enforce Official Release Signing Secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Faltan secretos de firma oficial (KEYSTORE_BASE64, STORE_PASSWORD y/o KEY_PASSWORD). Prohibido publicar APK Debug como Release oficial."
+            exit 1
+          fi
 
       - name: Make gradlew executable
         run: chmod +x gradlew
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           java-version: '21'
           distribution: 'temurin'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
         with:
           gradle-version: '9.9.3'
 
@@ -81,7 +105,7 @@ jobs:
             yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           fi
 
-      - name: Resolve Official Release Version & Next Cycle
+      - name: Resolve Official Release Version, Monotonicity & Changelog Presence
         id: app_version
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -89,286 +113,61 @@ jobs:
           CUSTOM_VERSION_NAME: ${{ inputs.custom_version_name || '' }}
         run: |
           python3 - <<'PY'
+          import datetime
           import json
           import os
           import re
           import subprocess
-          from datetime import datetime, timedelta, timezone
+          from datetime import timedelta, timezone
           from zoneinfo import ZoneInfo
 
           def run_cmd(cmd):
               return subprocess.run(cmd, capture_output=True, text=True, check=False)
 
+          def validate_parts(y, m, d, b, label):
+              if not (2024 <= y <= 2099):
+                  raise SystemExit(f"{label}: año fuera de rango (2024..2099): {y}")
+              if not (1 <= b <= 99):
+                  raise SystemExit(f"{label}: build N fuera de rango (1..99): {b}")
+              try:
+                  return datetime.date(y, m, d)
+              except ValueError as exc:
+                  raise SystemExit(f"{label}: fecha inválida ({y}-{m}-{d}): {exc}")
+
+          def encode_vcode(y, m, d, b):
+              return ((y % 100) * 1_000_000) + (m * 10_000) + (d * 100) + b
+
+          def parse_tag_version(tag):
+              m = re.match(r"^v?(\d{4})\.(\d{2})\.(\d{2})\.(\d{1,2})(?:-b(\d+))?$", tag.strip())
+              if not m:
+                  return None
+              y, mo, da, bu = map(int, m.groups()[:4])
+              validate_parts(y, mo, da, bu, f"tag '{tag}'")
+              vcode = encode_vcode(y, mo, da, bu)
+              if m.group(5) is not None and int(m.group(5)) != vcode:
+                  raise SystemExit(f"Tag '{tag}' tiene sufijo -b{m.group(5)} incompatible con versionCode {vcode}.")
+              return (y, mo, da, bu, vcode)
+
           def read_version_properties():
+              if not os.path.exists("version.properties"):
+                  raise SystemExit("No existe version.properties en la raíz del proyecto.")
               props = {}
-              if os.path.exists("version.properties"):
-                  with open("version.properties", "r", encoding="utf-8") as f:
-                      for line in f:
-                          line = line.strip()
-                          if not line or line.startswith("#") or "=" not in line:
-                              continue
-                          k, v = line.split("=", 1)
-                          props[k.strip()] = v.strip()
-              y = int(props.get("APP_VERSION_YEAR", "2026"))
-              m = int(props.get("APP_VERSION_MONTH", "11"))
-              d = int(props.get("APP_VERSION_DAY", "27"))
-              b = max(1, min(99, int(props.get("APP_VERSION_BUILD", "1"))))
+              with open("version.properties", "r", encoding="utf-8") as f:
+                  for line in f:
+                      line = line.strip()
+                      if not line or line.startswith("#") or "=" not in line:
+                          continue
+                      k, v = line.split("=", 1)
+                      props[k.strip()] = v.strip()
+              for key in ("APP_VERSION_YEAR", "APP_VERSION_MONTH", "APP_VERSION_DAY", "APP_VERSION_BUILD"):
+                  if key not in props or not props[key]:
+                      raise SystemExit(f"Falta '{key}' en version.properties.")
+              y = int(props["APP_VERSION_YEAR"])
+              m = int(props["APP_VERSION_MONTH"])
+              d = int(props["APP_VERSION_DAY"])
+              b = int(props["APP_VERSION_BUILD"])
+              validate_parts(y, m, d, b, "version.properties")
               return y, m, d, b
-
-          ref_type = os.environ.get("GITHUB_REF_TYPE", "")
-          ref_name = os.environ.get("GITHUB_REF_NAME", "")
-          head_sha = os.environ.get("GITHUB_SHA", "").strip()
-          bump_mode = os.environ.get("BUMP_MODE", "auto_next").strip() or "auto_next"
-          custom_version = os.environ.get("CUSTOM_VERSION_NAME", "").strip()
-
-          v_year, v_month, v_day, v_build = read_version_properties()
-          prev_tag = ""
-
-          tag_to_sha = {}
-          ls_remote = run_cmd(["git", "ls-remote", "--tags", "origin"])
-          if ls_remote.returncode == 0:
-              for row in ls_remote.stdout.splitlines():
-                  if "\trefs/tags/" not in row:
-                      continue
-                  sha, ref = row.split("\t", 1)
-                  tag = ref.replace("refs/tags/", "")
-                  if tag.endswith("^{}"):
-                      tag_to_sha[tag[:-3]] = sha
-                  else:
-                      tag_to_sha.setdefault(tag, sha)
-
-          release_tags = []
-          gh_rel = run_cmd(["gh", "release", "list", "--limit", "50", "--json", "tagName"])
-          if gh_rel.returncode == 0 and gh_rel.stdout.strip():
-              try:
-                  for item in json.loads(gh_rel.stdout):
-                      t = (item.get("tagName") or "").strip()
-                      if t:
-                          release_tags.append(t)
-              except Exception:
-                  pass
-
-          all_known_tags = set(tag_to_sha.keys()) | set(release_tags)
-
-          if ref_type == "tag" and ref_name:
-              mt = re.match(r"^v?(\d{4})\.(\d{1,2})\.(\d{1,2})\.(\d{1,2})(?:-b(\d+))?", ref_name)
-              if not mt:
-                  raise SystemExit(f"Tag '{ref_name}' does not match vYYYY.MM.DD.N")
-              v_year, v_month, v_day, v_build = map(int, mt.groups()[:4])
-              vcode = ((v_year % 100) * 1000000) + (v_month * 10000) + (v_day * 100) + v_build
-              vname = f"{v_year}.{v_month:02d}.{v_day:02d}.{v_build}"
-              release_tag = ref_name
-          elif bump_mode == "custom":
-              if not custom_version:
-                  raise SystemExit("custom_version_name is required when bump_mode=custom")
-              mc = re.match(r"^v?(\d{4})\.(\d{1,2})\.(\d{1,2})\.(\d{1,2})$", custom_version)
-              if not mc:
-                  raise SystemExit(f"custom_version_name '{custom_version}' must follow YYYY.MM.DD.N")
-              v_year, v_month, v_day, v_build = map(int, mc.groups())
-              if not (1 <= v_build <= 99):
-                  raise SystemExit("Build number N must be between 1 and 99")
-              vcode = ((v_year % 100) * 1000000) + (v_month * 10000) + (v_day * 100) + v_build
-              vname = f"{v_year}.{v_month:02d}.{v_day:02d}.{v_build}"
-              release_tag = f"v{vname}-b{vcode}"
-          elif bump_mode == "use_version_properties":
-              vcode = ((v_year % 100) * 1000000) + (v_month * 10000) + (v_day * 100) + v_build
-              vname = f"{v_year}.{v_month:02d}.{v_day:02d}.{v_build}"
-              release_tag = f"v{vname}-b{vcode}"
-          else:
-              # auto_next: advance date if needed (America/Havana) and avoid tag collisions
-              try:
-                  tz = ZoneInfo("America/Havana")
-              except Exception:
-                  tz = timezone(timedelta(hours=-5))
-              today = datetime.now(tz).date()
-              if (today.year, today.month, today.day) > (v_year, v_month, v_day):
-                  v_year, v_month, v_day = today.year, today.month, today.day
-                  v_build = 1
-
-              vcode = ((v_year % 100) * 1000000) + (v_month * 10000) + (v_day * 100) + v_build
-              vname = f"{v_year}.{v_month:02d}.{v_day:02d}.{v_build}"
-              candidate_tag = f"v{vname}-b{vcode}"
-
-              existing_sha = tag_to_sha.get(candidate_tag, "")
-              if candidate_tag in all_known_tags and existing_sha != head_sha:
-                  day_prefix = re.compile(rf"^v?{v_year}\.{v_month:02d}\.{v_day:02d}\.(\d+)(?:-|$)")
-                  max_build = v_build
-                  for t in all_known_tags:
-                      mt = day_prefix.match(t)
-                      if mt:
-                          max_build = max(max_build, int(mt.group(1)))
-                  v_build = max_build + 1
-                  if v_build > 99:
-                      raise SystemExit(f"Exceeded max 99 daily builds for {v_year}.{v_month:02d}.{v_day:02d}")
-
-              vcode = ((v_year % 100) * 1000000) + (v_month * 10000) + (v_day * 100) + v_build
-              vname = f"{v_year}.{v_month:02d}.{v_day:02d}.{v_build}"
-              release_tag = f"v{vname}-b{vcode}"
-
-          for rt in release_tags:
-              if rt != release_tag:
-                  prev_tag = rt
-                  break
-          if not prev_tag and head_sha:
-              desc = run_cmd(["git", "describe", "--tags", "--abbrev=0", f"--exclude={release_tag}", f"{head_sha}^"])
-              if desc.returncode == 0:
-                  prev_tag = desc.stdout.strip()
-
-          next_build = v_build + 1
-          if next_build > 99:
-              next_build = 99
-
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
-              out.write(f"version_name={vname}\n")
-              out.write(f"version_code={vcode}\n")
-              out.write(f"release_tag={release_tag}\n")
-              out.write(f"prev_tag={prev_tag}\n")
-              out.write(f"next_year={v_year}\n")
-              out.write(f"next_month={v_month:02d}\n")
-              out.write(f"next_day={v_day:02d}\n")
-              out.write(f"next_build={next_build}\n")
-
-          print(f"Release resolved: versionName={vname}, versionCode={vcode}, tag={release_tag}, prev_tag={prev_tag}, next_build={next_build}")
-          PY
-
-      - name: Ensure Debug Keystore
-        run: |
-          if [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v \
-              -keystore debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
-
-      - name: Resolve & Apply Package ID (vars.CUSTOM_APP_ID)
-        id: pkg_id
-        env:
-          CUSTOM_APP_ID: ${{ vars.CUSTOM_APP_ID }}
-        run: |
-          if [ -n "$CUSTOM_APP_ID" ]; then
-            if ! echo "$CUSTOM_APP_ID" | grep -Eq '^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$'; then
-              echo "::error::CUSTOM_APP_ID ('$CUSTOM_APP_ID') no es un ID de paquete Android válido."
-              exit 1
-            fi
-            sed -i "s/applicationId = \"com.aistudio.luzisla.ijvapp\"/applicationId = \"${CUSTOM_APP_ID}\"/" app/build.gradle.kts
-            echo "app_id=${CUSTOM_APP_ID}" >> "$GITHUB_OUTPUT"
-          else
-            DEFAULT_APP_ID=$(sed -n 's/.*applicationId[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n1)
-            echo "app_id=${DEFAULT_APP_ID}" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Run Unit & Robolectric Tests
-        run: |
-          ./gradlew :app:testDebugUnitTest \
-            -PoverrideVersionName="${{ steps.app_version.outputs.version_name }}" \
-            -PoverrideVersionCode="${{ steps.app_version.outputs.version_code }}"
-
-      - name: Assemble Official APKs (Release if signing secrets exist, otherwise Debug)
-        id: build_apk
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
-            echo "$KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
-            export KEYSTORE_PATH="$PWD/my-upload-key.jks"
-            ./gradlew :app:assembleRelease -PenableAbiSplits=true \
-              -PoverrideVersionName="${{ steps.app_version.outputs.version_name }}" \
-              -PoverrideVersionCode="${{ steps.app_version.outputs.version_code }}"
-            echo "build_variant=release" >> "$GITHUB_OUTPUT"
-            echo "apk_dir=app/build/outputs/apk/release" >> "$GITHUB_OUTPUT"
-          else
-            ./gradlew :app:assembleDebug -PenableAbiSplits=true \
-              -PoverrideVersionName="${{ steps.app_version.outputs.version_name }}" \
-              -PoverrideVersionCode="${{ steps.app_version.outputs.version_code }}"
-            echo "build_variant=debug" >> "$GITHUB_OUTPUT"
-            echo "apk_dir=app/build/outputs/apk/debug" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Stage Versioned Release APKs
-        run: |
-          rm -rf release-apks
-          mkdir -p release-apks
-          VNAME="${{ steps.app_version.outputs.version_name }}"
-          APK_DIR="${{ steps.build_apk.outputs.apk_dir }}"
-
-          for apk in "$APK_DIR"/*.apk; do
-            base=$(basename "$apk")
-            if echo "$base" | grep -q "universal"; then
-              cp "$apk" "release-apks/LuzIsla-v${VNAME}-universal.apk"
-            elif echo "$base" | grep -q "arm64-v8a"; then
-              cp "$apk" "release-apks/LuzIsla-v${VNAME}-arm64-v8a.apk"
-            elif echo "$base" | grep -q "armeabi-v7a"; then
-              cp "$apk" "release-apks/LuzIsla-v${VNAME}-armeabi-v7a.apk"
-            else
-              cp "$apk" "release-apks/LuzIsla-v${VNAME}-${base}"
-            fi
-          done
-
-          (cd release-apks && sha256sum *.apk > "LuzIsla-v${VNAME}-sha256.txt")
-          ls -lh release-apks
-
-      - name: Verify APK Internal Metadata (aapt)
-        run: |
-          python3 scripts/verify_apk_metadata.py \
-            release-apks \
-            "${{ steps.app_version.outputs.version_name }}" \
-            "${{ steps.app_version.outputs.version_code }}" \
-            "${{ steps.pkg_id.outputs.app_id }}"
-
-      - name: Upload Release APK Artifacts
-        uses: actions/upload-artifact@v7
-        with:
-          name: luz-isla-release-apks
-          path: release-apks/
-
-  publish-release:
-    name: Publicar Release oficial en GitHub y actualizar versión
-    needs: build-release
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-          fetch-tags: true
-
-      - name: Download Release APK Artifacts
-        uses: actions/download-artifact@v8
-        with:
-          name: luz-isla-release-apks
-          path: release-apks/
-
-      - name: Prepare Release Notes & Clean Stale Release Assets
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VNAME: ${{ needs.build-release.outputs.version_name }}
-          VCODE: ${{ needs.build-release.outputs.version_code }}
-          RELEASE_TAG: ${{ needs.build-release.outputs.release_tag }}
-          PREV_TAG: ${{ needs.build-release.outputs.prev_tag }}
-          APP_ID: ${{ needs.build-release.outputs.app_id }}
-          BUILD_VARIANT: ${{ needs.build-release.outputs.build_variant }}
-        run: |
-          python3 - <<'PY'
-          import os
-          import re
-          import subprocess
-
-          vname = os.environ["VNAME"]
-          vcode = os.environ["VCODE"]
-          app_id = os.environ["APP_ID"]
-          variant = os.environ["BUILD_VARIANT"]
-          prev_tag = os.environ.get("PREV_TAG", "").strip()
-          commit_short = os.environ.get("GITHUB_SHA", "")[:7]
 
           def extract_changelog_section(version_header):
               if not os.path.exists("CHANGELOG.md"):
@@ -386,45 +185,327 @@ jobs:
               body = re.sub(r"\n---\s*$", "", m.group(1).strip()).strip()
               return body
 
-          notes_section = extract_changelog_section(vname)
-          section_title = f"### Novedades de v{vname}"
+          ref_type = os.environ.get("GITHUB_REF_TYPE", "")
+          ref_name = os.environ.get("GITHUB_REF_NAME", "")
+          head_sha = os.environ.get("GITHUB_SHA", "").strip()
+          bump_mode = os.environ.get("BUMP_MODE", "auto_next").strip() or "auto_next"
+          custom_version = os.environ.get("CUSTOM_VERSION_NAME", "").strip()
 
+          v_year, v_month, v_day, v_build = read_version_properties()
+
+          tag_to_sha = {}
+          ls_remote = run_cmd(["git", "ls-remote", "--tags", "origin"])
+          if ls_remote.returncode != 0:
+              raise SystemExit(f"No se pudieron consultar los tags remotos: {ls_remote.stderr}")
+          for row in ls_remote.stdout.splitlines():
+              if "\trefs/tags/" not in row:
+                  continue
+              sha, ref = row.split("\t", 1)
+              tag = ref.replace("refs/tags/", "")
+              if tag.endswith("^{}"):
+                  tag_to_sha[tag[:-3]] = sha
+              else:
+                  tag_to_sha.setdefault(tag, sha)
+
+          release_entries = []
+          gh_rel = run_cmd(["gh", "release", "list", "--limit", "100", "--json", "tagName,isDraft,isPrerelease"])
+          if gh_rel.returncode == 0 and gh_rel.stdout.strip():
+              for item in json.loads(gh_rel.stdout):
+                  if item.get("isDraft"):
+                      continue
+                  t = (item.get("tagName") or "").strip()
+                  if t:
+                      parsed = parse_tag_version(t)
+                      release_entries.append((t, parsed[4] if parsed else 0, bool(item.get("isPrerelease"))))
+
+          release_tags = [entry[0] for entry in release_entries]
+          all_known_tags = set(tag_to_sha.keys()) | set(release_tags)
+
+          if ref_type == "tag" and ref_name:
+              parsed = parse_tag_version(ref_name)
+              if not parsed:
+                  raise SystemExit(f"El tag '{ref_name}' debe cumplir vYYYY.MM.DD.N-bYYMMDDNN")
+              v_year, v_month, v_day, v_build, vcode = parsed
+              vname = f"{v_year}.{v_month:02d}.{v_day:02d}.{v_build}"
+              expected_tag = f"v{vname}-b{vcode}"
+              if ref_name != expected_tag:
+                  raise SystemExit(f"El tag '{ref_name}' debe ser exactamente '{expected_tag}'.")
+              release_tag = ref_name
+          elif bump_mode == "custom":
+              if not custom_version:
+                  raise SystemExit("custom_version_name es obligatorio cuando bump_mode=custom")
+              mc = re.match(r"^v?(\d{4})\.(\d{2})\.(\d{2})\.(\d{1,2})$", custom_version)
+              if not mc:
+                  raise SystemExit(f"custom_version_name '{custom_version}' debe cumplir formato YYYY.MM.DD.N")
+              v_year, v_month, v_day, v_build = map(int, mc.groups())
+              validate_parts(v_year, v_month, v_day, v_build, "custom_version_name")
+              vcode = encode_vcode(v_year, v_month, v_day, v_build)
+              vname = f"{v_year}.{v_month:02d}.{v_day:02d}.{v_build}"
+              release_tag = f"v{vname}-b{vcode}"
+          elif bump_mode == "use_version_properties":
+              vcode = encode_vcode(v_year, v_month, v_day, v_build)
+              vname = f"{v_year}.{v_month:02d}.{v_day:02d}.{v_build}"
+              release_tag = f"v{vname}-b{vcode}"
+          else:
+              # auto_next: advance date (America/Havana) if needed and increment past existing tags
+              try:
+                  tz = ZoneInfo("America/Havana")
+              except Exception:
+                  tz = timezone(timedelta(hours=-5))
+              today = datetime.datetime.now(tz).date()
+              if (today.year, today.month, today.day) > (v_year, v_month, v_day):
+                  v_year, v_month, v_day = today.year, today.month, today.day
+                  v_build = 1
+
+              vcode = encode_vcode(v_year, v_month, v_day, v_build)
+              vname = f"{v_year}.{v_month:02d}.{v_day:02d}.{v_build}"
+              candidate_tag = f"v{vname}-b{vcode}"
+
+              existing_sha = tag_to_sha.get(candidate_tag, "")
+              if candidate_tag in all_known_tags and existing_sha != head_sha:
+                  day_prefix = re.compile(rf"^v?{v_year}\.{v_month:02d}\.{v_day:02d}\.(\d+)(?:-|$)")
+                  max_build = v_build
+                  for t in all_known_tags:
+                      mt = day_prefix.match(t)
+                      if mt:
+                          max_build = max(max_build, int(mt.group(1)))
+                  v_build = max_build + 1
+                  if v_build > 99:
+                      raise SystemExit(f"Se excedió el máximo de 99 compilaciones diarias para {v_year}.{v_month:02d}.{v_day:02d}")
+
+              vcode = encode_vcode(v_year, v_month, v_day, v_build)
+              vname = f"{v_year}.{v_month:02d}.{v_day:02d}.{v_build}"
+              release_tag = f"v{vname}-b{vcode}"
+
+          # Tag collision guard for ALL modes
+          existing_tag_sha = tag_to_sha.get(release_tag, "")
+          if existing_tag_sha and existing_tag_sha != head_sha:
+              raise SystemExit(
+                  f"Colisión de tag: '{release_tag}' ya apunta al commit {existing_tag_sha}, "
+                  f"pero HEAD actual es {head_sha}. Incrementa la versión antes de publicar."
+              )
+          if release_tag in release_tags and not existing_tag_sha:
+              raise SystemExit(f"Colisión de release: '{release_tag}' ya existe sin apuntar a HEAD actual.")
+
+          # Strict monotonic versionCode check against all other published GitHub releases
+          other_releases = [(t, c) for (t, c, _) in release_entries if t != release_tag and c > 0]
+          if other_releases:
+              max_pub_tag, max_pub_code = max(other_releases, key=lambda x: x[1])
+              if vcode <= max_pub_code:
+                  raise SystemExit(
+                      f"versionCode no monotónico: la versión candidata '{vname}' ({vcode}) "
+                      f"debe ser estrictamente mayor que el último release publicado '{max_pub_tag}' ({max_pub_code})."
+                  )
+
+          # Ensure exact CHANGELOG.md entry exists before building
+          changelog_notes = extract_changelog_section(vname)
+          if not changelog_notes:
+              raise SystemExit(
+                  f"CHANGELOG.md no contiene una sección válida '## [{vname}]'. "
+                  "Documenta las novedades exactas de esta versión antes de publicar."
+              )
+
+          prev_tag = ""
+          if other_releases:
+              prev_tag = max(other_releases, key=lambda x: x[1])[0]
+
+          # Next build rollover calculation (1..99 -> next day build 1)
+          if v_build < 99:
+              next_date = datetime.date(v_year, v_month, v_day)
+              next_build = v_build + 1
+          else:
+              next_date = datetime.date(v_year, v_month, v_day) + timedelta(days=1)
+              next_build = 1
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"version_name={vname}\n")
+              out.write(f"version_code={vcode}\n")
+              out.write(f"release_tag={release_tag}\n")
+              out.write(f"prev_tag={prev_tag}\n")
+              out.write(f"next_year={next_date.year}\n")
+              out.write(f"next_month={next_date.month:02d}\n")
+              out.write(f"next_day={next_date.day:02d}\n")
+              out.write(f"next_build={next_build}\n")
+
+          print(
+              f"Release resolved: versionName={vname}, versionCode={vcode}, "
+              f"tag={release_tag}, prev_tag={prev_tag}, next={next_date.isoformat()}.{next_build}"
+          )
+          PY
+
+      - name: Run Unit & Robolectric Tests
+        run: |
+          ./gradlew :app:testDebugUnitTest \
+            -PoverrideVersionName="${{ steps.app_version.outputs.version_name }}" \
+            -PoverrideVersionCode="${{ steps.app_version.outputs.version_code }}" \
+            -PoverrideApplicationId="${{ steps.pkg_id.outputs.app_id }}"
+
+      - name: Run Android Lint (Release)
+        run: |
+          ./gradlew :app:lintRelease \
+            -PoverrideVersionName="${{ steps.app_version.outputs.version_name }}" \
+            -PoverrideVersionCode="${{ steps.app_version.outputs.version_code }}" \
+            -PoverrideApplicationId="${{ steps.pkg_id.outputs.app_id }}"
+
+      - name: Decode Keystore, Verify Upload Alias & Assemble Signed Release APKs
+        id: build_apk
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          echo "$KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
+
+          CERT_SHA256=$(keytool -list -v -keystore my-upload-key.jks -alias upload -storepass "$STORE_PASSWORD" \
+            | sed -n 's/.*SHA256:\s*\([0-9A-Fa-f:]*\).*/\1/p' | head -n1 | tr -d ':' | tr 'A-F' 'a-f')
+          if [ -z "$CERT_SHA256" ] || [ ${#CERT_SHA256} -ne 64 ]; then
+            echo "::error::No se pudo verificar el alias 'upload' o su huella SHA-256 en my-upload-key.jks."
+            exit 1
+          fi
+          echo "keystore_cert_sha256=${CERT_SHA256}" >> "$GITHUB_OUTPUT"
+
+          export KEYSTORE_PATH="$PWD/my-upload-key.jks"
+          ./gradlew :app:assembleRelease -PenableAbiSplits=true \
+            -PoverrideVersionName="${{ steps.app_version.outputs.version_name }}" \
+            -PoverrideVersionCode="${{ steps.app_version.outputs.version_code }}" \
+            -PoverrideApplicationId="${{ steps.pkg_id.outputs.app_id }}"
+
+      - name: Remove Decoded Keystore from Runner
+        if: always()
+        run: rm -f my-upload-key.jks
+
+      - name: Stage Versioned Release APKs
+        run: |
+          rm -rf release-apks
+          mkdir -p release-apks
+          VNAME="${{ steps.app_version.outputs.version_name }}"
+          APK_DIR="app/build/outputs/apk/release"
+
+          for apk in "$APK_DIR"/*.apk; do
+            base=$(basename "$apk")
+            if echo "$base" | grep -q "universal"; then
+              cp "$apk" "release-apks/LuzIsla-v${VNAME}-universal.apk"
+            elif echo "$base" | grep -q "arm64-v8a"; then
+              cp "$apk" "release-apks/LuzIsla-v${VNAME}-arm64-v8a.apk"
+            elif echo "$base" | grep -q "armeabi-v7a"; then
+              cp "$apk" "release-apks/LuzIsla-v${VNAME}-armeabi-v7a.apk"
+            else
+              cp "$apk" "release-apks/LuzIsla-v${VNAME}-${base}"
+            fi
+          done
+
+          (cd release-apks && sha256sum *.apk > "LuzIsla-v${VNAME}-sha256.txt")
+          ls -lh release-apks
+
+      - name: Verify APK Metadata, Signing Continuity & Checksums
+        id: verify_apks
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PREV_TAG: ${{ steps.app_version.outputs.prev_tag }}
+          KEYSTORE_CERT_SHA256: ${{ steps.build_apk.outputs.keystore_cert_sha256 }}
+        run: |
+          VNAME="${{ steps.app_version.outputs.version_name }}"
+
+          # Check continuity with previous official release APK when available
+          if [ -n "$PREV_TAG" ]; then
+            rm -rf prev-release-check && mkdir -p prev-release-check
+            if gh release download "$PREV_TAG" --pattern "*universal.apk" --dir prev-release-check >/dev/null 2>&1 || \
+               gh release download "$PREV_TAG" --pattern "*.apk" --dir prev-release-check >/dev/null 2>&1; then
+              PREV_APK=$(ls prev-release-check/*.apk | head -n1)
+              APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -r | head -n1)
+              PREV_CERT=$("$APKSIGNER" verify --verbose --print-certs "$PREV_APK" \
+                | sed -n 's/.*Signer #1 certificate SHA-256 digest:\s*\([0-9a-fA-F]*\).*/\1/p' | head -n1 | tr 'A-F' 'a-f')
+              if [ -n "$PREV_CERT" ] && [ "$PREV_CERT" != "$KEYSTORE_CERT_SHA256" ]; then
+                echo "::error::Ruptura de firma detectada: el release previo '$PREV_TAG' usa SHA-256 '$PREV_CERT', pero la compilación actual usa '$KEYSTORE_CERT_SHA256'."
+                exit 1
+              fi
+              echo "Continuidad criptográfica verificada contra '$PREV_TAG' (SHA-256: $PREV_CERT)"
+            fi
+            rm -rf prev-release-check
+          fi
+
+          python3 scripts/verify_apk_metadata.py \
+            release-apks \
+            "$VNAME" \
+            "${{ steps.app_version.outputs.version_code }}" \
+            "${{ steps.pkg_id.outputs.app_id }}" \
+            --require-variants arm64-v8a,armeabi-v7a,universal \
+            --expected-cert-sha256 "$KEYSTORE_CERT_SHA256" \
+            --require-non-debug-cert \
+            --check-sha256-file "release-apks/LuzIsla-v${VNAME}-sha256.txt" \
+            --summary-json release-apks/verification-summary.json
+
+          SIGNER_DN=$(python3 -c 'import json; d=json.load(open("release-apks/verification-summary.json")); print(d.get("signer_dn", ""))')
+          echo "cert_sha256=${KEYSTORE_CERT_SHA256}" >> "$GITHUB_OUTPUT"
+          echo "signer_dn=${SIGNER_DN}" >> "$GITHUB_OUTPUT"
+          rm -f release-apks/verification-summary.json
+
+      - name: Upload Release APK Artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: luz-isla-release-apks
+          path: release-apks/
+          retention-days: 14
+
+  publish-release:
+    name: Publicar Release oficial en GitHub y abrir PR de versión
+    needs: build-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Download Release APK Artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: luz-isla-release-apks
+          path: release-apks/
+
+      - name: Prepare Release Notes & Clean Stale Release Assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VNAME: ${{ needs.build-release.outputs.version_name }}
+          VCODE: ${{ needs.build-release.outputs.version_code }}
+          RELEASE_TAG: ${{ needs.build-release.outputs.release_tag }}
+          PREV_TAG: ${{ needs.build-release.outputs.prev_tag }}
+          APP_ID: ${{ needs.build-release.outputs.app_id }}
+          CERT_SHA256: ${{ needs.build-release.outputs.cert_sha256 }}
+          REPO_SLUG: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+
+          vname = os.environ["VNAME"]
+          vcode = os.environ["VCODE"]
+          app_id = os.environ["APP_ID"]
+          release_tag = os.environ["RELEASE_TAG"]
+          prev_tag = os.environ.get("PREV_TAG", "").strip()
+          cert_sha256 = os.environ["CERT_SHA256"]
+          repo_slug = os.environ["REPO_SLUG"]
+          commit_short = os.environ.get("GITHUB_SHA", "")[:7]
+
+          with open("CHANGELOG.md", "r", encoding="utf-8") as f:
+              content = f.read()
+          content = re.sub(r"<!--.*?-->", "", content, flags=re.DOTALL)
+          pattern = re.compile(
+              rf"^##\s+\[{re.escape(vname)}\][^\n]*\n(.*?)(?=^##\s+\[|\Z)",
+              re.MULTILINE | re.DOTALL,
+          )
+          m = pattern.search(content)
+          if not m:
+              raise SystemExit(f"CHANGELOG.md no contiene la sección obligatoria '## [{vname}]'.")
+          notes_section = re.sub(r"\n---\s*$", "", m.group(1).strip()).strip()
           if not notes_section:
-              section_title = "### Cambios incluidos en esta compilación"
-              base_log_cmd = [
-                  "git",
-                  "log",
-                  "--no-merges",
-                  "--grep=[skip ci]",
-                  "--invert-grep",
-                  "--pretty=format:- %s (%h)",
-              ]
-              commits = ""
-              if prev_tag:
-                  res = subprocess.run(
-                      base_log_cmd + [f"{prev_tag}..HEAD"],
-                      capture_output=True,
-                      text=True,
-                      check=False,
-                  )
-                  if res.returncode == 0 and res.stdout.strip():
-                      commits = res.stdout.strip()
-              if not commits:
-                  res_fallback = subprocess.run(
-                      base_log_cmd + ["-n", "12"],
-                      capture_output=True,
-                      text=True,
-                      check=False,
-                  )
-                  if res_fallback.returncode == 0:
-                      commits = res_fallback.stdout.strip()
-              unreleased = extract_changelog_section("Unreleased")
-              parts = []
-              if commits:
-                  parts.append(commits)
-              if unreleased:
-                  parts.append(unreleased)
-              notes_section = "\n\n".join(parts).strip()
+              raise SystemExit(f"La sección '## [{vname}]' en CHANGELOG.md está vacía.")
 
           lines = [
               "Release oficial de **Luz Isla – Horarios Eléctricos**.",
@@ -432,13 +513,21 @@ jobs:
               f"- **Versión:** `{vname}`",
               f"- **Código de compilación (`versionCode`):** `{vcode}`",
               f"- **ID de paquete:** `{app_id}`",
-              f"- **Tipo de firma:** `{variant}`",
+              "- **Tipo de firma:** `release`",
+              f"- **Huella del certificado (SHA-256):** `{cert_sha256}`",
               f"- **Commit:** `{commit_short}`",
               f"- **APK recomendado para teléfonos modernos (64 bits):** `LuzIsla-v{vname}-arm64-v8a.apk`",
               f"- **APK compatible con 32 bits / universal:** `LuzIsla-v{vname}-armeabi-v7a.apk` / `LuzIsla-v{vname}-universal.apk`",
+              "",
+              f"### Novedades de v{vname}",
+              "",
+              notes_section,
           ]
-          if notes_section:
-              lines.extend(["", section_title, "", notes_section])
+          if prev_tag:
+              lines.extend([
+                  "",
+                  f"**Full Changelog**: https://github.com/{repo_slug}/compare/{prev_tag}...{release_tag}",
+              ])
 
           with open("release-notes.md", "w", encoding="utf-8") as f:
               f.write("\n".join(lines) + "\n")
@@ -448,13 +537,13 @@ jobs:
             for existing in $(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name'); do
               if [ ! -f "release-apks/$existing" ]; then
                 echo "Deleting stale asset: $existing"
-                gh release delete-asset "$RELEASE_TAG" "$existing" --yes || true
+                gh release delete-asset "$RELEASE_TAG" "$existing" --yes
               fi
             done
           fi
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
           tag_name: ${{ needs.build-release.outputs.release_tag }}
           target_commitish: ${{ github.sha }}
@@ -467,27 +556,60 @@ jobs:
             release-apks/*.apk
             release-apks/*.txt
 
-      - name: Sync & Bump version.properties for Next Release Cycle
-        if: github.event_name == 'workflow_dispatch' && (github.ref_name == 'main' || github.ref_name == 'master') && inputs.sync_version_properties
-        continue-on-error: true
+      - name: Create Pull Request to Bump version.properties for Next Cycle
+        if: github.ref_type == 'tag' || inputs.sync_version_properties
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NEXT_YEAR: ${{ needs.build-release.outputs.next_year }}
           NEXT_MONTH: ${{ needs.build-release.outputs.next_month }}
           NEXT_DAY: ${{ needs.build-release.outputs.next_day }}
           NEXT_BUILD: ${{ needs.build-release.outputs.next_build }}
           RELEASED_VNAME: ${{ needs.build-release.outputs.version_name }}
+          RELEASE_TAG: ${{ needs.build-release.outputs.release_tag }}
         run: |
           python3 - <<'PY'
           import os
           import subprocess
 
-          next_year = os.environ["NEXT_YEAR"]
-          next_month = str(int(os.environ["NEXT_MONTH"]))
-          next_day = str(int(os.environ["NEXT_DAY"]))
-          next_build = os.environ["NEXT_BUILD"]
-          released_vname = os.environ["RELEASED_VNAME"]
+          def run(cmd, check=True):
+              res = subprocess.run(cmd, capture_output=True, text=True)
+              if check and res.returncode != 0:
+                  raise SystemExit(f"Command {' '.join(cmd)} failed ({res.returncode}):\n{res.stdout}\n{res.stderr}")
+              return res
 
-          props_path = "version.properties"
+          next_year = int(os.environ["NEXT_YEAR"])
+          next_month = int(os.environ["NEXT_MONTH"])
+          next_day = int(os.environ["NEXT_DAY"])
+          next_build = int(os.environ["NEXT_BUILD"])
+          released_vname = os.environ["RELEASED_VNAME"]
+          release_tag = os.environ["RELEASE_TAG"]
+
+          # Always base PR on latest origin/main so main ruleset & concurrency are respected
+          run(["git", "fetch", "origin", "main"])
+          branch_name = f"automation/bump-version-after-{released_vname}"
+          run(["git", "checkout", "-B", branch_name, "origin/main"])
+
+          cur_props = {}
+          if os.path.exists("version.properties"):
+              with open("version.properties", "r", encoding="utf-8") as f:
+                  for line in f:
+                      line = line.strip()
+                      if line and not line.startswith("#") and "=" in line:
+                          k, v = line.split("=", 1)
+                          cur_props[k.strip()] = int(v.strip())
+
+          cur_tuple = (
+              cur_props.get("APP_VERSION_YEAR", 0),
+              cur_props.get("APP_VERSION_MONTH", 0),
+              cur_props.get("APP_VERSION_DAY", 0),
+              cur_props.get("APP_VERSION_BUILD", 0),
+          )
+          next_tuple = (next_year, next_month, next_day, next_build)
+
+          if cur_tuple >= next_tuple:
+              print(f"origin/main already at {cur_tuple} >= target {next_tuple}; no bump PR needed.")
+              raise SystemExit(0)
+
           new_content = (
               "# Fuente única de verdad para el versionado AÑO.MES.DÍA.COMPILACIÓN (YYYY.MM.DD.N)\n"
               f"APP_VERSION_YEAR={next_year}\n"
@@ -495,18 +617,28 @@ jobs:
               f"APP_VERSION_DAY={next_day}\n"
               f"APP_VERSION_BUILD={next_build}\n"
           )
-          with open(props_path, "w", encoding="utf-8") as f:
+          with open("version.properties", "w", encoding="utf-8") as f:
               f.write(new_content)
 
-          ref_name = os.environ.get("GITHUB_REF_NAME", "main")
-          subprocess.run(["git", "config", "user.name", "github-actions[bot]"], check=False)
-          subprocess.run(["git", "config", "user.email", "github-actions[bot]@users.noreply.github.com"], check=False)
-          subprocess.run(["git", "add", "version.properties"], check=False)
-          msg = f"chore: bump version.properties after release v{released_vname} to build {next_build} [skip ci]"
-          res_commit = subprocess.run(["git", "commit", "-m", msg], capture_output=True, text=True, check=False)
-          if res_commit.returncode == 0:
-              res_push = subprocess.run(["git", "push", "origin", f"HEAD:{ref_name}"], capture_output=True, text=True, check=False)
-              print(f"Git push result: {res_push.returncode}, stdout: {res_push.stdout}, stderr: {res_push.stderr}")
+          run(["git", "config", "user.name", "github-actions[bot]"])
+          run(["git", "config", "user.email", "github-actions[bot]@users.noreply.github.com"])
+          run(["git", "add", "version.properties"])
+
+          next_vname = f"{next_year}.{next_month:02d}.{next_day:02d}.{next_build}"
+          msg = f"chore: bump version.properties after release v{released_vname} to {next_vname}"
+          run(["git", "commit", "-m", msg])
+          run(["git", "push", "--force-with-lease", "origin", branch_name])
+
+          pr_title = f"chore: actualizar version.properties a {next_vname} tras {release_tag}"
+          pr_body = (
+              f"Actualiza `version.properties` al siguiente ciclo (`{next_vname}`) tras la publicación oficial de `{release_tag}`.\n\n"
+              "Este Pull Request respeta la protección de `main` y ejecuta la verificación automática de CI antes de integrarse."
+          )
+
+          existing = run(["gh", "pr", "list", "--head", branch_name, "--state", "open", "--json", "url"])
+          if existing.stdout.strip() not in ("", "[]"):
+              print(f"Open PR already exists for {branch_name}: {existing.stdout.strip()}")
           else:
-              print("No version.properties changes to commit.")
+              pr_res = run(["gh", "pr", "create", "--base", "main", "--head", branch_name, "--title", pr_title, "--body", pr_body])
+              print(f"Created PR: {pr_res.stdout.strip()}")
           PY

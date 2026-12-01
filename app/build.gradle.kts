@@ -1,4 +1,6 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import java.time.DateTimeException
+import java.time.LocalDate
 import java.util.Locale
 import java.util.Properties
 
@@ -11,31 +13,97 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
-val versionProps = Properties().apply {
-  val propsFile = rootProject.file("version.properties")
-  if (propsFile.exists()) {
-    propsFile.inputStream().use { load(it) }
+fun requireStrictVersionParts(year: Int, month: Int, day: Int, build: Int, sourceLabel: String) {
+  if (year !in 2024..2099) {
+    throw GradleException("$sourceLabel: APP_VERSION_YEAR ($year) fuera de rango permitido (2024..2099).")
+  }
+  if (month !in 1..12) {
+    throw GradleException("$sourceLabel: APP_VERSION_MONTH ($month) inválido (debe estar en 1..12).")
+  }
+  if (day !in 1..31) {
+    throw GradleException("$sourceLabel: APP_VERSION_DAY ($day) inválido (debe estar en 1..31).")
+  }
+  if (build !in 1..99) {
+    throw GradleException("$sourceLabel: APP_VERSION_BUILD ($build) inválido (debe estar en 1..99).")
+  }
+  try {
+    LocalDate.of(year, month, day)
+  } catch (e: DateTimeException) {
+    throw GradleException("$sourceLabel: fecha de calendario inválida ($year-$month-$day): ${e.message}", e)
   }
 }
-val propYear = versionProps.getProperty("APP_VERSION_YEAR")?.trim()?.toIntOrNull() ?: 2026
-val propMonth = versionProps.getProperty("APP_VERSION_MONTH")?.trim()?.toIntOrNull()?.coerceIn(1, 12) ?: 12
-val propDay = versionProps.getProperty("APP_VERSION_DAY")?.trim()?.toIntOrNull()?.coerceIn(1, 31) ?: 1
-val propBuild = versionProps.getProperty("APP_VERSION_BUILD")?.trim()?.toIntOrNull()?.coerceIn(1, 99) ?: 1
+
+val propsFile = rootProject.file("version.properties")
+if (!propsFile.exists()) {
+  throw GradleException("No se encontró version.properties en la raíz del proyecto (${propsFile.absolutePath}).")
+}
+val versionProps = Properties().apply {
+  propsFile.inputStream().use { load(it) }
+}
+fun requirePropInt(key: String): Int {
+  val raw = versionProps.getProperty(key)?.trim()
+    ?: throw GradleException("Falta la propiedad obligatoria '$key' en version.properties.")
+  return raw.toIntOrNull()
+    ?: throw GradleException("La propiedad '$key' ('$raw') en version.properties debe ser un número entero.")
+}
+
+val propYear = requirePropInt("APP_VERSION_YEAR")
+val propMonth = requirePropInt("APP_VERSION_MONTH")
+val propDay = requirePropInt("APP_VERSION_DAY")
+val propBuild = requirePropInt("APP_VERSION_BUILD")
+requireStrictVersionParts(propYear, propMonth, propDay, propBuild, "version.properties")
 
 val defaultVersionCode = ((propYear % 100) * 1_000_000) + (propMonth * 10_000) + (propDay * 100) + propBuild
 val defaultVersionName = String.format(Locale.US, "%d.%02d.%02d.%d", propYear, propMonth, propDay, propBuild)
 
-val resolvedVersionName = project.findProperty("overrideVersionName")?.toString()?.trim()?.takeIf { it.isNotEmpty() }
-  ?: defaultVersionName
-val resolvedVersionCode = project.findProperty("overrideVersionCode")?.toString()?.trim()?.toIntOrNull()
-  ?: defaultVersionCode
+val overrideVersionNameRaw = project.findProperty("overrideVersionName")?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+val overrideVersionCodeRaw = project.findProperty("overrideVersionCode")?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+
+var expectedOverrideCode: Int? = null
+val resolvedVersionName = if (overrideVersionNameRaw != null) {
+  val match = Regex("""^(\d{4})\.(\d{2})\.(\d{2})\.(\d{1,2})$""").matchEntire(overrideVersionNameRaw)
+    ?: throw GradleException("overrideVersionName '$overrideVersionNameRaw' debe cumplir formato exacto YYYY.MM.DD.N.")
+  val ovY = match.groupValues[1].toInt()
+  val ovM = match.groupValues[2].toInt()
+  val ovD = match.groupValues[3].toInt()
+  val ovB = match.groupValues[4].toInt()
+  requireStrictVersionParts(ovY, ovM, ovD, ovB, "overrideVersionName")
+  expectedOverrideCode = ((ovY % 100) * 1_000_000) + (ovM * 10_000) + (ovD * 100) + ovB
+  String.format(Locale.US, "%d.%02d.%02d.%d", ovY, ovM, ovD, ovB)
+} else {
+  defaultVersionName
+}
+
+val resolvedVersionCode = if (overrideVersionCodeRaw != null) {
+  val parsed = overrideVersionCodeRaw.toIntOrNull()
+    ?: throw GradleException("overrideVersionCode '$overrideVersionCodeRaw' debe ser un entero positivo.")
+  if (parsed <= 0) {
+    throw GradleException("overrideVersionCode '$parsed' debe ser mayor que 0.")
+  }
+  if (expectedOverrideCode != null && parsed != expectedOverrideCode) {
+    throw GradleException("overrideVersionCode ($parsed) no coincide con el código compacto esperado ($expectedOverrideCode) para '$resolvedVersionName'.")
+  }
+  parsed
+} else {
+  expectedOverrideCode ?: defaultVersionCode
+}
+
+val resolvedApplicationId = project.findProperty("overrideApplicationId")
+  ?.toString()
+  ?.trim()
+  ?.takeIf { it.isNotEmpty() }
+  ?: "com.aistudio.luzisla.ijvapp"
+
+if (!Regex("""^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$""").matches(resolvedApplicationId)) {
+  throw GradleException("overrideApplicationId '$resolvedApplicationId' no es un ID de paquete Android válido.")
+}
 
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "com.aistudio.luzisla.ijvapp"
+    applicationId = resolvedApplicationId
     minSdk = 24
     targetSdk = 36
     versionCode = resolvedVersionCode

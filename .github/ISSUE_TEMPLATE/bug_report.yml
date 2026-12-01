@@ -1,0 +1,26 @@
+name: Reportar un error
+description: Reporta un fallo en la aplicación, cierre inesperado o problema visual.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Versión de Luz Isla
+      placeholder: "Ej.: 2026.12.01.1 (Build 26120101)"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Dispositivo y versión de Android
+      placeholder: "Ej.: Redmi Note 12 / Android 14"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Qué ocurrió y pasos para reproducirlo
+      placeholder: Describe qué hiciste, qué esperabas ver y qué ocurrió en su lugar. No incluyas datos personales ni claves.
+    validations:
+      required: true

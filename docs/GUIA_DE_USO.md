@@ -67,17 +67,17 @@ Al tocar un circuito (o pulsar **Detalles**) se abre su vista extendida:
 
 La pestaña **Calendario** permite planificar por fecha o por circuito:
 
-- **Selector superior de fecha** (con botones rápido a días cercanos y selector de calendario) y filtros con íconos:
+- **Selector superior de fecha** (con botones rápidos a días cercanos y selector de calendario) y filtros con íconos:
+  - *Todos*
   - *Favoritos*
   - *Con servicio*
   - *Sin servicio*
   - *Sin info*
-  - *Fijos* (circuitos con regla fija o de grupos fijos)
 - **Modos de vista**:
-  - **Día**: estado y línea de tiempo de cada circuito filtrado para la fecha elegida.
-  - **Semana**: resumen visual de los próximos 7 días.
+  - **Diario**: estado y línea de tiempo de cada circuito filtrado para la fecha elegida.
+  - **Semanal**: resumen visual de los próximos 7 días.
   - **Detallado**: foco en un circuito específico con rueda 3D, resumen total de horas **Con servicio** / **Sin servicio** e intervalos diarios.
-  - **Rotativos** y **Fijos**: tarjetas ordenadas con los circuitos representados destacados en etiquetas compactas de color pulsables para abrir su detalle.
+  - **Rotativos** y **Fijos**: tarjetas ordenadas por grupo o regla fija con los circuitos representados destacados en etiquetas compactas de color pulsables para abrir su detalle.
 
 ---
 
