@@ -373,9 +373,9 @@ class SettingsViewModel(
                 primaryHomeState = uiState.value.primaryHomeState
             )
             feedbackMessage.value = if (enabled) {
-                "Ícono dinámico activado. El lanzador puede tardar unos segundos en actualizarse."
+                "Ícono dinámico activado. Se actualizará al salir de la app para evitar cierres."
             } else {
-                "Ícono predeterminado de Luz Isla restaurado."
+                "Ícono predeterminado restaurado. Se actualizará al salir de la app."
             }
         }
     }

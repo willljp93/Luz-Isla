@@ -270,9 +270,9 @@ fun LazyListScope.appearanceDetailItems(
                         )
                         Text(
                             text = if (state.hasPrimaryHome) {
-                                "Vinculado a ${state.primaryHomeLabel}: verde con servicio, rojo sin servicio, azul predeterminado."
+                                "Según ${state.primaryHomeLabel}: verde con servicio, rojo sin servicio. Cambia al salir de la app."
                             } else {
-                                "Marca un circuito como 'Mi vivienda' en Inicio para que el ícono cambie según su estado."
+                                "Marca un circuito como 'Mi vivienda' en Inicio para que el ícono cambie al salir de la app."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant

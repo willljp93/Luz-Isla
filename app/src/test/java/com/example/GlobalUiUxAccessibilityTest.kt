@@ -155,21 +155,23 @@ class GlobalUiUxAccessibilityTest {
             Triple(840.dp, ThemeMode.LIGHT, 1.2f)
         )
 
-        // Verify network/sync error appears as a dismissible pop-up instead of an inline banner
+        // Verify network/sync error appears as a compact inline banner instead of a blocking pop-up
         composeRule.waitUntil(3_000) { !viewModel.uiState.value.isLoading }
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("home_sync_error_banner").assertDoesNotExist()
-        composeRule.onNodeWithTag("home_sync_error_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_sync_error_dialog").assertDoesNotExist()
+        composeRule.onNodeWithTag("home_lazy_column")
+            .performScrollToNode(hasTestTag("home_sync_error_banner"))
+        composeRule.onNodeWithTag("home_sync_error_banner").assertIsDisplayed()
         composeRule.onNodeWithText("Error de conexión al sincronizar").assertIsDisplayed()
-        val closePopupBounds = composeRule.onNodeWithTag("home_sync_error_close_button")
+        val closeBannerBounds = composeRule.onNodeWithTag("home_sync_error_close_button")
             .fetchSemanticsNode().boundsInRoot
         assertTrue(
-            "home_sync_error_close_button height (${closePopupBounds.height}) must be >= 48dp",
-            closePopupBounds.height >= (48f * capturedDensity) - 1f
+            "home_sync_error_close_button height (${closeBannerBounds.height}) must be >= 48dp",
+            closeBannerBounds.height >= (48f * capturedDensity) - 1f
         )
         composeRule.onNodeWithTag("home_sync_error_close_button").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("home_sync_error_dialog").assertDoesNotExist()
+        composeRule.onNodeWithTag("home_sync_error_banner").assertDoesNotExist()
 
         configs.forEach { (w, theme, scale) ->
             composeRule.runOnIdle {
