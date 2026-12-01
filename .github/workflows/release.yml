@@ -562,6 +562,7 @@ jobs:
         if: github.ref_type == 'tag' || inputs.sync_version_properties
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO_SLUG: ${{ github.repository }}
           NEXT_YEAR: ${{ needs.build-release.outputs.next_year }}
           NEXT_MONTH: ${{ needs.build-release.outputs.next_month }}
           NEXT_DAY: ${{ needs.build-release.outputs.next_day }}
@@ -579,12 +580,19 @@ jobs:
                   raise SystemExit(f"Command {' '.join(cmd)} failed ({res.returncode}):\n{res.stdout}\n{res.stderr}")
               return res
 
+          def append_summary(markdown_text):
+              summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "")
+              if summary_path:
+                  with open(summary_path, "a", encoding="utf-8") as sf:
+                      sf.write(markdown_text + "\n")
+
           next_year = int(os.environ["NEXT_YEAR"])
           next_month = int(os.environ["NEXT_MONTH"])
           next_day = int(os.environ["NEXT_DAY"])
           next_build = int(os.environ["NEXT_BUILD"])
           released_vname = os.environ["RELEASED_VNAME"]
           release_tag = os.environ["RELEASE_TAG"]
+          repo_slug = os.environ["REPO_SLUG"]
 
           # Always base PR on latest origin/main so main ruleset & concurrency are respected
           run(["git", "fetch", "origin", "main"])
@@ -636,11 +644,44 @@ jobs:
               f"Actualiza `version.properties` al siguiente ciclo (`{next_vname}`) tras la publicación oficial de `{release_tag}`.\n\n"
               "Este Pull Request respeta la protección de `main` y ejecuta la verificación automática de CI antes de integrarse."
           )
+          compare_url = f"https://github.com/{repo_slug}/compare/main...{branch_name}?expand=1"
 
-          existing = run(["gh", "pr", "list", "--head", branch_name, "--state", "open", "--json", "url"])
-          if existing.stdout.strip() not in ("", "[]"):
+          existing = run(["gh", "pr", "list", "--head", branch_name, "--state", "open", "--json", "url"], check=False)
+          if existing.returncode == 0 and existing.stdout.strip() not in ("", "[]"):
               print(f"Open PR already exists for {branch_name}: {existing.stdout.strip()}")
           else:
-              pr_res = run(["gh", "pr", "create", "--base", "main", "--head", branch_name, "--title", pr_title, "--body", pr_body])
-              print(f"Created PR: {pr_res.stdout.strip()}")
+              pr_res = run(
+                  ["gh", "pr", "create", "--base", "main", "--head", branch_name, "--title", pr_title, "--body", pr_body],
+                  check=False,
+              )
+              if pr_res.returncode == 0:
+                  pr_url = pr_res.stdout.strip()
+                  print(f"Created PR: {pr_url}")
+                  append_summary(f"### Siguiente ciclo de versión\n- PR creado automáticamente: {pr_url}")
+              else:
+                  err_detail = f"{pr_res.stdout}\n{pr_res.stderr}".strip()
+                  if "not permitted to create or approve pull requests" in err_detail:
+                      print(
+                          f"::warning::La rama '{branch_name}' ya fue subida con version.properties={next_vname}, "
+                          "pero GitHub Actions no tiene permiso para crear Pull Requests. "
+                          "Activa Settings -> Actions -> General -> 'Allow GitHub Actions to create and approve pull requests' "
+                          f"o abre el PR manualmente aquí: {compare_url}"
+                      )
+                      append_summary(
+                          f"### Acción opcional: actualizar `version.properties` a `{next_vname}`\n"
+                          f"El Release `{release_tag}` se publicó correctamente y la rama `{branch_name}` fue subida, "
+                          "pero el repositorio aún no permite que GitHub Actions abra Pull Requests.\n\n"
+                          f"- Abrir el PR en 1 clic: {compare_url}\n"
+                          "- Para automatizarlo en próximos releases: **Settings → Actions → General → Workflow permissions → Allow GitHub Actions to create and approve pull requests**."
+                      )
+                  else:
+                      print(
+                          f"::warning::El Release '{release_tag}' se publicó y la rama '{branch_name}' fue subida, "
+                          f"pero no se pudo crear el PR automáticamente ({err_detail}). Ábrelo manualmente aquí: {compare_url}"
+                      )
+                      append_summary(
+                          f"### Acción opcional: actualizar `version.properties` a `{next_vname}`\n"
+                          f"- Rama subida: `{branch_name}`\n"
+                          f"- Abrir PR manualmente: {compare_url}"
+                      )
           PY
