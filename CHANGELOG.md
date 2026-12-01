@@ -29,6 +29,29 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 
 ---
 
+## [2026.12.01.1] - 2026-12-01 (`Build 26120101`)
+
+### Agregado
+- **Control independiente de fuentes externas**: *Configuración JSON comunitaria*, *Horarios solares de Nueva Gerona* y *Actualizaciones en GitHub Releases* ahora gestionan por separado su frecuencia automática (`12 h`, `24 h`, `48 h` o *Solo manual* en actualizaciones; `Al abrir`, `1 h` o `24 h` en JSON; caché diaria en solar), caché local y última comprobación mediante `StartupRefreshCoordinator`.
+- **Paso configurable de etiquetas horarias**: control deslizante en *Ajustes → Apariencia e interfaz* para elegir intervalos de **2 h**, **3 h** o **4 h** en la línea de tiempo de 24 horas con ajuste automático de tamaño tipográfico para evitar solapamientos.
+- **Ordenamiento en Edición de circuitos**: selector en *Circuitos → Edición* para ordenar la lista por *Orden manual*, *Nombre* o *Modalidad* (bloqueando el reordenamiento manual cuando hay un criterio automático activo).
+- **Control de avisos de actualización**: interruptor en *Ajustes → Notificaciones* para activar o desactivar todas las notificaciones del sistema y los avisos automáticos de nuevas versiones.
+
+### Cambiado
+- **Avisos discretos y no bloqueantes en Inicio y Ajustes**: el diálogo modal de error de sincronización y la tarjeta grande de actualización en **Inicio** se reemplazan por avisos compactos en línea; en la fila *Actualizaciones y descargas* se sustituye la etiqueta de versión por un discreto punto indicador junto al texto.
+- **Etiquetas más compactas en Rotativos y Fijos**: reducidas en un 50 % las insignias de circuitos dentro de *Calendario* para aprovechar mejor el espacio vertical.
+- **Sincronización única de versionado en Gradle**: restaurada en `app/build.gradle.kts` la lectura directa de `version.properties` (`YYYY.MM.DD.N` / `YYMMDDNN`) para compilaciones locales y de CI, manteniendo la prioridad de sobrescritura en GitHub Actions.
+- **Créditos actualizados**: autoría actualizada a **William JP** en *Acerca de Luz Isla*.
+
+### Corregido
+- **Totales exactos de 24 h en ventana centrada (±12 h)**: corregido el desfase de 1 minuto (`23 h 59 m`) en *Totales del período* alineando los límites de la ventana centrada al minuto exacto (`ScheduleEngine.centeredWindowBounds`).
+- **Cambio seguro del ícono dinámico del lanzador**: los cambios de estado de *Mi vivienda* (por programación en vivo o cambio de circuito principal) difieren la actualización del alias del lanzador hasta pasar a segundo plano, evitando que Android cierre la app mientras está en uso.
+
+### Eliminado
+- **Comprobación global unificada**: retirado el interruptor maestro único en favor del panel de solo lectura *Estado de las fuentes* en *Acerca de Luz Isla* y políticas independientes por fuente.
+
+---
+
 ## [2026.11.27.16] - 2026-11-30 (`Build 26112716`)
 
 ### Agregado

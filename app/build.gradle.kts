@@ -1,4 +1,6 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import java.util.Locale
+import java.util.Properties
 
 plugins {
   alias(libs.plugins.android.application)
@@ -9,8 +11,24 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
+val versionProps = Properties().apply {
+  val propsFile = rootProject.file("version.properties")
+  if (propsFile.exists()) {
+    propsFile.inputStream().use { load(it) }
+  }
+}
+val propYear = versionProps.getProperty("APP_VERSION_YEAR")?.trim()?.toIntOrNull() ?: 2026
+val propMonth = versionProps.getProperty("APP_VERSION_MONTH")?.trim()?.toIntOrNull()?.coerceIn(1, 12) ?: 12
+val propDay = versionProps.getProperty("APP_VERSION_DAY")?.trim()?.toIntOrNull()?.coerceIn(1, 31) ?: 1
+val propBuild = versionProps.getProperty("APP_VERSION_BUILD")?.trim()?.toIntOrNull()?.coerceIn(1, 99) ?: 1
+
+val defaultVersionCode = ((propYear % 100) * 1_000_000) + (propMonth * 10_000) + (propDay * 100) + propBuild
+val defaultVersionName = String.format(Locale.US, "%d.%02d.%02d.%d", propYear, propMonth, propDay, propBuild)
+
 val resolvedVersionName = project.findProperty("overrideVersionName")?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+  ?: defaultVersionName
 val resolvedVersionCode = project.findProperty("overrideVersionCode")?.toString()?.trim()?.toIntOrNull()
+  ?: defaultVersionCode
 
 android {
   namespace = "com.example"
@@ -20,8 +38,8 @@ android {
     applicationId = "com.aistudio.luzisla.ijvapp"
     minSdk = 24
     targetSdk = 36
-    versionCode = resolvedVersionCode ?: 26112710
-    versionName = resolvedVersionName ?: "26112710.0"
+    versionCode = resolvedVersionCode
+    versionName = resolvedVersionName
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

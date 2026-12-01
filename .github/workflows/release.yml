@@ -460,7 +460,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: "Luz Isla v${{ needs.build-release.outputs.version_name }} (Build ${{ needs.build-release.outputs.version_code }})"
           body_path: release-notes.md
-          generate_release_notes: true
+          generate_release_notes: false
           prerelease: ${{ inputs.prerelease || false }}
           make_latest: ${{ !(inputs.prerelease || false) }}
           files: |

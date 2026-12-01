@@ -152,35 +152,56 @@ object AppChangelogCatalog {
         AppReleaseSummary(
             version = "v$currentAppVersion",
             dateLabel = "Actual",
-            highlight = "Workflows duales CI/Release y sincronización dinámica del historial de novedades",
+            highlight = "Fuentes independientes, paso horario configurable, totales ±12 h exactos e ícono seguro",
             categories = listOf(
                 ChangelogCategoryItems(
                     category = ChangelogCategory.NUEVO,
                     items = listOf(
-                        "Separación de workflows de GitHub Actions: Android CI automático sin releases y Release Oficial manual con incremento de versión.",
-                        "Lectura y sincronización dinámica del historial de novedades directamente desde CHANGELOG.md en GitHub con caché local sin conexión.",
-                        "Aviso y notificación local automática al detectar una nueva versión en GitHub Releases con acceso directo a Actualizaciones.",
-                        "Descarga directa del APK compatible desde la app (arm64-v8a / armeabi-v7a / universal) con etiqueta de arquitectura detectada.",
-                        "Resumen diario de horas totales Con servicio y Sin servicio en Detalle del día y en la hoja de circuito.",
-                        "Sección de créditos del autor e historial de novedades categorizado en Acerca de Luz Isla."
+                        "Control independiente de fuentes externas: Configuración JSON, Horarios solares de Nueva Gerona y Actualizaciones en GitHub Releases con políticas y cachés propias.",
+                        "Paso configurable de etiquetas horarias (2 h, 3 h o 4 h) en Ajustes > Apariencia e interfaz con ajuste tipográfico automático.",
+                        "Selector de ordenamiento en Circuitos > Edición por Orden manual, Nombre o Modalidad.",
+                        "Interruptor en Ajustes > Notificaciones para desactivar todas las notificaciones y avisos de nuevas versiones."
                     )
                 ),
                 ChangelogCategoryItems(
                     category = ChangelogCategory.MEJORADO,
                     items = listOf(
-                        "Cabecera de Inicio ajustada para mostrar la fecha completa sin recortes y tarjetas compactas/grandes con mejor legibilidad.",
-                        "Tarjetas de Rotativos y Fijos en Calendario con los circuitos destacados en nueva línea mediante etiquetas de color.",
-                        "Rueda 3D continua adaptable automáticamente a modo Claro y Oscuro sin título redundante.",
-                        "Chips de estilo de widgets en una sola línea, URL de sincronización más compacta y formularios de edición optimizados."
+                        "Avisos compactos en línea en Inicio para errores de sincronización y nuevas versiones, y punto discreto en Actualizaciones y descargas.",
+                        "Etiquetas de circuitos reducidas en un 50 % dentro de las tarjetas Rotativos y Fijos en Calendario.",
+                        "Lectura directa de version.properties restaurada en app/build.gradle.kts y créditos actualizados a William JP."
                     )
                 ),
                 ChangelogCategoryItems(
                     category = ChangelogCategory.ARREGLADO,
                     items = listOf(
-                        "Corregido el recorte superior en la primera etiqueta de los diálogos compactos al editar circuitos.",
-                        "Evitado el salto de línea en los rangos horarios (a.m./p.m.) dentro de Detalle del día.",
-                        "Unificado Estado de la app y Comprobación unificada en Acerca de sin versiones repetidas.",
-                        "Corregida la extracción completa del historial de commits al publicar notas de Release en GitHub Actions."
+                        "Corregido el desfase de 1 minuto (23 h 59 m) en Totales del período al usar la ventana centrada ±12 h.",
+                        "Diferido el cambio del ícono dinámico del lanzador hasta segundo plano para evitar cierres mientras se usa la app."
+                    )
+                ),
+                ChangelogCategoryItems(
+                    category = ChangelogCategory.ELIMINADO,
+                    items = listOf(
+                        "Retirada la comprobación global unificada en favor del resumen Estado de las fuentes en Acerca de Luz Isla."
+                    )
+                )
+            )
+        ),
+        AppReleaseSummary(
+            version = "v2026.11.27.16",
+            dateLabel = "30/11/2026",
+            highlight = "Workflows duales CI/Release y sincronización dinámica del historial desde GitHub",
+            categories = listOf(
+                ChangelogCategoryItems(
+                    category = ChangelogCategory.NUEVO,
+                    items = listOf(
+                        "Separación de workflows de GitHub Actions: Android CI automático sin releases y Release Oficial manual con incremento de versión.",
+                        "Lectura y sincronización dinámica del historial de novedades directamente desde CHANGELOG.md en GitHub con caché local sin conexión."
+                    )
+                ),
+                ChangelogCategoryItems(
+                    category = ChangelogCategory.MEJORADO,
+                    items = listOf(
+                        "Tarjeta de Historial de novedades en Acerca de Luz Isla con etiqueta de origen en vivo, fecha de sincronización y botón de recarga manual."
                     )
                 )
             )

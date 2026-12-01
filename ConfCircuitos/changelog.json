@@ -3,6 +3,43 @@
   "source": "https://raw.githubusercontent.com/willljp93/Luz-Isla/main/CHANGELOG.md",
   "releases": [
     {
+      "version": "v2026.12.01.1",
+      "dateLabel": "01/12/2026",
+      "highlight": "Fuentes independientes, paso horario configurable, totales ±12 h exactos e ícono seguro en primer plano",
+      "categories": [
+        {
+          "category": "NUEVO",
+          "items": [
+            "Control independiente para Configuración JSON, Horarios solares y Actualizaciones en GitHub Releases mediante StartupRefreshCoordinator.",
+            "Control deslizante en Ajustes > Apariencia e interfaz para elegir etiquetas horarias cada 2 h, 3 h o 4 h con ajuste tipográfico automático.",
+            "Selector de orden en Circuitos > Edición por Orden manual, Nombre o Modalidad.",
+            "Interruptor en Ajustes > Notificaciones para desactivar todas las notificaciones y avisos de nuevas versiones."
+          ]
+        },
+        {
+          "category": "MEJORADO",
+          "items": [
+            "Avisos compactos en línea en Inicio para errores de sincronización y nuevas versiones, además de un punto indicador discreto en Actualizaciones y descargas.",
+            "Etiquetas de circuitos reducidas en un 50 % dentro de las tarjetas Rotativos y Fijos en Calendario.",
+            "Lectura directa de version.properties restaurada en app/build.gradle.kts y créditos actualizados a William JP."
+          ]
+        },
+        {
+          "category": "ARREGLADO",
+          "items": [
+            "Corregido el desfase de 1 minuto (23 h 59 m) en Totales del período al usar la ventana centrada ±12 h.",
+            "Diferido el cambio de ícono dinámico del lanzador hasta segundo plano para evitar cierres al usar la app."
+          ]
+        },
+        {
+          "category": "ELIMINADO",
+          "items": [
+            "Retirada la comprobación global unificada en favor de políticas independientes por cada fuente."
+          ]
+        }
+      ]
+    },
+    {
       "version": "v2026.11.27.16",
       "dateLabel": "30/11/2026",
       "highlight": "Workflows duales CI/Release y sincronización dinámica del historial desde GitHub",

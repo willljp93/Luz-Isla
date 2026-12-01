@@ -40,30 +40,28 @@ Luz Isla es una aplicación Android *offline-first* para consultar, organizar y 
 - Visualizar grupos y ciclos de rotación.
 
 ### Administrar la programación
-- Crear y editar circuitos, nombres, comentarios y favoritos.
+- Crear y editar circuitos, nombres, comentarios y favoritos, con ordenamiento por **Orden manual**, **Nombre** o **Modalidad**.
 - Definir **grupos rotativos** y ciclos con duración de servicio, duración sin servicio, referencia temporal y desfases.
 - Configurar **horarios fijos** por días de la semana y rangos de vigencia.
 - Añadir **excepciones manuales** para fechas concretas o períodos.
 - Establecer relaciones entre circuitos, como mismo horario, horario inverso o dependiente.
 
 ### Sincronizar, importar y compartir
-- Descargar configuraciones JSON mediante HTTPS.
-- Importar y exportar archivos JSON.
+- Control independiente de fuentes externas: **Configuración JSON comunitaria** por HTTPS, **horarios solares de Nueva Gerona** y **actualizaciones en GitHub Releases**, cada una con su propia frecuencia y caché local.
+- Avisos compactos en línea en **Inicio** ante errores de red o nuevas versiones sin bloquear la pantalla.
+- Importar y exportar archivos JSON con suma de verificación SHA-256.
 - Compartir configuraciones mediante códigos compactos **LUZ1**.
-- Crear respaldos locales antes de aplicar importaciones o sincronizaciones.
-- Conservar datos personales como favoritos, Mi vivienda, nombres y comentarios al fusionar configuraciones compatibles.
+- Crear respaldos locales antes de aplicar importaciones o sincronizaciones y conservar datos personales al fusionar configuraciones compatibles.
 
 ### Recibir avisos y consultar widgets
-- Configurar notificaciones locales relacionadas con los cambios de servicio programados.
+- Configurar notificaciones locales relacionadas con los cambios de servicio programados y elegir si recibir avisos de nuevas versiones de la app.
 - Elegir la anticipación de los avisos y si se aplican a todos los circuitos o solo a favoritos.
 - Añadir widgets para consultar un circuito favorito o uno elegido por el usuario.
-- Utilizar el icono dinámico del lanzador asociado al estado programado de Mi vivienda.
+- Utilizar el icono dinámico del lanzador asociado al estado programado de Mi vivienda, con aplicación segura al pasar a segundo plano.
 
 ### Personalizar la experiencia
-- Interfaz basada en **Material Design 3**.
-- Tema claro, oscuro o del sistema.
-- Colores dinámicos en dispositivos compatibles.
-- Preferencias de zona horaria y formato de 12 o 24 horas.
+- Interfaz basada en **Material Design 3** con tema claro, oscuro o del sistema y colores dinámicos en Android 12+.
+- Preferencias de zona horaria, formato de 12 o 24 horas, ventana centrada **±12 h** en Hoy y paso configurable de etiquetas horarias (**2 h**, **3 h** o **4 h**) en la línea de tiempo.
 - Pantallas adaptables a diferentes tamaños y resoluciones.
 
 ---
@@ -80,28 +78,28 @@ En cada versión encontrarás, cuando estén disponibles, estas variantes:
 
 | Archivo | Dispositivo recomendado |
 |---|---|
-| `arm64-v8a.apk` | Teléfonos Android modernos de 64 bits. |
-| `armeabi-v7a.apk` | Dispositivos ARM de 32 bits. |
-| `universal.apk` | Instalador universal para las arquitecturas compatibles. |
-| `sha256.txt` | Checksums para verificar la integridad de los APK. |
+| `LuzIsla-v<versión>-arm64-v8a.apk` | Teléfonos Android modernos de 64 bits. |
+| `LuzIsla-v<versión>-armeabi-v7a.apk` | Dispositivos ARM de 32 bits. |
+| `LuzIsla-v<versión>-universal.apk` | Instalador universal para las arquitecturas compatibles. |
+| `LuzIsla-v<versión>-sha256.txt` | Checksums para verificar la integridad de los APK. |
 
 **Recomendación:** descarga `arm64-v8a` si tu teléfono es de 64 bits. Si no conoces la arquitectura, utiliza el APK universal.
 
-También puedes consultar nuevas versiones desde **Ajustes → Actualizaciones y descargas** dentro de la aplicación.
+También puedes consultar nuevas versiones desde **Ajustes → Actualizaciones y descargas** dentro de la aplicación (con descarga directa opcional del APK compatible).
 
 ## Compatibilidad
 
 - **Android mínimo:** Android 7.0 (API 24).
 - **Arquitecturas publicadas:** ARM de 32 bits (`armeabi-v7a`) y ARM de 64 bits (`arm64-v8a`), además del APK universal.
 - La consulta de la programación guardada y los cálculos locales no requieren conexión permanente.
-- La conexión se utiliza para tareas opcionales como descargar configuraciones, consultar información solar y comprobar nuevas versiones.
+- La conexión se utiliza para tareas opcionales e independientes: descargar configuraciones JSON, consultar horarios solares diarios, leer el historial desde `CHANGELOG.md` y comprobar nuevas versiones.
 
 ## Documentación
 
 | Documento | Descripción |
 |---|---|
 | [Guía de uso](docs/GUIA_DE_USO.md) | Recorrido por Inicio, Calendario, Circuitos, Ajustes, notificaciones y widgets. |
-| [Funciones y arquitectura](docs/FUNCIONES_Y_ARQUITECTURA.md) | Motor de horarios, prioridades de reglas, formatos de intercambio, sincronización y CI/CD. |
+| [Funciones y arquitectura](docs/FUNCIONES_Y_ARQUITECTURA.md) | Motor de horarios, prioridades de reglas, formatos de intercambio, sincronización, versionado y CI/CD. |
 | [Changelog](CHANGELOG.md) | Historial de cambios del proyecto. |
 | [Configuración comunitaria](ConfCircuitos/luz_isla_config.json) | JSON de configuración utilizado como fuente predeterminada de sincronización. |
 | [Todas las versiones](https://github.com/willljp93/Luz-Isla/releases) | APK, checksums y notas de cada publicación. |
@@ -121,7 +119,10 @@ También puedes consultar nuevas versiones desde **Ajustes → Actualizaciones y
 ### Requisitos
 - JDK 21.
 - Android SDK con las plataformas y herramientas requeridas por el proyecto.
-- Gradle Wrapper incluido en el repositorio.
+- Gradle Wrapper incluido en el repositorio (`Gradle 9.9.3`).
+
+### Versionado
+La fuente única de verdad es [`version.properties`](version.properties) con formato `YYYY.MM.DD.N` y `versionCode` compacto `YYMMDDNN` (por ejemplo, `2026.12.01.1` → `26120101`). `app/build.gradle.kts` lee `version.properties` automáticamente y acepta sobrescritura mediante `-PoverrideVersionName` y `-PoverrideVersionCode` en CI/Release.
 
 ### Comandos
 
@@ -160,6 +161,10 @@ El repositorio incluye dos workflows en GitHub Actions: **Android CI** (`.github
 - [Proponer cambios mediante Pull Request](https://github.com/willljp93/Luz-Isla/pulls)
 
 Al reportar una diferencia de programación, incluye el circuito, la fecha y la regla o configuración utilizada. No incluyas información personal sensible.
+
+## Créditos
+
+Desarrollado y mantenido por **William JP** (`willljp93`).
 
 ---
 

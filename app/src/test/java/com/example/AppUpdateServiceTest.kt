@@ -312,7 +312,11 @@ class AppUpdateServiceTest {
     @Test
     fun `verify BuildConfig version metadata is present and valid`() {
         assertTrue(BuildConfig.VERSION_NAME.isNotBlank())
-        assertTrue(BuildConfig.VERSION_CODE > 0)
+        assertTrue(
+            "Expected YYYY.MM.DD.N versionName, got ${BuildConfig.VERSION_NAME}",
+            Regex("""^\d{4}\.\d{2}\.\d{2}\.\d+$""").matches(BuildConfig.VERSION_NAME)
+        )
+        assertTrue(BuildConfig.VERSION_CODE >= 26120101)
     }
 
     @Test
