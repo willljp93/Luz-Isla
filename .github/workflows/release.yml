@@ -719,6 +719,11 @@ jobs:
                   pr_url = pr_res.stdout.strip()
                   print(f"Created PR: {pr_url}")
                   append_summary(f"### Siguiente ciclo de versión\n- PR creado automáticamente: {pr_url}")
+                  merge_res = run(["gh", "pr", "merge", branch_name, "--auto", "--squash", "--delete-branch"], check=False)
+                  if merge_res.returncode == 0:
+                      print("Auto-merge programado exitosamente para el PR.")
+                  else:
+                      print("Auto-merge no programado (puede requerir habilitar 'Allow auto-merge' en Settings del repositorio).")
               else:
                   err_detail = f"{pr_res.stdout}\n{pr_res.stderr}".strip()
                   if "not permitted to create or approve pull requests" in err_detail:
