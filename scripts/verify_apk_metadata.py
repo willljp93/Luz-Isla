@@ -383,7 +383,7 @@ def main():
     parser.add_argument(
         "expected_app_id",
         nargs="?",
-        default="com.threeare.luzisla",
+        default="com.aistudio.luzisla.ijvapp",
         help="Expected Android package / applicationId",
     )
     parser.add_argument(

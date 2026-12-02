@@ -29,6 +29,13 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 
 ---
 
+## [2026.12.01.4] - 2026-12-01 (`Build 26120104`)
+
+### Cambiado
+- **Alineación de Package ID para Google Play**: restablecido el `applicationId` predeterminado a `com.aistudio.luzisla.ijvapp` para la publicación en Google Play Console preservando el soporte de sobrescritura para releases oficiales.
+
+---
+
 ## [2026.12.01.3] - 2026-12-01 (`Build 26120103`)
 
 ### Agregado

@@ -93,17 +93,24 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "com.threeare.luzisla"
+    applicationId = "com.aistudio.luzisla.ijvapp"
+    minSdk = 24
+    targetSdk = 36
+    versionCode = 26120104
+    versionName = "2026.12.01.4"
+
+    if (resolvedVersionCode != 26120104) {
+      versionCode = resolvedVersionCode
+    }
+    if (resolvedVersionName != "2026.12.01.4") {
+      versionName = resolvedVersionName
+    }
     project.findProperty("overrideApplicationId")?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { overrideId ->
       if (!Regex("""^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$""").matches(overrideId)) {
         throw GradleException("overrideApplicationId '$overrideId' no es un ID de paquete Android válido.")
       }
       applicationId = overrideId
     }
-    minSdk = 24
-    targetSdk = 36
-    versionCode = resolvedVersionCode
-    versionName = resolvedVersionName
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

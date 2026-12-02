@@ -152,6 +152,19 @@ object AppChangelogCatalog {
         AppReleaseSummary(
             version = "v$currentAppVersion",
             dateLabel = "Actual",
+            highlight = "Alineación de Package ID para Google Play Console",
+            categories = listOf(
+                ChangelogCategoryItems(
+                    category = ChangelogCategory.MEJORADO,
+                    items = listOf(
+                        "Restablecido el applicationId com.aistudio.luzisla.ijvapp para publicación directa en Google Play Console."
+                    )
+                )
+            )
+        ),
+        AppReleaseSummary(
+            version = "v2026.12.01.3",
+            dateLabel = "01/12/2026",
             highlight = "Manejo resiliente de Pull Requests y verificación robusta de firmas APK",
             categories = listOf(
                 ChangelogCategoryItems(
