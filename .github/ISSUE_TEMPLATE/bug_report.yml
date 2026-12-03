@@ -7,7 +7,7 @@ body:
     id: version
     attributes:
       label: Versión de Luz Isla
-      placeholder: "Ej.: 2026.12.01.1 (Build 26120101)"
+      placeholder: "Ej.: 2026.12.03.1 (Build 26120301)"
     validations:
       required: true
   - type: input

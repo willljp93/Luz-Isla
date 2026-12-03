@@ -575,7 +575,7 @@ class SettingsTabsUiTest {
         val liteRemoteMd = """
             # Historial resumido — Luz Isla
 
-            ## [2026.12.03.1] - 2026-12-03
+            ## [2099.12.31.1] - 2099-12-31
             Buscador unificado, orden por código oficial e historial resumido Lite en Ajustes.
 
             ## [2026.11.27.16] - 2026-11-30
@@ -629,8 +629,8 @@ class SettingsTabsUiTest {
             .assertIsDisplayed()
             .assertTextContains("Sync:", substring = true)
 
-        composeRule.onNodeWithText("v2026.12.03.1").assertIsDisplayed()
-        composeRule.onNodeWithText("03/12/2026").assertIsDisplayed()
+        composeRule.onNodeWithText("v2099.12.31.1").assertIsDisplayed()
+        composeRule.onNodeWithText("31/12/2099").assertIsDisplayed()
         composeRule.onNodeWithText("Buscador unificado", substring = true).assertIsDisplayed()
 
         // Must NOT render 4 category badges or stray bullets

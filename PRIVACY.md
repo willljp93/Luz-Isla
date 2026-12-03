@@ -10,7 +10,7 @@ Toda tu configuración operativa se guarda exclusivamente en el almacenamiento p
 
 - Catálogo de circuitos, grupos rotativos, ciclos, horarios fijos, excepciones manuales, relaciones y copias de respaldo previas a importaciones/sincronizaciones.
 - Preferencias personales: circuitos marcados como **Favoritos**, circuito seleccionado como **Mi vivienda**, nombres personalizados, comentarios, tema, zona horaria, paso horario de la línea de tiempo, preferencias de notificaciones, widgets e ícono dinámico.
-- Cachés locales opcionales para uso sin conexión: última respuesta solar, copia local de `CHANGELOG.md` y último estado conocido de GitHub Releases.
+- Cachés locales opcionales para uso sin conexión: última respuesta solar, copia local de `CHANGELOG_LITE.md` y último estado conocido de GitHub Releases.
 
 > **Respaldo del sistema (`allowBackup`):** el manifiesto de Android tiene habilitado `android:allowBackup="true"` con reglas predeterminadas del sistema operativo, por lo que el usuario puede tener activa la copia de seguridad estándar de Android según la configuración de su dispositivo.
 
@@ -26,11 +26,11 @@ La aplicación **no envía datos personales, identificadores de dispositivo, ubi
 2. **Horarios solares (`api.sunrisesunset.io`)**
    - **Cuándo ocurre:** como máximo una vez al día si está activado *Actualizar horarios solares automáticamente*, o manualmente desde *Ajustes → Sincronización*.
    - **Qué se envía en la consulta:** únicamente las coordenadas públicas fijas de Nueva Gerona (`lat=21.8867`, `lng=-82.8056`), la fecha y tu identificador de zona horaria configurado (p. ej. `America/Havana`). No utiliza GPS ni ubicación del dispositivo.
-3. **Historial de novedades (`raw.githubusercontent.com/.../CHANGELOG.md`)**
+3. **Historial de novedades resumido (`raw.githubusercontent.com/.../CHANGELOG_LITE.md`)**
    - **Cuándo ocurre:** en segundo plano con caché de 6 horas o manualmente desde *Acerca de Luz Isla*.
 4. **Comprobación de actualizaciones y descargas (`api.github.com/repos/willljp93/Luz-Isla/releases`)**
    - **Cuándo ocurre:** según la frecuencia configurada (`12 h`, `24 h`, `48 h` o *Solo manual*).
-   - **Qué se envía:** cabecera estándar `User-Agent` con la versión instalada de la app (p. ej. `Luz-Isla-Android/2026.12.01.1`) para consultar la última versión publicada. Si activas la descarga directa del APK, Android `DownloadManager` descarga el instalador oficial en tu carpeta de Descargas.
+   - **Qué se envía:** cabecera estándar `User-Agent` con la versión instalada de la app (p. ej. `Luz-Isla-Android/2026.12.03.1`) para consultar la última versión publicada. Si activas la descarga directa del APK, Android `DownloadManager` descarga el instalador oficial en tu carpeta de Descargas.
 
 *(Como en cualquier conexión HTTPS estándar, los proveedores de alojamiento externos como GitHub o SunriseSunset.io pueden registrar temporalmente la dirección IP técnica de la petición conforme a sus propias políticas de privacidad).*
 

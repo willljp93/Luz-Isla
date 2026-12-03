@@ -58,7 +58,7 @@ La pantalla **Inicio** está diseñada para saber en segundos qué circuitos tie
 Al tocar un circuito (o pulsar **Detalles**) se abre su vista extendida:
 - **Rueda cilíndrica 3D continua**: se adapta automáticamente al tema Claro u Oscuro y te permite deslizar horizontalmente para recorrer días anteriores o futuros.
 - **Sincronización con el selector de fechas**: mover la rueda 3D actualiza automáticamente la fecha seleccionada arriba, y cambiar la fecha en el selector mueve la rueda 3D al mismo día.
-- **Resumen diario de horas**: suma el total de horas **Con servicio** y **Sin servicio** del día o de la ventana ±12 h mostrada.
+- **Resumen diario de horas**: suma el total de horas **Con servicio** y **Sin servicio** del día completo de **24 h** seleccionado (incluso cuando está activa la vista centrada `±12 h`).
 - Lista de segmentos exactos del día en una sola línea legible, regla aplicada (*Excepción manual*, *Horario por fecha*, *Relación sincronizada*, *Horario fijo*, *Grupo rotativo*) y relaciones asociadas.
 
 ---
@@ -88,7 +88,7 @@ La pestaña **Circuitos** mantiene fija su barra superior al hacer scroll y se d
 ### A. Edición (circuitos)
 - Crea circuitos nuevos o edita existentes: código oficial, nombre personalizado, comentario/localidad, estado activo, favorito y **Mi vivienda** (circuito principal).
 - Filtra rápidamente con los chips centrados (*Todos*, grupos existentes y *Fijos*).
-- Ordena la lista mediante el selector **Orden** (*Orden manual*, *Nombre* o *Modalidad*); al elegir *Nombre* o *Modalidad*, el reordenamiento manual queda deshabilitado para respetar el criterio activo.
+- Ordena la lista mediante el selector **Orden** (*Código oficial (A–Z)* predeterminado, *Orden manual*, *Nombre (A–Z)* o *Modalidad*); al elegir cualquier criterio automático, el reordenamiento manual queda deshabilitado para respetar el orden activo.
 - Asigna la modalidad de programación:
   - **Fijo**: sigue reglas semanales fijas.
   - **Rotativo**: pertenece a un grupo dentro de un ciclo rotativo.
@@ -127,7 +127,7 @@ Contiene 5 subsecciones:
 - **Importar, exportar y respaldos**: exporta archivos `.json` con versionado diario (`YYYY.MM.DD.N`) o códigos compactos `LUZ1-...` compartibles por WhatsApp o Telegram, e incluye **Restaurar respaldo anterior** para revertir el último cambio.
 - **Notificaciones**: menú desplegable de antelación (*Sin antelación*, *5 min*, *10 min*, *15 min*, *30 min* o *1 hora*), alcance (*Solo favoritos* o *Todos*), alertas de inicio, fin, próximo restablecimiento o nueva programación, e interruptor independiente **Notificaciones de nueva versión** para activar o silenciar todos los avisos de actualización.
 - **Actualizaciones y descargas**: comprueba nuevas versiones en **GitHub Releases** con frecuencia configurable (*Cada 12 h*, *Cada 24 h*, *Cada 48 h* o *Solo manual*), muestra un discreto punto indicador en la fila de Ajustes cuando hay actualización disponible, detecta la ABI compatible (`arm64-v8a` / `armeabi-v7a` / `universal`), permite habilitar la **descarga directa del APK** y ofrece acceso directo a los canales oficiales activos en **GitHub Releases**, **Telegram** (`t.me/Luz_Isla`) y **WhatsApp**.
-- **Acerca de Luz Isla**: presenta la versión instalada, el resumen de solo lectura **Estado de las fuentes** (Configuración JSON, Horarios solares y Actualizaciones de la app), el *Aviso informativo*, los **créditos del autor (William JP)** y el **Historial de novedades** sincronizado desde `CHANGELOG.md` en GitHub (con caché offline y botón de recarga manual) por categorías (*Nuevo*, *Mejorado*, *Arreglado*, *Eliminado*).
+- **Acerca de Luz Isla**: presenta la versión instalada, el resumen de solo lectura **Estado de las fuentes** (Configuración JSON, Horarios solares y Actualizaciones de la app), el *Aviso informativo*, los **créditos del autor (William JP)** y el **Historial de novedades** resumido sincronizado desde `CHANGELOG_LITE.md` en GitHub (indicando *GitHub • En vivo*, *GitHub • Sincronizado* o *Incluido en la app*, con caché offline y recarga manual).
 
 ---
 

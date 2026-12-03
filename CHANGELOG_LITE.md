@@ -2,6 +2,9 @@
 
 <!-- Archivo generado automáticamente desde CHANGELOG.md. No editar manualmente. -->
 
+## [2026.12.03.1] - 2026-12-03
+Buscador unificado, orden por código oficial, historial Lite, totales 24 h exactos y CI optimizado.
+
 ## [2026.12.01.4] - 2026-12-01
 Alineación del identificador Android para publicar la aplicación en Google Play.
 

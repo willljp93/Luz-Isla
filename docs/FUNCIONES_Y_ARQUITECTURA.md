@@ -56,7 +56,7 @@ Para determinar el estado de un circuito en un instante dado, el motor aplica el
   - **Ticks menores** cada **1 hora**.
   - **Ticks mayores con etiqueta** cada **2 h**, **3 h** o **4 h** según `timelineHourStepHours`, escalando automáticamente el tamaño tipográfico cuando hay mayor densidad para evitar solapamientos. En modo centrado ±12 h se alinean a horas exactas en punto sin minutos.
   - **Cambio de día**: identifica los cruces de medianoche (`12am` / `00h`) para alternar el tono de las etiquetas del día contiguo.
-- `ScheduleEngine.centeredWindowBounds(...)` alinea el inicio y el fin de la ventana centrada `±12 h` al minuto exacto (`24 h = 1440 min`), garantizando que la suma de duraciones en `ScheduleEngine.summarizeTimelineDurations(...)` y `TimelineDailyHoursSummaryCard` sea exacta sin pérdida de 1 minuto.
+- `ScheduleEngine.centeredWindowBounds(...)` alinea el inicio y el fin de la ventana centrada `±12 h` al minuto exacto (`24 h = 1440 min`) para la representación visual centrada en **Ahora**, mientras que `ScheduleEngine.summarizeTimelineDurations(...)` y `TimelineDailyHoursSummaryCard` calculan siempre los totales **Con servicio** y **Sin servicio** del día completo de **24 h** (`00:00` – `24:00`).
 - `Continuous3DTickerTimeline` adapta toda su paleta de tambor, texto, retícula y degradados automáticamente al tema **Claro** u **Oscuro** activo.
 
 ### Persistencia local (`AppDatabase` v6) y migraciones
@@ -185,7 +185,7 @@ La carpeta pública [`ConfCircuitos/`](../ConfCircuitos/) contiene la configurac
 | Servicio | Política y frecuencia | Comportamiento offline |
 | :--- | :--- | :--- |
 | **GitHub Raw (`ConfCircuitos/luz_isla_config.json`)** | `Al abrir la app` (arranque) o periódico por `WorkManager` (`Cada 1 h` / `Cada 24 h`). | Conserva programación local sin sobrescribir nada y muestra aviso compacto en Inicio si falla. |
-| **GitHub Raw (`CHANGELOG.md`)** | Caché local en DataStore válida por `6 h` + refresco manual desde *Acerca de Luz Isla*. | Muestra la última copia cacheada o el historial incluido en `AppChangelogCatalog`. |
+| **GitHub Raw (`CHANGELOG_LITE.md`)** | Caché local aislada en DataStore válida por `6 h` + refresco manual desde *Acerca de Luz Isla* (`scripts/generate_changelog_lite.py` lo sincroniza desde `CHANGELOG.md`). | Muestra la última copia cacheada (*GitHub • Sincronizado*) o el historial resumido incluido en `AppChangelogCatalog` (*Incluido en la app*). |
 | **GitHub Releases API** (`willljp93/Luz-Isla`) | Frecuencia propia (`12 h`, `24 h`, `48 h` o `Solo manual`) + interruptor `notifyAppUpdates` para alertas. | Devuelve el último estado cacheado sin bloquear la app. |
 | **SunriseSunset.io** | Caché diaria para Nueva Gerona (`21.8867, -82.8056`) si `autoSolarSyncEnabled = true`. | Usa la caché más reciente o los valores locales configurados (`06:30`–`18:30` por defecto). |
 
@@ -195,22 +195,22 @@ La carpeta pública [`ConfCircuitos/`](../ConfCircuitos/) contiene la configurac
 
 ### Versionado único (`version.properties`)
 `version.properties` centraliza el versionado diario `YYYY.MM.DD.N`:
-- Formato compacto `versionCode = (YY * 1_000_000) + (MM * 10_000) + (DD * 100) + N` (por ejemplo `2026.12.01.1` → `26120101`).
+- Formato compacto `versionCode = (YY * 1_000_000) + (MM * 10_000) + (DD * 100) + N` (por ejemplo `2026.12.03.1` → `26120301`).
 
 `app/build.gradle.kts` lee directamente `version.properties` como fuente predeterminada (con validación estricta de fecha real de calendario `LocalDate` y `APP_VERSION_BUILD` en `1..99`, fallando si falta o es inválido) y acepta sobrescritura validada mediante `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId` (manteniendo `com.aistudio.luzisla.ijvapp` como predeterminado de desarrollo local y exigiendo `com.threeare.luzisla` en Releases oficiales).
 
 ### Workflows independientes de GitHub Actions
 1. **CI automático sin Releases (`.github/workflows/android-ci.yml`)**:
-   - Se activa automáticamente en cada `push` o `pull_request` sobre `main`/`master` (y también puede lanzarse manualmente), con acciones fijadas por *commit SHA*.
-   - Ejecuta `:app:testDebugUnitTest`, `:app:lintDebug`, compila los APK Debug divididos por ABI (`Gradle 9.9.3`), valida los metadatos, variantes requeridas y firma mediante `scripts/verify_apk_metadata.py` (`aapt` + `apksigner`) y sube el artefacto temporal `luz-isla-ci-apks`.
+   - Se activa automáticamente en cada `push` (omitiendo cambios exclusivos en `ConfCircuitos/**`) o `pull_request` sobre `main`/`master` (y también puede lanzarse manualmente), con acciones fijadas por *commit SHA*.
+   - Valida que `CHANGELOG_LITE.md` esté sincronizado con `CHANGELOG.md` (`python3 scripts/generate_changelog_lite.py --check`), ejecuta `:app:testDebugUnitTest`, `:app:lintDebug`, compila los APK Debug divididos por ABI (`Gradle 9.9.3`), valida los metadatos, variantes requeridas y firma mediante `scripts/verify_apk_metadata.py` (`aapt` + `apksigner`) y sube el artefacto temporal `luz-isla-ci-apks`.
    - **No crea GitHub Releases, no publica etiquetas ni modifica `version.properties`.**
 2. **Release Oficial manual (`.github/workflows/release.yml`)**:
    - Se activa manualmente mediante *Run workflow* (`workflow_dispatch`: `auto_next`, `use_version_properties` o `custom`) o al empujar una etiqueta `v*`.
-   - Exige estrictamente `vars.CUSTOM_APP_ID == com.threeare.luzisla`, secretos de firma (`KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD` con alias `upload`, sin respaldo Debug), entrada válida `## [YYYY.MM.DD.N]` en `CHANGELOG.md` y monotonicidad de `versionCode` respecto al último Release publicado.
+   - Exige estrictamente `vars.CUSTOM_APP_ID == com.threeare.luzisla`, secretos de firma (`KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD` con alias `upload`, sin respaldo Debug), entrada válida `## [YYYY.MM.DD.N]` en `CHANGELOG.md` (extrayendo las notas completas sin `### Resumen breve`) y monotonicidad de `versionCode` respecto al último Release publicado.
    - Ejecuta `:app:testDebugUnitTest`, `:app:lintRelease` y `:app:assembleRelease` con `-PenableAbiSplits=true` y `-PoverrideApplicationId=com.threeare.luzisla`, borrando inmediatamente `my-upload-key.jks` del runner.
    - Verifica mediante `scripts/verify_apk_metadata.py` las tres variantes (`arm64-v8a`, `armeabi-v7a`, `universal`), firma criptográfica con `apksigner`, continuidad de certificado SHA-256 contra el release oficial previo y archivo `sha256.txt`.
    - Publica el **GitHub Release** oficial y abre un **Pull Request** (`automation/bump-version-after-<versión>`) para actualizar `version.properties` al siguiente ciclo sin empujar directamente a `main`.
-   - `StartupRefreshCoordinator` y `AppUpdateService.notifyIfNewVersionFound` emiten una notificación local única (si `notifyAppUpdates` está activo, con *deep link* `EXTRA_OPEN_UPDATES` hacia *Actualizaciones y descargas*) y muestran un aviso compacto en Inicio cuando detectan una versión remota superior, mientras que `ChangelogSyncService` actualiza el historial desde `CHANGELOG.md`.
+   - `StartupRefreshCoordinator` y `AppUpdateService.notifyIfNewVersionFound` emiten una notificación local única (si `notifyAppUpdates` está activo, con *deep link* `EXTRA_OPEN_UPDATES` hacia *Actualizaciones y descargas*) y muestran un aviso compacto en Inicio cuando detectan una versión remota superior, mientras que `ChangelogSyncService` actualiza el historial resumido desde `CHANGELOG_LITE.md`.
 
 ---
 

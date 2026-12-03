@@ -240,7 +240,35 @@ object AppChangelogCatalog {
     fun bundledReleaseHistory(currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME): List<AppReleaseSummary> = listOf(
         AppReleaseSummary(
             version = "v$currentAppVersion",
-            dateLabel = "Actual",
+            dateLabel = if (currentAppVersion == "2026.12.03.1") "03/12/2026" else "Actual",
+            highlight = "Buscador unificado, orden por código oficial, historial Lite y totales 24 h exactos",
+            categories = listOf(
+                ChangelogCategoryItems(
+                    category = ChangelogCategory.NUEVO,
+                    items = listOf(
+                        "Orden predeterminado por Código oficial (A–Z) con ordenamiento alfanumérico natural en Circuitos > Edición.",
+                        "Historial resumido CHANGELOG_LITE.md sincronizado automáticamente desde CHANGELOG.md para lectura limpia en la app.",
+                        "Exclusión de ConfCircuitos/** en Android CI para evitar compilaciones innecesarias al ajustar horarios comunitarios."
+                    )
+                ),
+                ChangelogCategoryItems(
+                    category = ChangelogCategory.MEJORADO,
+                    items = listOf(
+                        "Fila unificada de controles y buscador adaptativo (48 dp) en Inicio y Circuitos.",
+                        "Tarjeta renovada de Historial de novedades en Acerca de Luz Isla usando CHANGELOG_LITE.md."
+                    )
+                ),
+                ChangelogCategoryItems(
+                    category = ChangelogCategory.ARREGLADO,
+                    items = listOf(
+                        "Totales del período calculados siempre sobre el día completo de 24 h aunque esté activa la ventana centrada ±12 h."
+                    )
+                )
+            )
+        ),
+        AppReleaseSummary(
+            version = "v2026.12.01.4",
+            dateLabel = "01/12/2026",
             highlight = "Alineación de Package ID para Google Play Console",
             categories = listOf(
                 ChangelogCategoryItems(
@@ -435,7 +463,12 @@ object AppChangelogCatalog {
     fun bundledLiteHistory(currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME): List<AppReleaseLiteSummary> = listOf(
         AppReleaseLiteSummary(
             version = "v$currentAppVersion",
-            dateLabel = if (currentAppVersion == "2026.12.01.4") "01/12/2026" else "Actual",
+            dateLabel = if (currentAppVersion == "2026.12.03.1") "03/12/2026" else "Actual",
+            summary = "Buscador unificado, orden por código oficial, historial Lite, totales 24 h exactos y CI optimizado."
+        ),
+        AppReleaseLiteSummary(
+            version = "v2026.12.01.4",
+            dateLabel = "01/12/2026",
             summary = "Alineación del identificador Android para publicar la aplicación en Google Play."
         ),
         AppReleaseLiteSummary(

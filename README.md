@@ -40,7 +40,7 @@ Luz Isla es una aplicación Android *offline-first* para consultar, organizar y 
 - Visualizar grupos y ciclos de rotación.
 
 ### Administrar la programación
-- Crear y editar circuitos, nombres, comentarios y favoritos, con ordenamiento por **Orden manual**, **Nombre** o **Modalidad**.
+- Crear y editar circuitos, nombres, comentarios y favoritos, con ordenamiento predeterminado por **Código oficial (`A–Z`)**, además de **Orden manual**, **Nombre** o **Modalidad**.
 - Definir **grupos rotativos** y ciclos con duración de servicio, duración sin servicio, referencia temporal y desfases.
 - Configurar **horarios fijos** por días de la semana y rangos de vigencia.
 - Añadir **excepciones manuales** para fechas concretas o períodos.
@@ -95,7 +95,7 @@ También puedes consultar nuevas versiones desde **Ajustes → Actualizaciones y
 - **Android mínimo:** Android 7.0 (API 24).
 - **Arquitecturas publicadas:** ARM de 32 bits (`armeabi-v7a`) y ARM de 64 bits (`arm64-v8a`), además del APK universal.
 - La consulta de la programación guardada y los cálculos locales no requieren conexión permanente.
-- La conexión se utiliza para tareas opcionales e independientes: descargar configuraciones JSON, consultar horarios solares diarios, leer el historial desde `CHANGELOG.md` y comprobar nuevas versiones.
+- La conexión se utiliza para tareas opcionales e independientes: descargar configuraciones JSON, consultar horarios solares diarios, leer el historial resumido desde `CHANGELOG_LITE.md` y comprobar nuevas versiones.
 
 ## Documentación
 
@@ -105,7 +105,8 @@ También puedes consultar nuevas versiones desde **Ajustes → Actualizaciones y
 | [Funciones y arquitectura](docs/FUNCIONES_Y_ARQUITECTURA.md) | Motor de horarios, prioridades de reglas, Room v6, formatos de intercambio, versionado y CI/CD. |
 | [Privacidad](PRIVACY.md) | Datos locales, conexiones HTTPS opcionales y permisos declarados. |
 | [Seguridad](SECURITY.md) | Reporte de vulnerabilidades y verificación criptográfica de APK oficiales. |
-| [Changelog](CHANGELOG.md) | Historial de cambios del proyecto. |
+| [Changelog](CHANGELOG.md) | Historial completo de cambios del proyecto. |
+| [Changelog Lite](CHANGELOG_LITE.md) | Historial resumido sincronizado automáticamente para lectura dentro de la app. |
 | [Configuración comunitaria](ConfCircuitos/luz_isla_config.json) | JSON de configuración utilizado como fuente predeterminada de sincronización. |
 | [Todas las versiones](https://github.com/willljp93/Luz-Isla/releases) | APK, checksums y notas de cada publicación. |
 
@@ -127,7 +128,7 @@ También puedes consultar nuevas versiones desde **Ajustes → Actualizaciones y
 - Gradle Wrapper incluido en el repositorio (`Gradle 9.9.3`).
 
 ### Versionado y Package ID
-La fuente única de verdad es [`version.properties`](version.properties) con formato `YYYY.MM.DD.N` y `versionCode` compacto `YYMMDDNN` (por ejemplo, `2026.12.01.3` → `26120103`). `app/build.gradle.kts` valida calendario y rango `1..99` directamente desde `version.properties`, usa `com.aistudio.luzisla.ijvapp` como `applicationId` predeterminado de desarrollo local y acepta `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId` (`com.threeare.luzisla` en Releases oficiales).
+La fuente única de verdad es [`version.properties`](version.properties) con formato `YYYY.MM.DD.N` y `versionCode` compacto `YYMMDDNN` (por ejemplo, `2026.12.03.1` → `26120301`). `app/build.gradle.kts` valida calendario y rango `1..99` directamente desde `version.properties`, usa `com.aistudio.luzisla.ijvapp` como `applicationId` predeterminado de desarrollo local y acepta `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId` (`com.threeare.luzisla` en Releases oficiales).
 
 ### Comandos
 
@@ -155,7 +156,7 @@ Generar APK separados por arquitectura (por ejemplo con ID de paquete oficial):
 ./gradlew :app:assembleRelease -PenableAbiSplits=true -PoverrideApplicationId=com.threeare.luzisla
 ```
 
-El repositorio incluye dos workflows en GitHub Actions: **Android CI** (`.github/workflows/android-ci.yml`), automático en cada cambio para validar pruebas, lint y APK sin publicar versiones, y **Release Oficial** (`.github/workflows/release.yml`), manual mediante *Run workflow* (o etiquetas `v*`) para compilar los APK Release firmados, verificar su firma criptográfica y metadatos, publicar los instaladores en GitHub Releases y abrir un Pull Request para actualizar `version.properties`.
+El repositorio incluye dos workflows en GitHub Actions: **Android CI** (`.github/workflows/android-ci.yml`), automático en cada cambio fuera de `ConfCircuitos/**` para validar `CHANGELOG_LITE.md`, pruebas, lint y APK sin publicar versiones, y **Release Oficial** (`.github/workflows/release.yml`), manual mediante *Run workflow* (o etiquetas `v*`) para compilar los APK Release firmados, verificar su firma criptográfica y metadatos, publicar los instaladores en GitHub Releases (extrayendo las notas completas sin `### Resumen breve`) y abrir un Pull Request para actualizar `version.properties`.
 
 ## Reportar problemas o sugerir mejoras
 

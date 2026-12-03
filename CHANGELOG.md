@@ -32,6 +32,29 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 
 ---
 
+## [2026.12.03.1] - 2026-12-03 (`Build 26120301`)
+
+### Resumen breve
+- Buscador unificado, orden por código oficial, historial Lite, totales 24 h exactos y CI optimizado.
+
+### Agregado
+- **Orden por Código oficial (`A–Z`) en Circuitos**: nueva modalidad predeterminada en *Circuitos → Edición* que ordena de forma alfanumérica natural por código oficial (`Circuit.code`), guardando la preferencia del usuario y deshabilitando el reordenamiento manual cuando está activa.
+- **Historial de novedades Lite (`CHANGELOG_LITE.md`)**: nuevo archivo resumido generado y validado automáticamente desde `CHANGELOG.md` mediante `scripts/generate_changelog_lite.py` para mostrar en la aplicación resúmenes breves y limpios sin boletines técnicos extensos ni secciones internas.
+- **Exclusión de `ConfCircuitos/**` en Android CI**: los cambios exclusivos en la carpeta de configuración comunitaria de circuitos omiten la compilación y las pruebas de la app en GitHub Actions.
+
+### Cambiado
+- **Fila unificada de controles y buscador en Inicio y Circuitos**: altura visual uniforme (`48 dp`), radios M3 consistentes, placeholder adaptativo en escala compacta (`bodySmall`) con prioridad de espacio en pantallas estrechas y preservación de la tipografía legible (`bodyMedium`) en el texto introducido.
+- **Tarjeta renovada de Historial de novedades**: *Acerca de Luz Isla* ahora sincroniza `CHANGELOG_LITE.md` con caché aislada e indicación clara de origen (*GitHub • En vivo*, *GitHub • Sincronizado* o *Incluido en la app*), sin insignias de categoría redundantes ni texto técnico.
+- **Notas limpias en GitHub Releases**: el workflow oficial excluye automáticamente la subsección `### Resumen breve` al publicar las notas completas del lanzamiento.
+
+### Corregido
+- **Totales exactos de 24 h del día en ventana centrada**: al activar *Centrar línea de tiempo en la hora actual* (`±12 h`), el bloque *Totales del período* en *Calendario* y *Detalles del circuito* vuelve a calcular siempre las horas **Con servicio** y **Sin servicio** del día completo de 24 horas en lugar de sumar la ventana móvil centrada.
+
+### Eliminado
+- **Eliminado `ConfCircuitos/changelog.json`**: retirado el archivo auxiliar innecesario tras consolidar la sincronización ligera en `CHANGELOG_LITE.md`.
+
+---
+
 ## [2026.12.01.4] - 2026-12-01 (`Build 26120104`)
 
 ### Resumen breve
