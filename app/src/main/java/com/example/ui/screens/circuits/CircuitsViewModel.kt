@@ -134,7 +134,11 @@ class CircuitsViewModel(
     ) { snapshot, prefs, controls, showInact, msg ->
         val zoneId = ScheduleEngine.effectiveZone(prefs.useSystemTimezone, prefs.manualTimezoneId)
         val groupNameMap = snapshot.groups.associate { it.id to it.name.lowercase() }
-        val activeSortMode = controls.pendingSortMode ?: CircuitSortMode.fromKey(prefs.circuitSortModeKey)
+        val persistedMode = CircuitSortMode.fromKey(prefs.circuitSortModeKey)
+        if (controls.pendingSortMode != null && controls.pendingSortMode == persistedMode) {
+            pendingSortMode.compareAndSet(controls.pendingSortMode, null)
+        }
+        val activeSortMode = controls.pendingSortMode ?: persistedMode
         val comparator = when (activeSortMode) {
             CircuitSortMode.CODE ->
                 compareBy<Circuit> { !it.isActive }
@@ -248,15 +252,10 @@ class CircuitsViewModel(
     }
 
     fun setSortMode(mode: CircuitSortMode) {
-        val seq = sortModeRequestSeq.incrementAndGet()
         pendingSortMode.value = mode
         viewModelScope.launch {
             sortModeWriteMutex.withLock {
-                val target = pendingSortMode.value ?: mode
-                prefsRepo.setCircuitSortMode(target.name)
-                if (sortModeRequestSeq.get() == seq) {
-                    pendingSortMode.value = null
-                }
+                prefsRepo.setCircuitSortMode(mode.name)
             }
         }
     }

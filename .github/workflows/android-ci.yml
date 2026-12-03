@@ -155,6 +155,51 @@ jobs:
             -PoverrideVersionCode="${{ steps.app_version.outputs.version_code }}" \
             -PoverrideApplicationId="${{ steps.pkg_id.outputs.app_id }}"
 
+      - name: Print Failed Tests Summary
+        if: failure() && steps.changes.outputs.skip_build != 'true'
+        run: |
+          echo "::group::Resumen de pruebas fallidas"
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+
+          xml_files = glob.glob("app/build/test-results/testDebugUnitTest/*.xml")
+          failures = 0
+          for xf in sorted(xml_files):
+              try:
+                  tree = ET.parse(xf)
+                  root = tree.getroot()
+                  for tc in root.findall(".//testcase"):
+                      fail = tc.find("failure")
+                      err = tc.find("error")
+                      node = fail if fail is not None else err
+                      if node is not None:
+                          failures += 1
+                          cls = tc.attrib.get("classname", "")
+                          name = tc.attrib.get("name", "")
+                          msg = node.attrib.get("message", "").strip()
+                          body = (node.text or "").strip()
+                          print(f"\n::error file={cls}::{cls} > {name}: {msg}")
+                          print(f"FAILED: {cls} > {name}")
+                          print(f"Message: {msg}")
+                          if body:
+                              print(f"Stacktrace:\n{body}\n")
+              except Exception as e:
+                  print(f"Error parsing {xf}: {e}")
+          if failures == 0:
+              print("No se encontraron fallos en archivos XML de prueba.")
+          else:
+              print(f"Total pruebas fallidas detectadas: {failures}")
+          PY
+          echo "::endgroup::"
+
+      - name: Upload Test Report Artifact
+        if: failure() && steps.changes.outputs.skip_build != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: unit-test-report
+          path: app/build/reports/tests/testDebugUnitTest/
+          retention-days: 7
+
       - name: Run Android Lint
         if: steps.changes.outputs.skip_build != 'true'
         run: |

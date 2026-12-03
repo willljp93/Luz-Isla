@@ -173,8 +173,34 @@ android {
       isIncludeAndroidResources = true
       all {
         it.maxHeapSize = "2048m"
+        val failedTests = mutableListOf<String>()
+        it.addTestListener(object : org.gradle.api.tasks.testing.TestListener {
+          override fun beforeSuite(suite: org.gradle.api.tasks.testing.TestDescriptor) {}
+          override fun beforeTest(testDescriptor: org.gradle.api.tasks.testing.TestDescriptor) {}
+          override fun afterTest(desc: org.gradle.api.tasks.testing.TestDescriptor, result: org.gradle.api.tasks.testing.TestResult) {
+            if (result.resultType == org.gradle.api.tasks.testing.TestResult.ResultType.FAILURE) {
+              val msg = "FALLÓ TEST: ${desc.className} > ${desc.name} -> ${result.exception?.message}"
+              failedTests.add(msg)
+              System.err.println("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
+              System.err.println(msg)
+              result.exception?.printStackTrace()
+              System.err.println("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
+            }
+          }
+          override fun afterSuite(desc: org.gradle.api.tasks.testing.TestDescriptor, result: org.gradle.api.tasks.testing.TestResult) {
+            if (desc.parent == null && failedTests.isNotEmpty()) {
+              System.err.println("\n========================================================================")
+              System.err.println("RESUMEN DE PRUEBAS FALLIDAS (${failedTests.size}):")
+              failedTests.forEach { System.err.println("  * $it") }
+              System.err.println("========================================================================\n")
+            }
+          }
+        })
         it.testLogging {
           events("started", "passed", "skipped", "failed")
+          showExceptions = true
+          showCauses = true
+          showStackTraces = true
           exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         }
       }
