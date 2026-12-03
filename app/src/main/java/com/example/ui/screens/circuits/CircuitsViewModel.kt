@@ -23,9 +23,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -103,8 +102,6 @@ class CircuitsViewModel(
     private val favoritesOnly = MutableStateFlow(false)
     private val showInactive = MutableStateFlow(true)
     private val pendingSortMode = MutableStateFlow<CircuitSortMode?>(null)
-    private val sortModeWriteMutex = Mutex()
-    private val sortModeRequestSeq = AtomicLong(0L)
     private val statusMessage = MutableStateFlow<String?>(null)
 
     private val selectionFilterFlow = combine(
@@ -135,9 +132,6 @@ class CircuitsViewModel(
         val zoneId = ScheduleEngine.effectiveZone(prefs.useSystemTimezone, prefs.manualTimezoneId)
         val groupNameMap = snapshot.groups.associate { it.id to it.name.lowercase() }
         val persistedMode = CircuitSortMode.fromKey(prefs.circuitSortModeKey)
-        if (controls.pendingSortMode != null && controls.pendingSortMode == persistedMode) {
-            pendingSortMode.compareAndSet(controls.pendingSortMode, null)
-        }
         val activeSortMode = controls.pendingSortMode ?: persistedMode
         val comparator = when (activeSortMode) {
             CircuitSortMode.CODE ->
@@ -251,12 +245,11 @@ class CircuitsViewModel(
         showInactive.value = !showInactive.value
     }
 
-    fun setSortMode(mode: CircuitSortMode) {
+    fun setSortMode(mode: CircuitSortMode): Job {
         pendingSortMode.value = mode
-        viewModelScope.launch {
-            sortModeWriteMutex.withLock {
-                prefsRepo.setCircuitSortMode(mode.name)
-            }
+        return viewModelScope.launch {
+            prefsRepo.setCircuitSortMode(mode.name)
+            pendingSortMode.compareAndSet(mode, null)
         }
     }
 
