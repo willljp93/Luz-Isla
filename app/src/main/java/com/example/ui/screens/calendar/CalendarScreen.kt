@@ -666,7 +666,7 @@ fun CalendarScreen(
                                                 }
                                             )
                                             TimelineDailyHoursSummaryCard(
-                                                segments = dayRow.segments,
+                                                segments = dayRow.fullDaySegments,
                                                 testTag = "calendar_day_hours_summary"
                                             )
                                             TimelineIntervalsSummaryList(

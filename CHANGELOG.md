@@ -11,6 +11,9 @@ El proyecto sigue el esquema de versionado **`YYYY.MM.DD.N`** definido en `versi
 Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al publicar):
 
 ## [YYYY.MM.DD.N] - YYYY-MM-DD (`Build YYMMDDNN`)
+### Resumen breve
+- Resumen breve en una sola frase para usuarios (máximo 120 caracteres).
+
 ### Agregado
 - ...
 
@@ -31,12 +34,18 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 
 ## [2026.12.01.4] - 2026-12-01 (`Build 26120104`)
 
+### Resumen breve
+- Alineación del identificador Android para publicar la aplicación en Google Play.
+
 ### Cambiado
 - **Alineación de Package ID para Google Play**: restablecido el `applicationId` predeterminado a `com.aistudio.luzisla.ijvapp` para la publicación en Google Play Console preservando el soporte de sobrescritura para releases oficiales.
 
 ---
 
 ## [2026.12.01.3] - 2026-12-01 (`Build 26120103`)
+
+### Resumen breve
+- Canales oficiales de Telegram y WhatsApp y mejoras en la publicación y verificación de firmas.
 
 ### Agregado
 - **Canales oficiales en Ajustes y documentación**: accesos directos validados y operativos para **Telegram** (`https://t.me/Luz_Isla`) y **WhatsApp** dentro de *Actualizaciones y descargas*.
@@ -49,6 +58,9 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 
 ## [2026.12.01.2] - 2026-12-01 (`Build 26120102`)
 
+### Resumen breve
+- Incorporación de los canales oficiales en Telegram y WhatsApp y refuerzo de validación APK.
+
 ### Agregado
 - **Canales oficiales activos en Telegram y WhatsApp**: activados dentro de *Ajustes → Actualizaciones y descargas* y en la documentación los enlaces directos al canal de **Telegram** (`https://t.me/Luz_Isla`) y al canal de **WhatsApp**.
 
@@ -58,6 +70,9 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 ---
 
 ## [2026.12.01.1] - 2026-12-01 (`Build 26120101`)
+
+### Resumen breve
+- Fuentes externas independientes, paso horario configurable, orden en Circuitos y avisos discretos.
 
 ### Agregado
 - **Control independiente de fuentes externas**: *Configuración JSON comunitaria*, *Horarios solares de Nueva Gerona* y *Actualizaciones en GitHub Releases* ahora gestionan por separado su frecuencia automática (`12 h`, `24 h`, `48 h` o *Solo manual* en actualizaciones; `Al abrir`, `1 h` o `24 h` en JSON; caché diaria en solar), caché local y última comprobación mediante `StartupRefreshCoordinator`.
@@ -82,6 +97,9 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 
 ## [2026.11.27.16] - 2026-11-30 (`Build 26112716`)
 
+### Resumen breve
+- Flujos separados de compilación y lanzamiento e historial dinámico con caché sin conexión.
+
 ### Agregado
 - **Dos workflows independientes en GitHub Actions**:
   - **Android CI** (`.github/workflows/android-ci.yml`): se ejecuta automáticamente en cada cambio o Pull Request sobre `main`/`master` para validar pruebas y compilar artefactos de verificación, **sin publicar Releases ni modificar versiones**.
@@ -94,6 +112,9 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 ---
 
 ## [2026.11.27.12] - 2026-11-29 (`Build 26112712`)
+
+### Resumen breve
+- Avisos de actualización, descarga directa del instalador, resumen diario de horas y rueda 3D.
 
 ### Agregado
 - **Notificación y aviso en Inicio para nuevas versiones**: alerta local automática y tarjeta descartable en la pantalla principal al detectar una versión más reciente en GitHub Releases con acceso directo a *Actualizaciones y descargas*.
@@ -117,6 +138,9 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 
 ## [2026.11.26.1] - 2026-11-26 (`Build 26112601`)
 
+### Resumen breve
+- Menús desplegables Material 3, ajustes en cuadrícula 2×2 y conteos regresivos más legibles.
+
 ### Agregado
 - Incremento automático de fecha y número de compilación diaria en GitHub Actions (`.github/workflows/android-ci.yml`) cuando se publican nuevos commits en `main`/`master` sin modificar manualmente `version.properties`, con extracción automática de notas desde `CHANGELOG.md` o historial de commits.
 - Menús desplegables Material 3 (`ExposedDropdownMenuBox`) en Ajustes para elegir la antelación de avisos (`Sin antelación`, `5 min`, `10 min`, `15 min`, `30 min`, `1 hora`) y la frecuencia de sincronización HTTPS (`Al abrir la app`, `Cada 1h`, `Cada 24h`).
@@ -134,6 +158,9 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 ---
 
 ## [2026.11.25.2] - 2026-11-25 (`Build 26112502`)
+
+### Resumen breve
+- Nueva ruta comunitaria de horarios, marcas cada hora en la barra de 24 h y conteos Quedan/Faltan.
 
 ### Agregado
 - Carpeta dedicada `ConfCircuitos/` en el repositorio para alojar la configuración JSON comunitaria (`ConfCircuitos/luz_isla_config.json`).
@@ -159,6 +186,9 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 
 ## [2026.11.25.1] - 2026-11-25 (`Build 26112501`)
 
+### Resumen breve
+- Sincronización entre calendario y rueda 3D, barra fija en Circuitos y detalle en relaciones.
+
 ### Agregado
 - Sincronización bidireccional entre el selector de fechas y la rueda cilíndrica 3D continua al deslizar días pasados o futuros.
 - Barra superior de selector de fechas fija en la pantalla de **Circuitos** al hacer scroll.
@@ -176,6 +206,9 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 ---
 
 ## [2026.11.24.1] - 2026-11-24 (`Build 26112401`)
+
+### Resumen breve
+- Ciclo solar real de Nueva Gerona, excepciones por rango de fechas, filtros y modo ±12 h.
 
 ### Agregado
 - Archivo de configuración comunitaria inicial `luz_isla_config_2026.11.24.1.json` con los 19 circuitos, 4 grupos, ciclo rotativo y reglas fijas configurado como URL predeterminada de GitHub.
@@ -196,6 +229,9 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 
 ## [2026.11.23.1] - 2026-11-23 (`Build 26112301`)
 
+### Resumen breve
+- Versionado diario unificado y detección de nuevas versiones disponibles en GitHub.
+
 ### Agregado
 - Sistema de versionado diario unificado `YYYY.MM.DD.N` (`version.properties`) sincronizado entre compilaciones, exportaciones JSON y Releases.
 - Comprobación unificada al abrir la app (sincronización JSON HTTPS, ciclo solar `sunrisesunset.io` y búsqueda de nuevas versiones en GitHub Releases).
@@ -204,6 +240,9 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 ---
 
 ## [1.0.0] - Lanzamiento inicial
+
+### Resumen breve
+- Catálogo inicial de circuitos, grupos rotativos, horarios fijos, excepciones, alertas y widgets.
 
 ### Agregado
 - Base de datos local Room con los **19 circuitos** iniciales de la Isla de la Juventud, grupos rotativos `4h / 12h`, horarios fijos, excepciones y relaciones.

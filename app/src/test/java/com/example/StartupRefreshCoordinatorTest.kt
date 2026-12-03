@@ -95,6 +95,12 @@ class StartupRefreshCoordinatorTest {
         var releaseCalls = 0
         val releaseFetcher = object : ReleaseHttpFetcher {
             override fun get(url: String): ReleaseHttpResponse {
+                if (url == com.example.domain.version.AppChangelogCatalog.GITHUB_CHANGELOG_LITE_URL) {
+                    return ReleaseHttpResponse(
+                        code = 200,
+                        body = "## [2026.12.01.4] - 2026-12-01\nResumen de prueba.\n"
+                    )
+                }
                 releaseCalls++
                 return ReleaseHttpResponse(
                     code = 200,

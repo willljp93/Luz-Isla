@@ -61,9 +61,9 @@ class StartupRefreshCoordinator(
             .checkForUpdates(force = false, nowMillis = nowMillis)
         AppUpdateService.notifyIfNewVersionFound(appContext, prefsRepo, updateResult)
 
-        // 4. Refresh cached changelog gently without blocking startup on network errors.
+        // 4. Refresh cached Lite changelog gently without blocking startup on network errors.
         runCatching {
-            ChangelogSyncService(prefsRepo).getOrFetchChangelog(forceRefresh = false)
+            ChangelogSyncService(prefsRepo, releaseFetcher).getOrFetchLiteChangelog(forceRefresh = false)
         }
 
         StartupRefreshReport(

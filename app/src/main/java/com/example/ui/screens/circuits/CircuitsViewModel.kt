@@ -43,10 +43,20 @@ enum class ProgrammingSubTab(val label: String) {
     RELATIONS("Relaciones")
 }
 
-enum class CircuitSortMode(val shortLabel: String, val menuLabel: String) {
+enum class CircuitSortMode(
+    val shortLabel: String,
+    val menuLabel: String,
+    val isDefault: Boolean = false
+) {
+    CODE("Código", "Código oficial (A–Z)", isDefault = true),
     MANUAL("Manual", "Orden manual"),
     NAME("Nombre", "Nombre (A–Z)"),
-    MODALITY("Modalidad", "Modalidad")
+    MODALITY("Modalidad", "Modalidad");
+
+    companion object {
+        fun fromKey(rawKey: String?): CircuitSortMode =
+            entries.firstOrNull { it.name.equals(rawKey?.trim(), ignoreCase = true) } ?: CODE
+    }
 }
 
 data class CircuitsAdminUiState(
@@ -58,7 +68,7 @@ data class CircuitsAdminUiState(
     val fixedOnly: Boolean = false,
     val favoritesOnly: Boolean = false,
     val showInactive: Boolean = true,
-    val sortMode: CircuitSortMode = CircuitSortMode.MANUAL,
+    val sortMode: CircuitSortMode = CircuitSortMode.CODE,
     val favoritesCount: Int = 0,
     val inactiveCount: Int = 0,
     val fixedCount: Int = 0,
@@ -89,16 +99,16 @@ class CircuitsViewModel(
     private val fixedOnly = MutableStateFlow(false)
     private val favoritesOnly = MutableStateFlow(false)
     private val showInactive = MutableStateFlow(true)
-    private val sortMode = MutableStateFlow(CircuitSortMode.MANUAL)
+    private val pendingSortMode = MutableStateFlow<CircuitSortMode?>(null)
     private val statusMessage = MutableStateFlow<String?>(null)
 
     private val selectionFilterFlow = combine(
         selectedGroupFilterId,
         fixedOnly,
         favoritesOnly,
-        sortMode
-    ) { grpId, fixOnly, fav, sort ->
-        SelectionFilterState(grpId, fixOnly, fav, sort)
+        pendingSortMode
+    ) { grpId, fixOnly, fav, sortOverride ->
+        SelectionFilterState(grpId, fixOnly, fav, sortOverride)
     }
 
     private val filterControlsFlow = combine(
@@ -107,7 +117,7 @@ class CircuitsViewModel(
         searchQuery,
         selectionFilterFlow
     ) { pTab, subTab, query, sel ->
-        FilterControls(pTab, subTab, query, sel.groupId, sel.fixedOnly, sel.favoritesOnly, sel.sortMode)
+        FilterControls(pTab, subTab, query, sel.groupId, sel.fixedOnly, sel.favoritesOnly, sel.pendingSortMode)
     }
 
     val uiState: StateFlow<CircuitsAdminUiState> = combine(
@@ -119,7 +129,11 @@ class CircuitsViewModel(
     ) { snapshot, prefs, controls, showInact, msg ->
         val zoneId = ScheduleEngine.effectiveZone(prefs.useSystemTimezone, prefs.manualTimezoneId)
         val groupNameMap = snapshot.groups.associate { it.id to it.name.lowercase() }
-        val comparator = when (controls.sortMode) {
+        val activeSortMode = controls.pendingSortMode ?: CircuitSortMode.fromKey(prefs.circuitSortModeKey)
+        val comparator = when (activeSortMode) {
+            CircuitSortMode.CODE ->
+                compareBy<Circuit> { !it.isActive }
+                    .thenComparator { a, b -> compareCodesNaturally(a.code, b.code) }
             CircuitSortMode.MANUAL ->
                 compareBy<Circuit> { !it.isActive }.thenBy { it.displayOrder }.thenBy { it.code }
             CircuitSortMode.NAME ->
@@ -164,7 +178,7 @@ class CircuitsViewModel(
             fixedOnly = controls.fixedOnly,
             favoritesOnly = controls.favoritesOnly,
             showInactive = showInact,
-            sortMode = controls.sortMode,
+            sortMode = activeSortMode,
             favoritesCount = favoritesCount,
             inactiveCount = inactiveCount,
             fixedCount = fixedCount,
@@ -229,7 +243,11 @@ class CircuitsViewModel(
     }
 
     fun setSortMode(mode: CircuitSortMode) {
-        sortMode.value = mode
+        pendingSortMode.value = mode
+        viewModelScope.launch {
+            prefsRepo.setCircuitSortMode(mode.name)
+            pendingSortMode.compareAndSet(mode, null)
+        }
     }
 
     fun clearStatusMessage() {
@@ -614,7 +632,7 @@ class CircuitsViewModel(
         val groupId: String?,
         val fixedOnly: Boolean,
         val favoritesOnly: Boolean,
-        val sortMode: CircuitSortMode
+        val pendingSortMode: CircuitSortMode?
     )
 
     private data class FilterControls(
@@ -624,10 +642,54 @@ class CircuitsViewModel(
         val selectedGroupFilterId: String?,
         val fixedOnly: Boolean,
         val favoritesOnly: Boolean,
-        val sortMode: CircuitSortMode
+        val pendingSortMode: CircuitSortMode?
     )
 
     companion object {
+        private val CODE_CHUNK_REGEX = Regex("\\d+|\\D+")
+
+        /**
+         * Natural case-insensitive alphanumeric comparison for circuit codes (e.g., A1 < A2 < A10 < A100 < B2).
+         * Deterministic and overflow-safe on arbitrary digit lengths.
+         */
+        fun compareCodesNaturally(codeA: String, codeB: String): Int {
+            val a = codeA.trim()
+            val b = codeB.trim()
+            val chunksA = CODE_CHUNK_REGEX.findAll(a).map { it.value }.toList()
+            val chunksB = CODE_CHUNK_REGEX.findAll(b).map { it.value }.toList()
+            val sharedCount = minOf(chunksA.size, chunksB.size)
+
+            for (i in 0 until sharedCount) {
+                val partA = chunksA[i]
+                val partB = chunksB[i]
+                val isNumA = partA[0].isDigit()
+                val isNumB = partB[0].isDigit()
+
+                val cmp = if (isNumA && isNumB) {
+                    val trimmedA = partA.trimStart('0')
+                    val trimmedB = partB.trimStart('0')
+                    val valueCmp = trimmedA.length.compareTo(trimmedB.length)
+                        .let { if (it != 0) it else trimmedA.compareTo(trimmedB) }
+                    if (valueCmp != 0) {
+                        valueCmp
+                    } else {
+                        // Deterministic tie-breaker for leading zero variants (e.g. "02" vs "2")
+                        partA.length.compareTo(partB.length)
+                            .let { if (it != 0) it else partA.compareTo(partB) }
+                    }
+                } else {
+                    partA.lowercase(java.util.Locale.ROOT)
+                        .compareTo(partB.lowercase(java.util.Locale.ROOT))
+                }
+                if (cmp != 0) return cmp
+            }
+
+            val sizeCmp = chunksA.size.compareTo(chunksB.size)
+            if (sizeCmp != 0) return sizeCmp
+            val ignoreCaseCmp = a.compareTo(b, ignoreCase = true)
+            return if (ignoreCaseCmp != 0) ignoreCaseCmp else a.compareTo(b)
+        }
+
         fun formatMinute24h(minuteOfDay: Int): String {
             val clamped = minuteOfDay.coerceIn(0, 1440)
             if (clamped == 1440) return "24:00"

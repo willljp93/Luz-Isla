@@ -20,15 +20,19 @@ import com.example.domain.model.ScheduledState
 import com.example.domain.model.ThemeMode
 import com.example.domain.model.WidgetCardStyle
 import com.example.domain.version.AppChangelogCatalog
-import com.example.domain.version.AppReleaseSummary
+import com.example.domain.version.AppReleaseLiteSummary
 import com.example.domain.version.AppVersionConfig
 import com.example.notifications.NotificationMonitoringSummary
 import com.example.notifications.ScheduleNotificationManager
 import com.example.sync.AppUpdateService
+import com.example.sync.ChangelogHistorySource
+import com.example.sync.ChangelogLiteResult
 import com.example.sync.ChangelogSyncService
 import com.example.sync.DistributionChannel
 import com.example.sync.ForecastSyncWorker
 import com.example.sync.HttpsSyncManager
+import com.example.sync.OkHttpReleaseFetcher
+import com.example.sync.ReleaseHttpFetcher
 import com.example.sync.ShareHelper
 import com.example.sync.SolarSyncOutcome
 import com.example.sync.SunriseSunsetService
@@ -86,14 +90,16 @@ data class SettingsUiState(
     val pendingModifiedImportWarning: PendingModifiedImportWarning? = null,
     val pendingUpdateAvailable: UpdateCheckResult.UpdateAvailable? = null,
     val feedbackMessage: String? = null,
-    val changelogHistory: List<AppReleaseSummary> = AppChangelogCatalog.releaseHistory(),
+    val changelogHistory: List<AppReleaseLiteSummary> = AppChangelogCatalog.liteHistory(),
+    val changelogSource: ChangelogHistorySource = ChangelogHistorySource.BUNDLED,
+    val changelogSyncEpochMillis: Long = 0L,
     val isChangelogRefreshing: Boolean = false
 )
 
 private data class ExtraSettingsState(
     val exportBundle: ExportBundle?,
     val feedbackMessage: String?,
-    val changelogHistory: List<AppReleaseSummary>,
+    val changelogResult: ChangelogLiteResult?,
     val isChangelogRefreshing: Boolean
 )
 
@@ -106,7 +112,8 @@ private data class SettingsSyncFlags(
 class SettingsViewModel(
     private val appContext: Context,
     private val repository: LuzIslaRepository,
-    private val prefsRepo: UserPreferencesRepository
+    private val prefsRepo: UserPreferencesRepository,
+    changelogFetcher: ReleaseHttpFetcher = OkHttpReleaseFetcher()
 ) : ViewModel() {
 
     private val isSyncing = MutableStateFlow(false)
@@ -138,9 +145,9 @@ class SettingsViewModel(
         SettingsSyncFlags(urlSync, solarSync, updateCheck)
     }
 
-    private val changelogHistory = MutableStateFlow<List<AppReleaseSummary>>(AppChangelogCatalog.releaseHistory())
+    private val changelogResult = MutableStateFlow<ChangelogLiteResult?>(null)
     private val isChangelogRefreshing = MutableStateFlow(false)
-    private val changelogSyncService = ChangelogSyncService(prefsRepo)
+    private val changelogSyncService = ChangelogSyncService(prefsRepo, changelogFetcher)
 
     private val importFlow = combine(
         pendingImport,
@@ -153,10 +160,10 @@ class SettingsViewModel(
     private val extraUiFlow = combine(
         exportBundle,
         feedbackMessage,
-        changelogHistory,
+        changelogResult,
         isChangelogRefreshing
-    ) { export, msg, history, refreshing ->
-        ExtraSettingsState(export, msg, history, refreshing)
+    ) { export, msg, result, refreshing ->
+        ExtraSettingsState(export, msg, result, refreshing)
     }
 
     val uiState: StateFlow<SettingsUiState> = combine(
@@ -182,6 +189,31 @@ class SettingsViewModel(
             remoteVersionCodeOverride = prefs.latestKnownVersionCode.takeIf { it > 0 }
         )
 
+        val resolvedChangelog = extra.changelogResult ?: run {
+            if (prefs.cachedLiteChangelogMarkdown.isNotBlank()) {
+                val cachedParsed = AppChangelogCatalog.parseChangelogLiteMarkdown(prefs.cachedLiteChangelogMarkdown)
+                if (cachedParsed.isNotEmpty()) {
+                    ChangelogLiteResult(
+                        releases = cachedParsed,
+                        source = ChangelogHistorySource.LOCAL_CACHE,
+                        lastSyncEpochMillis = prefs.lastLiteChangelogSyncEpochMillis
+                    )
+                } else {
+                    ChangelogLiteResult(
+                        releases = AppChangelogCatalog.liteHistory(),
+                        source = ChangelogHistorySource.BUNDLED,
+                        lastSyncEpochMillis = 0L
+                    )
+                }
+            } else {
+                ChangelogLiteResult(
+                    releases = AppChangelogCatalog.liteHistory(),
+                    source = ChangelogHistorySource.BUNDLED,
+                    lastSyncEpochMillis = 0L
+                )
+            }
+        }
+
         SettingsUiState(
             prefs = prefs,
             isSyncing = syncFlags.urlSync,
@@ -199,7 +231,9 @@ class SettingsViewModel(
             pendingModifiedImportWarning = importState.second,
             pendingUpdateAvailable = importState.third,
             feedbackMessage = extra.feedbackMessage,
-            changelogHistory = extra.changelogHistory,
+            changelogHistory = resolvedChangelog.releases,
+            changelogSource = resolvedChangelog.source,
+            changelogSyncEpochMillis = resolvedChangelog.lastSyncEpochMillis,
             isChangelogRefreshing = extra.isChangelogRefreshing
         )
     }.stateIn(
@@ -223,8 +257,8 @@ class SettingsViewModel(
     private suspend fun loadChangelog(forceRefresh: Boolean) {
         isChangelogRefreshing.value = true
         try {
-            val list = changelogSyncService.getOrFetchChangelog(forceRefresh)
-            changelogHistory.value = list
+            val result = changelogSyncService.getOrFetchLiteChangelog(forceRefresh)
+            changelogResult.value = result
         } catch (_: Exception) {
         } finally {
             isChangelogRefreshing.value = false

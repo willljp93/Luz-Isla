@@ -403,7 +403,7 @@ fun CircuitDetailBottomSheet(
             )
             TimelineSegmentLegend()
             TimelineDailyHoursSummaryCard(
-                segments = displayedTodaySegments,
+                segments = evaluation.todaySegments,
                 testTag = "detail_day_hours_summary"
             )
             TimelineIntervalsSummaryList(

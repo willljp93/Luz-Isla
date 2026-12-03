@@ -42,7 +42,8 @@ enum class CalendarCircuitFilter(val label: String) {
 
 data class CircuitTimelineRow(
     val circuit: Circuit,
-    val segments: List<TimelineSegment>
+    val segments: List<TimelineSegment>,
+    val fullDaySegments: List<TimelineSegment> = segments
 )
 
 data class GroupTimelineRow(
@@ -196,6 +197,7 @@ class CalendarViewModel(
             ?: pickerCircuits.firstOrNull()?.code
 
         val circuitRows = visibleCircuits.map { circuit ->
+            val fullDaySegs = daySegmentsByCode[circuit.code].orEmpty()
             val segs = if (windowStart != null && windowEnd != null) {
                 ScheduleEngine.buildTimelineForRange(
                     circuitCode = circuit.code,
@@ -205,9 +207,13 @@ class CalendarViewModel(
                     zoneId = zoneId
                 )
             } else {
-                daySegmentsByCode[circuit.code].orEmpty()
+                fullDaySegs
             }
-            CircuitTimelineRow(circuit = circuit, segments = segs)
+            CircuitTimelineRow(
+                circuit = circuit,
+                segments = segs,
+                fullDaySegments = fullDaySegs
+            )
         }
 
         val groupRows = snapshot.groups.filter { it.isActive }.map { group ->

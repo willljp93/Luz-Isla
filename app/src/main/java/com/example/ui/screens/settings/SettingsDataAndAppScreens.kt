@@ -88,9 +88,9 @@ import com.example.domain.engine.ScheduleEngine
 import com.example.domain.version.AppChangelogCatalog
 import com.example.domain.version.AppCreditsInfo
 import com.example.domain.version.AppVersionConfig
-import com.example.domain.version.ChangelogCategory
 import com.example.notifications.ScheduleNotificationManager
 import com.example.sync.AppUpdateService
+import com.example.sync.ChangelogHistorySource
 import com.example.sync.HttpsSyncManager
 import com.example.sync.UpdateChannelStatus
 import com.example.ui.components.IslaEmblemBadge
@@ -1480,10 +1480,28 @@ fun LazyListScope.aboutDetailItems(
 
     item(key = "about_changelog_card") {
         val statusColors = LocalElectricStatusColors.current
-        val history = state.changelogHistory.ifEmpty { AppChangelogCatalog.releaseHistory() }
+        val history = state.changelogHistory.ifEmpty { AppChangelogCatalog.liteHistory() }
         var showAllVersions by rememberSaveable { mutableStateOf(false) }
         val visibleReleases = if (showAllVersions) history else history.take(1)
-        val hasRemoteCache = p.cachedChangelogMarkdown.isNotBlank() && p.lastChangelogSyncEpochMillis > 0L
+        val (sourceLabel, sourceBg, sourceFg) = when (state.changelogSource) {
+            ChangelogHistorySource.REMOTE_LIVE -> Triple(
+                "GitHub • En vivo",
+                statusColors.serviceContainer,
+                statusColors.onServiceContainer
+            )
+            ChangelogHistorySource.LOCAL_CACHE -> Triple(
+                "GitHub • Sincronizado",
+                MaterialTheme.colorScheme.secondaryContainer,
+                MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            ChangelogHistorySource.BUNDLED -> Triple(
+                "Incluido en la app",
+                MaterialTheme.colorScheme.surfaceContainerHighest,
+                MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        val showSyncTimestamp = state.changelogSyncEpochMillis > 0L &&
+            state.changelogSource != ChangelogHistorySource.BUNDLED
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
@@ -1520,58 +1538,66 @@ fun LazyListScope.aboutDetailItems(
                         .padding(16.dp)
                         .testTag("settings_about_changelog_card")
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = if (hasRemoteCache) {
-                                statusColors.serviceContainer
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerHighest
-                            },
-                            modifier = Modifier.testTag("settings_about_changelog_source_badge")
+                            color = sourceBg,
+                            modifier = Modifier
+                                .semantics(mergeDescendants = true) {}
+                                .testTag("settings_about_changelog_source_badge")
                         ) {
                             Text(
-                                text = if (hasRemoteCache) "GitHub • En vivo" else "Incluido en la app",
+                                text = sourceLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (hasRemoteCache) {
-                                    statusColors.onServiceContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
+                                color = sourceFg,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
-                        if (hasRemoteCache) {
+                        if (showSyncTimestamp) {
                             Text(
-                                text = "Sync: ${ScheduleEngine.formatDateTimeReadable(p.lastChangelogSyncEpochMillis, p.use24HourFormat, activeZone)}",
+                                text = "Sync: ${ScheduleEngine.formatDateTimeReadable(state.changelogSyncEpochMillis, p.use24HourFormat, activeZone)}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .align(Alignment.CenterVertically)
+                                    .testTag("settings_about_changelog_sync_time")
                             )
                         }
                     }
+
                     visibleReleases.forEachIndexed { relIdx, release ->
                         if (relIdx > 0) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                         }
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("settings_about_changelog_entry_$relIdx")
+                        ) {
+                            @OptIn(ExperimentalLayoutApi::class)
+                            FlowRow(
                                 horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
                                     text = release.version,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
@@ -1581,45 +1607,19 @@ fun LazyListScope.aboutDetailItems(
                                         text = release.dateLabel,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        softWrap = false,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
                                 }
                             }
                             Text(
-                                text = release.highlight,
+                                text = release.summary,
                                 style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
-                            release.categories.forEach { catGroup ->
-                                val (badgeBg, badgeFg) = when (catGroup.category) {
-                                    ChangelogCategory.NUEVO -> statusColors.serviceContainer to statusColors.onServiceContainer
-                                    ChangelogCategory.MEJORADO -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
-                                    ChangelogCategory.ARREGLADO -> statusColors.favoriteContainer to statusColors.onFavoriteContainer
-                                    ChangelogCategory.ELIMINADO -> statusColors.outageContainer to statusColors.onOutageContainer
-                                }
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = badgeBg
-                                    ) {
-                                        Text(
-                                            text = catGroup.category.label,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = badgeFg,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                    catGroup.items.forEach { entry ->
-                                        Text(
-                                            text = "• $entry",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
                         }
                     }
 

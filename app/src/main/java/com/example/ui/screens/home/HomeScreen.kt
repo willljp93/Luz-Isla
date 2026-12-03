@@ -395,57 +395,74 @@ fun HomeScreen(
                     shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("home_controls_panel")
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                    ) {
-                        Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                        ) {
-                            IconButton(
-                                onClick = viewModel::toggleCompactMode,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("home_compact_toggle")
-                            ) {
-                                Icon(
-                                    imageVector = if (state.compactMode) Icons.Filled.ViewAgenda else Icons.AutoMirrored.Filled.ViewList,
-                                    contentDescription = if (state.compactMode) "Vista en tarjetas" else "Vista compacta",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val isUltraNarrow = maxWidth < 330.dp
+                        val outerPadH = if (isUltraNarrow) 6.dp else 8.dp
+                        val itemGap = if (isUltraNarrow) 6.dp else 8.dp
+                        val controlRadius = 12.dp
+                        val controlHeight = 48.dp
 
-                        CompactSearchBar(
-                            query = state.searchQuery,
-                            onQueryChange = viewModel::updateSearch,
-                            placeholder = "Buscar circuito o reparto…",
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(itemGap),
                             modifier = Modifier
-                                .weight(1f)
-                                .testTag("home_search_input")
-                        )
+                                .fillMaxWidth()
+                                .padding(horizontal = outerPadH, vertical = 6.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(controlRadius),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.size(controlHeight)
+                            ) {
+                                IconButton(
+                                    onClick = viewModel::toggleCompactMode,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .testTag("home_compact_toggle")
+                                ) {
+                                    Icon(
+                                        imageVector = if (state.compactMode) Icons.Filled.ViewAgenda else Icons.AutoMirrored.Filled.ViewList,
+                                        contentDescription = if (state.compactMode) "Vista en tarjetas" else "Vista compacta",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
 
-                        AllFavoritesSegmentedSwitch(
-                            allSelected = state.selectedFilter == HomeFilter.ALL,
-                            favoritesSelected = state.selectedFilter == HomeFilter.FAVORITES,
-                            onSelectAll = { viewModel.selectFilter(HomeFilter.ALL) },
-                            onSelectFavorites = { viewModel.selectFilter(HomeFilter.FAVORITES) },
-                            allTestTag = "home_filter_all",
-                            favoritesTestTag = "home_filter_favorites",
-                            allContentDescription = "Todos (${state.totalActiveCount})",
-                            favoritesContentDescription = "Mis favoritos (${state.totalFavoritesCount})",
-                            segmentWidth = 34.dp,
-                            visualHeight = 38.dp
-                        )
+                            CompactSearchBar(
+                                query = state.searchQuery,
+                                onQueryChange = viewModel::updateSearch,
+                                placeholder = "Buscar circuito o reparto…",
+                                compactPlaceholder = "Buscar circuito…",
+                                searchContentDescription = "Buscar circuito por código oficial, nombre personalizado o comentario de reparto",
+                                shape = RoundedCornerShape(controlRadius),
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                visualHeight = controlHeight,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("home_search_input")
+                            )
+
+                            AllFavoritesSegmentedSwitch(
+                                allSelected = state.selectedFilter == HomeFilter.ALL,
+                                favoritesSelected = state.selectedFilter == HomeFilter.FAVORITES,
+                                onSelectAll = { viewModel.selectFilter(HomeFilter.ALL) },
+                                onSelectFavorites = { viewModel.selectFilter(HomeFilter.FAVORITES) },
+                                allTestTag = "home_filter_all",
+                                favoritesTestTag = "home_filter_favorites",
+                                allContentDescription = "Todos (${state.totalActiveCount})",
+                                favoritesContentDescription = "Mis favoritos (${state.totalFavoritesCount})",
+                                segmentWidth = 46.dp,
+                                visualHeight = controlHeight,
+                                cornerRadius = controlRadius,
+                                modifier = Modifier.testTag("home_filter_segmented_switch")
+                            )
+                        }
                     }
                 }
             }

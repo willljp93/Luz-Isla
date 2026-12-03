@@ -1,0 +1,39 @@
+# Historial resumido — Luz Isla
+
+<!-- Archivo generado automáticamente desde CHANGELOG.md. No editar manualmente. -->
+
+## [2026.12.01.4] - 2026-12-01
+Alineación del identificador Android para publicar la aplicación en Google Play.
+
+## [2026.12.01.3] - 2026-12-01
+Canales oficiales de Telegram y WhatsApp y mejoras en la publicación y verificación de firmas.
+
+## [2026.12.01.2] - 2026-12-01
+Incorporación de los canales oficiales en Telegram y WhatsApp y refuerzo de validación APK.
+
+## [2026.12.01.1] - 2026-12-01
+Fuentes externas independientes, paso horario configurable, orden en Circuitos y avisos discretos.
+
+## [2026.11.27.16] - 2026-11-30
+Flujos separados de compilación y lanzamiento e historial dinámico con caché sin conexión.
+
+## [2026.11.27.12] - 2026-11-29
+Avisos de actualización, descarga directa del instalador, resumen diario de horas y rueda 3D.
+
+## [2026.11.26.1] - 2026-11-26
+Menús desplegables Material 3, ajustes en cuadrícula 2×2 y conteos regresivos más legibles.
+
+## [2026.11.25.2] - 2026-11-25
+Nueva ruta comunitaria de horarios, marcas cada hora en la barra de 24 h y conteos Quedan/Faltan.
+
+## [2026.11.25.1] - 2026-11-25
+Sincronización entre calendario y rueda 3D, barra fija en Circuitos y detalle en relaciones.
+
+## [2026.11.24.1] - 2026-11-24
+Ciclo solar real de Nueva Gerona, excepciones por rango de fechas, filtros y modo ±12 h.
+
+## [2026.11.23.1] - 2026-11-23
+Versionado diario unificado y detección de nuevas versiones disponibles en GitHub.
+
+## [1.0.0] - Lanzamiento inicial
+Catálogo inicial de circuitos, grupos rotativos, horarios fijos, excepciones, alertas y widgets.

@@ -87,7 +87,10 @@ data class UserPreferences(
     val widgetCardStyle: WidgetCardStyle = WidgetCardStyle.SYSTEM,
     val widgetStyleMap: Map<Int, WidgetCardStyle> = emptyMap(),
     val cachedChangelogMarkdown: String = "",
-    val lastChangelogSyncEpochMillis: Long = 0L
+    val lastChangelogSyncEpochMillis: Long = 0L,
+    val cachedLiteChangelogMarkdown: String = "",
+    val lastLiteChangelogSyncEpochMillis: Long = 0L,
+    val circuitSortModeKey: String = "CODE"
 )
 
 class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
@@ -160,6 +163,9 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         val WIDGET_STYLE_MAP = stringPreferencesKey("widget_style_map")
         val CACHED_CHANGELOG_MARKDOWN = stringPreferencesKey("cached_changelog_markdown")
         val LAST_CHANGELOG_SYNC_MILLIS = longPreferencesKey("last_changelog_sync_millis")
+        val CACHED_LITE_CHANGELOG_MARKDOWN = stringPreferencesKey("cached_lite_changelog_markdown")
+        val LAST_LITE_CHANGELOG_SYNC_MILLIS = longPreferencesKey("last_lite_changelog_sync_millis")
+        val CIRCUIT_SORT_MODE = stringPreferencesKey("circuit_sort_mode")
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -264,7 +270,10 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
             widgetCardStyle = parsedGlobalWidgetStyle,
             widgetStyleMap = parsedWidgetStyleMap,
             cachedChangelogMarkdown = prefs[Keys.CACHED_CHANGELOG_MARKDOWN].orEmpty(),
-            lastChangelogSyncEpochMillis = prefs[Keys.LAST_CHANGELOG_SYNC_MILLIS] ?: 0L
+            lastChangelogSyncEpochMillis = prefs[Keys.LAST_CHANGELOG_SYNC_MILLIS] ?: 0L,
+            cachedLiteChangelogMarkdown = prefs[Keys.CACHED_LITE_CHANGELOG_MARKDOWN].orEmpty(),
+            lastLiteChangelogSyncEpochMillis = prefs[Keys.LAST_LITE_CHANGELOG_SYNC_MILLIS] ?: 0L,
+            circuitSortModeKey = normalizeCircuitSortModeKey(prefs[Keys.CIRCUIT_SORT_MODE])
         )
     }
 
@@ -272,6 +281,19 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { prefs ->
             prefs[Keys.CACHED_CHANGELOG_MARKDOWN] = markdown
             prefs[Keys.LAST_CHANGELOG_SYNC_MILLIS] = timestamp
+        }
+    }
+
+    suspend fun saveCachedLiteChangelog(markdown: String, timestamp: Long = System.currentTimeMillis()) {
+        dataStore.edit { prefs ->
+            prefs[Keys.CACHED_LITE_CHANGELOG_MARKDOWN] = markdown
+            prefs[Keys.LAST_LITE_CHANGELOG_SYNC_MILLIS] = timestamp
+        }
+    }
+
+    suspend fun setCircuitSortMode(modeKey: String) {
+        dataStore.edit { prefs ->
+            prefs[Keys.CIRCUIT_SORT_MODE] = normalizeCircuitSortModeKey(modeKey)
         }
     }
 
@@ -651,6 +673,11 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
             2 -> 2
             3 -> 3
             else -> 4
+        }
+
+        fun normalizeCircuitSortModeKey(raw: String?): String = when (raw?.trim()?.uppercase()) {
+            "MANUAL", "NAME", "MODALITY", "CODE" -> raw.trim().uppercase()
+            else -> "CODE"
         }
     }
 }

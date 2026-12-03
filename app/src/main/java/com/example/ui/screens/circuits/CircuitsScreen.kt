@@ -381,7 +381,12 @@ fun CircuitsScreen(
                                     CompactSearchBar(
                                         query = state.searchQuery,
                                         onQueryChange = viewModel::updateSearch,
-                                        placeholder = "Buscar código, nombre o comentario…",
+                                        placeholder = "Buscar circuito…",
+                                        compactPlaceholder = "Buscar circuito…",
+                                        searchContentDescription = "Buscar circuito por código oficial, nombre personalizado o comentario de reparto",
+                                        shape = RoundedCornerShape(12.dp),
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                        visualHeight = 48.dp,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .testTag("circuits_search_input")
@@ -493,16 +498,17 @@ fun CircuitsScreen(
                                                 .clickable { sortMenuExpanded = true }
                                                 .testTag("circuits_sort_button")
                                         ) {
+                                            val isDefaultSort = state.sortMode == CircuitSortMode.CODE
                                             Surface(
                                                 shape = RoundedCornerShape(10.dp),
-                                                color = if (state.sortMode == CircuitSortMode.MANUAL) {
+                                                color = if (isDefaultSort) {
                                                     MaterialTheme.colorScheme.surfaceContainer
                                                 } else {
                                                     MaterialTheme.colorScheme.primaryContainer
                                                 },
                                                 border = BorderStroke(
                                                     1.dp,
-                                                    if (state.sortMode == CircuitSortMode.MANUAL) {
+                                                    if (isDefaultSort) {
                                                         MaterialTheme.colorScheme.outlineVariant
                                                     } else {
                                                         MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
@@ -520,7 +526,7 @@ fun CircuitsScreen(
                                                     Icon(
                                                         imageVector = Icons.AutoMirrored.Filled.Sort,
                                                         contentDescription = null,
-                                                        tint = if (state.sortMode == CircuitSortMode.MANUAL) {
+                                                        tint = if (isDefaultSort) {
                                                             MaterialTheme.colorScheme.primary
                                                         } else {
                                                             MaterialTheme.colorScheme.onPrimaryContainer
@@ -531,7 +537,7 @@ fun CircuitsScreen(
                                                         text = "Orden: ${state.sortMode.shortLabel}",
                                                         style = MaterialTheme.typography.labelMedium,
                                                         fontWeight = FontWeight.SemiBold,
-                                                        color = if (state.sortMode == CircuitSortMode.MANUAL) {
+                                                        color = if (isDefaultSort) {
                                                             MaterialTheme.colorScheme.onSurface
                                                         } else {
                                                             MaterialTheme.colorScheme.onPrimaryContainer
@@ -542,7 +548,7 @@ fun CircuitsScreen(
                                                     Icon(
                                                         imageVector = Icons.Filled.ArrowDropDown,
                                                         contentDescription = "Cambiar orden",
-                                                        tint = if (state.sortMode == CircuitSortMode.MANUAL) {
+                                                        tint = if (isDefaultSort) {
                                                             MaterialTheme.colorScheme.onSurfaceVariant
                                                         } else {
                                                             MaterialTheme.colorScheme.onPrimaryContainer
@@ -559,10 +565,19 @@ fun CircuitsScreen(
                                                     val isSelected = state.sortMode == mode
                                                     DropdownMenuItem(
                                                         text = {
-                                                            Text(
-                                                                text = mode.menuLabel,
-                                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                                            )
+                                                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                                                Text(
+                                                                    text = mode.menuLabel,
+                                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                                                )
+                                                                if (mode.isDefault) {
+                                                                    Text(
+                                                                        text = "Predeterminado",
+                                                                        style = MaterialTheme.typography.labelSmall,
+                                                                        color = MaterialTheme.colorScheme.primary
+                                                                    )
+                                                                }
+                                                            }
                                                         },
                                                         trailingIcon = if (isSelected) {
                                                             {
@@ -572,7 +587,7 @@ fun CircuitsScreen(
                                                                     tint = MaterialTheme.colorScheme.primary,
                                                                     modifier = Modifier.size(16.dp)
                                                                 )
-                                                            }
+                                                             }
                                                         } else {
                                                             null
                                                         },

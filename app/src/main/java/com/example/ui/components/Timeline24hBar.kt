@@ -847,6 +847,7 @@ fun TimelineSegmentDetailCard(
 fun TimelineDailyHoursSummaryCard(
     segments: List<TimelineSegment>,
     modifier: Modifier = Modifier,
+    title: String = "Totales del día (24h)",
     testTag: String? = null
 ) {
     val statusColors = LocalElectricStatusColors.current
@@ -859,7 +860,7 @@ fun TimelineDailyHoursSummaryCard(
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
     ) {
         Text(
-            text = "Totales del período",
+            text = title,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant

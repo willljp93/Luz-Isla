@@ -6,12 +6,14 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -566,5 +568,156 @@ class SettingsTabsUiTest {
         composeRule.onNodeWithTag("update_dialog_dismiss_button").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("update_found_dialog").assertDoesNotExist()
+    }
+
+    @Test
+    fun `acerca de muestra historial Lite en vivo sin insignias de categoria ni vinetas largas`() {
+        val liteRemoteMd = """
+            # Historial resumido — Luz Isla
+
+            ## [2026.12.03.1] - 2026-12-03
+            Buscador unificado, orden por código oficial e historial resumido Lite en Ajustes.
+
+            ## [2026.11.27.16] - 2026-11-30
+            Flujos separados de compilación y lanzamiento e historial dinámico con caché sin conexión.
+        """.trimIndent()
+        val fakeFetcher = object : com.example.sync.ReleaseHttpFetcher {
+            override fun get(url: String): com.example.sync.ReleaseHttpResponse {
+                assertEquals(
+                    com.example.domain.version.AppChangelogCatalog.GITHUB_CHANGELOG_LITE_URL,
+                    url
+                )
+                return com.example.sync.ReleaseHttpResponse(200, liteRemoteMd)
+            }
+        }
+        val liveVm = SettingsViewModel(context, LuzIslaRepository(db, prefsRepo), prefsRepo, fakeFetcher)
+
+        composeRule.setContent {
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(baseDensity.density, fontScale = 1.4f)) {
+                LuzIslaTheme(themeMode = ThemeMode.DARK, dynamicColor = false) {
+                    Box(modifier = Modifier.width(320.dp).height(840.dp)) {
+                        SettingsScreen(viewModel = liveVm)
+                    }
+                }
+            }
+        }
+
+        composeRule.waitUntil(3_000) {
+            liveVm.uiState.value.changelogSource == com.example.sync.ChangelogHistorySource.REMOTE_LIVE
+        }
+        composeRule.onNodeWithTag("settings_hub_list").performScrollToNode(hasTestTag("settings_hub_about"))
+        composeRule.onNodeWithTag("settings_hub_about").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_about_changelog_card"))
+        val cardBounds = composeRule.onNodeWithTag("settings_about_changelog_card")
+            .assertIsDisplayed()
+            .fetchSemanticsNode().boundsInRoot
+        val listBounds = composeRule.onNodeWithTag("settings_detail_list")
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Lite changelog card overflowed at 320dp (${cardBounds.right} vs ${listBounds.right})",
+            cardBounds.right <= listBounds.right + 1f
+        )
+
+        composeRule.onNodeWithTag("settings_about_changelog_source_badge")
+            .assertIsDisplayed()
+            .assertTextContains("GitHub • En vivo")
+        composeRule.onNodeWithTag("settings_about_changelog_sync_time")
+            .assertIsDisplayed()
+            .assertTextContains("Sync:", substring = true)
+
+        composeRule.onNodeWithText("v2026.12.03.1").assertIsDisplayed()
+        composeRule.onNodeWithText("03/12/2026").assertIsDisplayed()
+        composeRule.onNodeWithText("Buscador unificado", substring = true).assertIsDisplayed()
+
+        // Must NOT render 4 category badges or stray bullets
+        composeRule.onNodeWithText("Nuevo").assertDoesNotExist()
+        composeRule.onNodeWithText("Mejorado").assertDoesNotExist()
+        composeRule.onNodeWithText("Arreglado").assertDoesNotExist()
+        composeRule.onNodeWithText("Eliminado").assertDoesNotExist()
+        composeRule.onNodeWithText("• --", substring = true).assertDoesNotExist()
+
+        // Expand previous versions -> renders Lite summary cleanly without category badges
+        composeRule.onNodeWithTag("settings_about_changelog_toggle")
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_about_changelog_entry_1"))
+        composeRule.onNodeWithText("v2026.11.27.16").assertIsDisplayed()
+        composeRule.onNodeWithText("Flujos separados de compilación", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Mejorado").assertDoesNotExist()
+    }
+
+    @Test
+    fun `acerca de distingue estado cacheado offline y fallback incluido sin reclamar En vivo`() {
+        runBlocking<Unit> {
+            prefsRepo.saveCachedLiteChangelog(
+                markdown = """
+                    ## [2026.12.02.9] - 2026-12-02
+                    Resumen guardado en caché local sin conexión.
+                """.trimIndent(),
+                timestamp = 1_764_672_000_000L
+            )
+        }
+        val failingFetcher = object : com.example.sync.ReleaseHttpFetcher {
+            override fun get(url: String): com.example.sync.ReleaseHttpResponse {
+                throw java.io.IOException("Offline")
+            }
+        }
+        val cachedVm = SettingsViewModel(context, LuzIslaRepository(db, prefsRepo), prefsRepo, failingFetcher)
+
+        var useBundledScreen by mutableStateOf(false)
+        composeRule.setContent {
+            LuzIslaTheme(themeMode = ThemeMode.LIGHT, dynamicColor = false) {
+                Box(modifier = Modifier.width(360.dp).height(840.dp)) {
+                    if (!useBundledScreen) {
+                        SettingsScreen(viewModel = cachedVm)
+                    } else {
+                        val bundledVm = androidx.compose.runtime.remember {
+                            val emptyDataStore = PreferenceDataStoreFactory.create(
+                                scope = storeScope,
+                                produceFile = { tmpFolder.newFile("settings_bundled_${System.nanoTime()}.preferences_pb") }
+                            )
+                            val emptyPrefs = UserPreferencesRepository(emptyDataStore)
+                            SettingsViewModel(context, LuzIslaRepository(db, emptyPrefs), emptyPrefs, failingFetcher)
+                        }
+                        SettingsScreen(viewModel = bundledVm)
+                    }
+                }
+            }
+        }
+
+        composeRule.waitUntil(3_000) {
+            cachedVm.uiState.value.changelogSource == com.example.sync.ChangelogHistorySource.LOCAL_CACHE
+        }
+        composeRule.onNodeWithTag("settings_hub_list").performScrollToNode(hasTestTag("settings_hub_about"))
+        composeRule.onNodeWithTag("settings_hub_about").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_about_changelog_card"))
+
+        composeRule.onNodeWithTag("settings_about_changelog_source_badge")
+            .assertIsDisplayed()
+            .assertTextContains("GitHub • Sincronizado")
+        composeRule.onNodeWithText("GitHub • En vivo").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_about_changelog_sync_time").assertIsDisplayed()
+        composeRule.onNodeWithText("Resumen guardado en caché local sin conexión.").assertIsDisplayed()
+
+        // Switch to empty cache offline -> BUNDLED ("Incluido en la app", no Sync timestamp)
+        composeRule.runOnIdle { useBundledScreen = true }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_hub_list").performScrollToNode(hasTestTag("settings_hub_about"))
+        composeRule.onNodeWithTag("settings_hub_about").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_about_changelog_card"))
+        composeRule.onNodeWithTag("settings_about_changelog_source_badge")
+            .assertIsDisplayed()
+            .assertTextContains("Incluido en la app")
+        composeRule.onNodeWithTag("settings_about_changelog_sync_time").assertDoesNotExist()
     }
 }

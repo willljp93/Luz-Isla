@@ -245,6 +245,169 @@ class GlobalUiUxAccessibilityTest {
     }
 
     @Test
+    fun `home controls row keeps uniform visual height, alignment, adaptive placeholder, and full accessibility across widths and font scales`() {
+        runBlocking<Unit> {
+            prefsRepo.setSyncConfig(prefsRepo.getSnapshot().syncUrl, autoSync = false, intervalHours = 0)
+            prefsRepo.setAutoSolarSyncEnabled(false)
+            prefsRepo.setUpdateCheckIntervalHours(0)
+            prefsRepo.setEnableElectricAnimations(false)
+            AppDatabase.seedIfEmpty(db)
+        }
+
+        val viewModel = HomeViewModel(context, repository, prefsRepo)
+        runBlocking { viewModel.uiState.first { !it.isLoading } }
+        var activeWidth by mutableStateOf(320.dp)
+        var activeFontScale by mutableFloatStateOf(1.0f)
+        var capturedDensity = 1f
+
+        composeRule.setContent {
+            val baseDensity = LocalDensity.current
+            capturedDensity = baseDensity.density
+            CompositionLocalProvider(
+                LocalDensity provides Density(density = baseDensity.density, fontScale = activeFontScale)
+            ) {
+                LuzIslaTheme(themeMode = ThemeMode.DARK, dynamicColor = false) {
+                    Box(modifier = Modifier.width(activeWidth).height(840.dp)) {
+                        HomeScreen(viewModel = viewModel, onOpenInCalendar = {})
+                    }
+                }
+            }
+        }
+
+        val matrix = listOf(
+            320.dp to 1.0f,
+            320.dp to 1.5f,
+            360.dp to 1.15f,
+            393.dp to 1.0f,
+            430.dp to 1.3f,
+            600.dp to 1.3f
+        )
+
+        matrix.forEach { (widthDp, scale) ->
+            composeRule.runOnIdle {
+                activeWidth = widthDp
+                activeFontScale = scale
+            }
+            composeRule.waitUntil(3_000) { !viewModel.uiState.value.isLoading }
+            composeRule.waitForIdle()
+
+            composeRule.onNodeWithTag("home_lazy_column")
+                .performScrollToNode(hasTestTag("home_controls_panel"))
+            val panelBounds = composeRule.onNodeWithTag("home_controls_panel")
+                .fetchSemanticsNode().boundsInRoot
+            val toggleBounds = composeRule.onNodeWithTag("home_compact_toggle")
+                .assertIsDisplayed()
+                .fetchSemanticsNode().boundsInRoot
+            val searchBounds = composeRule.onNodeWithTag("home_search_input")
+                .assertIsDisplayed()
+                .fetchSemanticsNode().boundsInRoot
+            val filterBounds = composeRule.onNodeWithTag("home_filter_segmented_switch")
+                .assertIsDisplayed()
+                .fetchSemanticsNode().boundsInRoot
+            val allBtnBounds = composeRule.onNodeWithTag("home_filter_all")
+                .fetchSemanticsNode().boundsInRoot
+            val favBtnBounds = composeRule.onNodeWithTag("home_filter_favorites")
+                .fetchSemanticsNode().boundsInRoot
+
+            // No horizontal overflow or overlapping controls
+            assertTrue(
+                "Toggle overflowed left at $widthDp/$scale",
+                toggleBounds.left >= panelBounds.left - 1f
+            )
+            assertTrue(
+                "Toggle and search overlapped at $widthDp/$scale",
+                toggleBounds.right <= searchBounds.left + 2f
+            )
+            assertTrue(
+                "Search and segmented filter overlapped at $widthDp/$scale",
+                searchBounds.right <= filterBounds.left + 2f
+            )
+            assertTrue(
+                "Segmented filter overflowed panel right at $widthDp/$scale",
+                filterBounds.right <= panelBounds.right + 1f
+            )
+
+            // Uniform visual height & centered alignment (~48dp)
+            assertTrue(
+                "View toggle and search height mismatch at $widthDp/$scale (${toggleBounds.height} vs ${searchBounds.height})",
+                kotlin.math.abs(toggleBounds.height - searchBounds.height) <= 2f * capturedDensity
+            )
+            assertTrue(
+                "Search and filter switch height mismatch at $widthDp/$scale (${searchBounds.height} vs ${filterBounds.height})",
+                kotlin.math.abs(searchBounds.height - filterBounds.height) <= 2f * capturedDensity
+            )
+            assertTrue(
+                "Segmented options must have matching widths (${allBtnBounds.width} vs ${favBtnBounds.width})",
+                kotlin.math.abs(allBtnBounds.width - favBtnBounds.width) <= 2f * capturedDensity
+            )
+
+            // Touch targets >= 48dp
+            assertTrue(toggleBounds.height >= (48f * capturedDensity) - 1f)
+            assertTrue(searchBounds.height >= (48f * capturedDensity) - 1f)
+            assertTrue(allBtnBounds.height >= (48f * capturedDensity) - 1f)
+            assertTrue(favBtnBounds.height >= (48f * capturedDensity) - 1f)
+
+            // Search bar keeps reasonable usable width
+            assertTrue(
+                "Search bar width (${searchBounds.width}px) must stay usable at $widthDp",
+                searchBounds.width >= 90f * capturedDensity
+            )
+
+            // Full accessibility description on search field regardless of compact placeholder
+            val searchDesc = composeRule.onNode(
+                hasSetTextAction() and hasAnyAncestor(hasTestTag("home_search_input"))
+            )
+                .fetchSemanticsNode()
+                .config
+                .getOrElse(SemanticsProperties.ContentDescription) { emptyList() }
+                .joinToString(" ")
+            assertTrue(
+                "Accessibility description must explain full search scope: '$searchDesc'",
+                searchDesc.contains("código", ignoreCase = true) &&
+                    searchDesc.contains("nombre", ignoreCase = true)
+            )
+        }
+
+        // Narrow screen adapts to compact placeholder, wide screen shows full placeholder
+        composeRule.runOnIdle {
+            activeWidth = 320.dp
+            activeFontScale = 1.0f
+        }
+        composeRule.waitForIdle()
+        val narrowPlaceholder = composeRule.onNodeWithTag("compact_search_placeholder", useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .config
+            .getOrElse(SemanticsProperties.Text) { emptyList() }
+            .joinToString("") { it.text }
+        assertEquals("Buscar circuito…", narrowPlaceholder)
+
+        composeRule.runOnIdle {
+            activeWidth = 430.dp
+            activeFontScale = 1.0f
+        }
+        composeRule.waitForIdle()
+        val widePlaceholder = composeRule.onNodeWithTag("compact_search_placeholder", useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .config
+            .getOrElse(SemanticsProperties.Text) { emptyList() }
+            .joinToString("") { it.text }
+        assertEquals("Buscar circuito o reparto…", widePlaceholder)
+
+        // Input typing + clear button works with >=48dp touch target
+        composeRule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("home_search_input")))
+            .performTextInput("A888")
+        composeRule.waitForIdle()
+        assertEquals("A888", viewModel.uiState.value.searchQuery)
+        val clearBounds = composeRule.onNodeWithTag("compact_search_clear_button")
+            .assertIsDisplayed()
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue(clearBounds.height >= (48f * capturedDensity) - 1f)
+        composeRule.onNodeWithTag("compact_search_clear_button").performClick()
+        composeRule.waitForIdle()
+        assertEquals("", viewModel.uiState.value.searchQuery)
+    }
+
+    @Test
     fun `home screen renders explicit empty catalog card when no active circuits exist`() {
         runBlocking<Unit> {
             prefsRepo.setSyncConfig(prefsRepo.getSnapshot().syncUrl, autoSync = false, intervalHours = 0)
@@ -422,9 +585,23 @@ class GlobalUiUxAccessibilityTest {
         composeRule.onNodeWithTag("circuits_filter_all").performClick()
         composeRule.waitForIdle()
 
-        // Verify sort selector switches between Manual, Nombre, and Modalidad
+        // Default sort mode is Official Code (CODE)
+        assertEquals(com.example.ui.screens.circuits.CircuitSortMode.CODE, viewModel.uiState.value.sortMode)
+
+        // Circuits search bar filters and exposes clear button
+        composeRule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("circuits_search_input")))
+            .performTextInput("A210")
+        composeRule.waitForIdle()
+        assertEquals("A210", viewModel.uiState.value.searchQuery)
+        composeRule.onNodeWithTag("compact_search_clear_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertEquals("", viewModel.uiState.value.searchQuery)
+
+        // Verify sort selector shows CODE (Predeterminado) and switches cleanly between NAME, MODALITY, MANUAL, and CODE
         composeRule.onNodeWithTag("circuits_sort_button").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("circuits_sort_option_code").assertIsDisplayed()
+        composeRule.onNodeWithText("Predeterminado").assertIsDisplayed()
         composeRule.onNodeWithTag("circuits_sort_option_name").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
         assertEquals(com.example.ui.screens.circuits.CircuitSortMode.NAME, viewModel.uiState.value.sortMode)
@@ -444,6 +621,12 @@ class GlobalUiUxAccessibilityTest {
         composeRule.onNodeWithTag("circuits_sort_option_manual").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
         assertEquals(com.example.ui.screens.circuits.CircuitSortMode.MANUAL, viewModel.uiState.value.sortMode)
+
+        composeRule.onNodeWithTag("circuits_sort_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("circuits_sort_option_code").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertEquals(com.example.ui.screens.circuits.CircuitSortMode.CODE, viewModel.uiState.value.sortMode)
 
         // Verify compact CircuitEditorDialog keeps schedule type chips on 1 single line + delete confirmation dialog
         composeRule.onNodeWithTag("circuits_lazy_column")

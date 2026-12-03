@@ -58,6 +58,7 @@ fun AllFavoritesSegmentedSwitch(
     favoritesContentDescription: String = "Mis favoritos",
     segmentWidth: Dp = 36.dp,
     visualHeight: Dp = 34.dp,
+    cornerRadius: Dp = 10.dp,
     allModifier: Modifier = Modifier,
     favoritesModifier: Modifier = Modifier
 ) {
@@ -91,13 +92,16 @@ fun AllFavoritesSegmentedSwitch(
 
     val outerWidth = segmentWidth * 2 + 4.dp
     val innerHeight = (visualHeight - 4.dp).coerceAtLeast(24.dp)
+    val touchHeight = visualHeight.coerceAtLeast(48.dp)
+    val innerCornerRadius = (cornerRadius - 2.dp).coerceAtLeast(6.dp)
+    val iconSize = if (visualHeight >= 44.dp) 18.dp else 16.dp
 
     Box(
         contentAlignment = Alignment.Center,
-        modifier = modifier.defaultMinSize(minHeight = 48.dp)
+        modifier = modifier.defaultMinSize(minHeight = touchHeight)
     ) {
         Surface(
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(cornerRadius),
             color = MaterialTheme.colorScheme.surfaceContainer,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier
@@ -111,7 +115,7 @@ fun AllFavoritesSegmentedSwitch(
             ) {
                 if (hasActiveSegment) {
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(innerCornerRadius),
                         color = thumbColor,
                         border = BorderStroke(1.dp, thumbBorder),
                         modifier = Modifier
@@ -131,8 +135,8 @@ fun AllFavoritesSegmentedSwitch(
                 contentAlignment = Alignment.Center,
                 modifier = allModifier
                     .width(segmentWidth + 2.dp)
-                    .height(48.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .height(touchHeight)
+                    .clip(RoundedCornerShape(cornerRadius))
                     .clickable(onClick = onSelectAll)
                     .semantics {
                         role = Role.Tab
@@ -148,15 +152,15 @@ fun AllFavoritesSegmentedSwitch(
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(iconSize)
                 )
             }
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = favoritesModifier
                     .width(segmentWidth + 2.dp)
-                    .height(48.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .height(touchHeight)
+                    .clip(RoundedCornerShape(cornerRadius))
                     .clickable(onClick = onSelectFavorites)
                     .semantics {
                         role = Role.Tab
@@ -168,7 +172,7 @@ fun AllFavoritesSegmentedSwitch(
                     imageVector = Icons.Filled.Star,
                     contentDescription = favoritesContentDescription,
                     tint = if (favoritesSelected) starYellow else starYellow.copy(alpha = 0.85f),
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(iconSize)
                 )
             }
         }
