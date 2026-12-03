@@ -21,7 +21,7 @@ app/src/main/java/com/example/
 ├── transfer/          # ConfigCodec (JSON + firma SHA-256) y CrockfordBase32 (códigos LUZ1-)
 ├── sync/              # HttpsSyncManager, StartupRefreshCoordinator, ForecastSyncWorker, SunriseSunsetService, AppUpdateService, ChangelogSyncService
 ├── notifications/     # ScheduleNotificationManager (alertas de horario y avisos de nueva versión) y BroadcastReceivers
-├── widget/            # PrimaryFavoriteWidgetProvider, ConfigurableCircuitWidgetProvider, LauncherIconManager
+├── widget/            # PrimaryFavoriteWidgetProvider, ConfigurableCircuitWidgetProvider, FavoritesSummaryWidgetProvider, FavoritesWidgetRenderer, LauncherIconManager
 └── ui/
     ├── theme/         # Tema Material 3, fuentes locales y tokens semánticos
     ├── components/    # Timeline24hBar, TimelineDailyHoursSummaryCard, Continuous3DTickerTimeline, DayNightBackdrop, IslaEmblemBadge
@@ -195,7 +195,7 @@ La carpeta pública [`ConfCircuitos/`](../ConfCircuitos/) contiene la configurac
 
 ### Versionado único (`version.properties`)
 `version.properties` centraliza el versionado diario `YYYY.MM.DD.N`:
-- Formato compacto `versionCode = (YY * 1_000_000) + (MM * 10_000) + (DD * 100) + N` (por ejemplo `2026.12.03.1` → `26120301`).
+- Formato compacto `versionCode = (YY * 1_000_000) + (MM * 10_000) + (DD * 100) + N` (por ejemplo `2026.12.03.2` → `26120302`).
 
 `app/build.gradle.kts` lee directamente `version.properties` como fuente predeterminada (con validación estricta de fecha real de calendario `LocalDate` y `APP_VERSION_BUILD` en `1..99`, fallando si falta o es inválido) y acepta sobrescritura validada mediante `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId` (manteniendo `com.aistudio.luzisla.ijvapp` como predeterminado de desarrollo local y exigiendo `com.threeare.luzisla` en Releases oficiales).
 
@@ -216,5 +216,6 @@ La carpeta pública [`ConfCircuitos/`](../ConfCircuitos/) contiene la configurac
 
 ## 7. Ícono dinámico y Widgets en Android
 
+- **Widgets adaptativos (`WidgetUpdateHelper` y `FavoritesWidgetRenderer`)**: los widgets de circuito (`SMALL`, `COMPACT`, `LARGE`) miden el espacio real disponible (`resolveEffectiveDimensions` + `TextPaint`) para ajustar dinámicamente el tamaño tipográfico, rellenos y saltos de línea entre código, nombre y descripción, empleando iconos vectoriales dedicados y refresco automático tras actualizaciones (`MY_PACKAGE_REPLACED` / `APPWIDGET_RESTORED` / inicio de app). El widget `FavoritesSummaryWidgetProvider` agrupa todos los circuitos favoritos activos en filas compactas interactivas.
 - **Ícono dinámico seguro (`LauncherIconManager`)**: los cambios entre alias (`LauncherDefault`, `LauncherService`, `LauncherOutage`) se aplican inmediatamente solo cuando la app está en segundo plano (`flushPendingIfBackground`), evitando que Android cierre la actividad mientras el usuario interactúa con la aplicación.
 - `AppWidgetManager` fija un período mínimo de actualización automática de **30 minutos** (`1800000 ms`) y el modo **Doze** o ahorro de batería del fabricante puede retrasar tareas en segundo plano de `WorkManager`; por ello, los widgets muestran el estado calculado, la hora del próximo cambio, un botón de **actualización manual inmediata** y acceso directo a la app para el conteo segundo a segundo.

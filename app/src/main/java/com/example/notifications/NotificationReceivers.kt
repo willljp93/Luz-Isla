@@ -67,11 +67,15 @@ class ScheduleNotificationReceiver : BroadcastReceiver() {
                     circuitCode = circuitCode
                 )
             }
-            ScheduleNotificationManager.rescheduleUpcomingNotifications(
-                context = context,
-                nowMillis = nowMillis
-            )
-            WidgetUpdateHelper.refreshAllWidgets(context)
+            runCatching {
+                ScheduleNotificationManager.rescheduleUpcomingNotifications(
+                    context = context,
+                    nowMillis = nowMillis
+                )
+            }
+            runCatching {
+                WidgetUpdateHelper.refreshAllWidgets(context)
+            }
         }
     }
 }
@@ -124,11 +128,15 @@ class BootAndTimeChangeReceiver : BroadcastReceiver() {
             context: Context,
             nowMillis: Long = System.currentTimeMillis()
         ) {
-            ScheduleNotificationManager.rescheduleUpcomingNotifications(
-                context = context,
-                nowMillis = nowMillis
-            )
-            WidgetUpdateHelper.refreshAllWidgets(context)
+            runCatching {
+                ScheduleNotificationManager.rescheduleUpcomingNotifications(
+                    context = context,
+                    nowMillis = nowMillis
+                )
+            }
+            runCatching {
+                WidgetUpdateHelper.refreshAllWidgets(context)
+            }
         }
     }
 }

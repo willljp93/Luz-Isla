@@ -16,6 +16,11 @@ class LuzIslaApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        appScope.launch {
+            runCatching {
+                com.example.widget.WidgetUpdateHelper.refreshAllWidgets(applicationContext)
+            }
+        }
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
 

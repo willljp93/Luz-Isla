@@ -2,6 +2,9 @@
 
 <!-- Archivo generado automáticamente desde CHANGELOG.md. No editar manualmente. -->
 
+## [2026.12.03.2] - 2026-12-03
+Corrección de carga de widgets, ajuste automático de texto y tamaño y nuevo widget de Todos los favoritos.
+
 ## [2026.12.03.1] - 2026-12-03
 Buscador unificado, orden por código oficial, historial Lite, totales 24 h exactos y CI optimizado.
 

@@ -96,13 +96,13 @@ android {
     applicationId = "com.aistudio.luzisla.ijvapp"
     minSdk = 24
     targetSdk = 36
-    versionCode = 26120301
-    versionName = "2026.12.03.1"
+    versionCode = 26120302
+    versionName = "2026.12.03.2"
 
-    if (resolvedVersionCode != 26120301) {
+    if (resolvedVersionCode != 26120302) {
       versionCode = resolvedVersionCode
     }
-    if (resolvedVersionName != "2026.12.03.1") {
+    if (resolvedVersionName != "2026.12.03.2") {
       versionName = resolvedVersionName
     }
     project.findProperty("overrideApplicationId")?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { overrideId ->

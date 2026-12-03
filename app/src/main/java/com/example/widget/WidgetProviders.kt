@@ -31,10 +31,18 @@ class PrimaryFavoriteWidgetProvider : AppWidgetProvider() {
         triggerAsyncRefresh(context, schedulePeriodic = false)
     }
 
+    override fun onRestored(context: Context, oldWidgetIds: IntArray, newWidgetIds: IntArray) {
+        super.onRestored(context, oldWidgetIds, newWidgetIds)
+        triggerAsyncRefresh(context, schedulePeriodic = true)
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == WidgetUpdateHelper.ACTION_WIDGET_REFRESH ||
-            intent.action == Intent.ACTION_CONFIGURATION_CHANGED
+        val action = intent.action
+        if (action == WidgetUpdateHelper.ACTION_WIDGET_REFRESH ||
+            action == Intent.ACTION_CONFIGURATION_CHANGED ||
+            action == Intent.ACTION_MY_PACKAGE_REPLACED ||
+            action == AppWidgetManager.ACTION_APPWIDGET_RESTORED
         ) {
             triggerAsyncRefresh(context, schedulePeriodic = false)
         }
@@ -56,11 +64,43 @@ class ConfigurableCircuitWidgetProvider : AppWidgetProvider() {
         triggerAsyncRefresh(context, schedulePeriodic = false)
     }
 
+    override fun onRestored(context: Context, oldWidgetIds: IntArray, newWidgetIds: IntArray) {
+        super.onRestored(context, oldWidgetIds, newWidgetIds)
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                runCatching {
+                    val prefsRepo = UserPreferencesRepository(context)
+                    val snapshot = prefsRepo.getSnapshot()
+                    for (i in oldWidgetIds.indices) {
+                        if (i >= newWidgetIds.size) break
+                        val oldId = oldWidgetIds[i]
+                        val newId = newWidgetIds[i]
+                        snapshot.widgetCircuitMap[oldId]?.let { code ->
+                            prefsRepo.setWidgetCircuit(newId, code)
+                        }
+                        snapshot.widgetStyleMap[oldId]?.let { style ->
+                            prefsRepo.setWidgetInstanceStyle(newId, style)
+                        }
+                    }
+                    prefsRepo.removeWidgetCircuits(oldWidgetIds)
+                }
+                runCatching {
+                    WidgetUpdateHelper.refreshAllWidgets(context)
+                }
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                UserPreferencesRepository(context).removeWidgetCircuits(appWidgetIds)
+                runCatching {
+                    UserPreferencesRepository(context).removeWidgetCircuits(appWidgetIds)
+                }
             } finally {
                 pending.finish()
             }
@@ -69,8 +109,44 @@ class ConfigurableCircuitWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == WidgetUpdateHelper.ACTION_WIDGET_REFRESH ||
-            intent.action == Intent.ACTION_CONFIGURATION_CHANGED
+        val action = intent.action
+        if (action == WidgetUpdateHelper.ACTION_WIDGET_REFRESH ||
+            action == Intent.ACTION_CONFIGURATION_CHANGED ||
+            action == Intent.ACTION_MY_PACKAGE_REPLACED ||
+            action == AppWidgetManager.ACTION_APPWIDGET_RESTORED
+        ) {
+            triggerAsyncRefresh(context, schedulePeriodic = false)
+        }
+    }
+}
+
+class FavoritesSummaryWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        triggerAsyncRefresh(context, schedulePeriodic = true)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        triggerAsyncRefresh(context, schedulePeriodic = false)
+    }
+
+    override fun onRestored(context: Context, oldWidgetIds: IntArray, newWidgetIds: IntArray) {
+        super.onRestored(context, oldWidgetIds, newWidgetIds)
+        triggerAsyncRefresh(context, schedulePeriodic = true)
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        val action = intent.action
+        if (action == WidgetUpdateHelper.ACTION_WIDGET_REFRESH ||
+            action == Intent.ACTION_CONFIGURATION_CHANGED ||
+            action == Intent.ACTION_MY_PACKAGE_REPLACED ||
+            action == AppWidgetManager.ACTION_APPWIDGET_RESTORED
         ) {
             triggerAsyncRefresh(context, schedulePeriodic = false)
         }
@@ -81,9 +157,13 @@ private fun AppWidgetProvider.triggerAsyncRefresh(context: Context, schedulePeri
     val pending = goAsync()
     CoroutineScope(Dispatchers.IO).launch {
         try {
-            WidgetUpdateHelper.refreshAllWidgets(context)
+            runCatching {
+                WidgetUpdateHelper.refreshAllWidgets(context)
+            }
             if (schedulePeriodic) {
-                WidgetRefreshWorker.ensureScheduled(context)
+                runCatching {
+                    WidgetRefreshWorker.ensureScheduled(context)
+                }
             }
         } finally {
             pending.finish()
@@ -96,7 +176,9 @@ class WidgetRefreshWorker(
     params: WorkerParameters
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
-        WidgetUpdateHelper.refreshAllWidgets(applicationContext)
+        runCatching {
+            WidgetUpdateHelper.refreshAllWidgets(applicationContext)
+        }
         return Result.success()
     }
 

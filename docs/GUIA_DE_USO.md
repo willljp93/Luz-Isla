@@ -133,6 +133,7 @@ Contiene 5 subsecciones:
 
 ## 7. Widgets e ícono dinámico
 
-- **Widget Favorito / Mi vivienda**: muestra automáticamente el estado de tu vivienda principal o primer favorito.
+- **Widget Favorito / Mi vivienda**: muestra automáticamente el estado de tu vivienda principal o primer favorito, ajustando su tipografía y separando en nuevas líneas el código, nombre y descripción cuando el espacio es reducido.
 - **Widget Configurable**: al añadirlo a la pantalla de inicio te permite elegir el circuito específico y el estilo visual de tarjeta (*Automático*, *Claro*, *Oscuro*, *Transparente*).
+- **Widget Todos los favoritos**: muestra en una sola tarjeta compacta y sencilla todos tus circuitos favoritos con su estado y tiempo restante, permitiendo tocar cualquier fila para abrir directamente ese circuito.
 - **Ícono dinámico del lanzador**: cuando está activado en *Ajustes → Apariencia e interfaz*, cambia el ícono de la app según el estado actual de *Mi vivienda* (con servicio, sin servicio o neutral). Los cambios de alias se difieren de forma segura hasta que la aplicación pasa a segundo plano para evitar cierres inesperados mientras estás dentro de la app.

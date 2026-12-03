@@ -32,6 +32,22 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 
 ---
 
+## [2026.12.03.2] - 2026-12-03 (`Build 26120302`)
+
+### Resumen breve
+- Corrección de carga de widgets, ajuste automático de texto y tamaño y nuevo widget de Todos los favoritos.
+
+### Agregado
+- **Nuevo widget «Luz Isla (Todos los favoritos)»**: widget compacto y sencillo (`FavoritesSummaryWidgetProvider`) que agrupa en una sola tarjeta todos tus circuitos favoritos (con *Mi vivienda* primero y estado/tiempo restante por fila), acceso directo a cada circuito al tocarlo y adaptación automática a la altura y el ancho disponibles.
+
+### Cambiado
+- **Widgets más responsivos con salto automático de línea**: los widgets de circuito ajustan dinámicamente sus rellenos y tamaños tipográficos al espacio real y al escalado de fuente del sistema, mostrando **código**, **nombre** y **descripción** en líneas separadas cuando el texto no cabe en una sola línea para evitar recortes prematuros.
+
+### Corregido
+- **Corrección de carga en widgets tras actualizar o recompilar la app**: reemplazado el tintado por reflexión sobre `@android:drawable/ic_popup_sync` por iconos vectoriales dedicados, reforzado el refresco automático al iniciar la app, al reemplazar el paquete (`MY_PACKAGE_REPLACED`) y al restaurar widgets (`APPWIDGET_RESTORED`), y añadido respaldo seguro por instancia para evitar el estado *«Problema al cargar el widget»*.
+
+---
+
 ## [2026.12.03.1] - 2026-12-03 (`Build 26120301`)
 
 ### Resumen breve

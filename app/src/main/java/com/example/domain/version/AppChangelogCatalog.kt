@@ -240,7 +240,32 @@ object AppChangelogCatalog {
     fun bundledReleaseHistory(currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME): List<AppReleaseSummary> = listOf(
         AppReleaseSummary(
             version = "v$currentAppVersion",
-            dateLabel = if (currentAppVersion == "2026.12.03.1") "03/12/2026" else "Actual",
+            dateLabel = if (currentAppVersion == "2026.12.03.2") "03/12/2026" else "Actual",
+            highlight = "Corrección de widgets, ajuste responsivo de texto y widget Todos los favoritos",
+            categories = listOf(
+                ChangelogCategoryItems(
+                    category = ChangelogCategory.NUEVO,
+                    items = listOf(
+                        "Nuevo widget compacto Luz Isla (Todos los favoritos) para consultar todos los favoritos en una sola tarjeta."
+                    )
+                ),
+                ChangelogCategoryItems(
+                    category = ChangelogCategory.MEJORADO,
+                    items = listOf(
+                        "Widgets responsivos con salto de línea automático para código, nombre y descripción cuando el texto se acorta."
+                    )
+                ),
+                ChangelogCategoryItems(
+                    category = ChangelogCategory.ARREGLADO,
+                    items = listOf(
+                        "Corregido el fallo Problema al cargar el widget tras recompilar o actualizar la aplicación."
+                    )
+                )
+            )
+        ),
+        AppReleaseSummary(
+            version = "v2026.12.03.1",
+            dateLabel = "03/12/2026",
             highlight = "Buscador unificado, orden por código oficial, historial Lite y totales 24 h exactos",
             categories = listOf(
                 ChangelogCategoryItems(
@@ -463,7 +488,12 @@ object AppChangelogCatalog {
     fun bundledLiteHistory(currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME): List<AppReleaseLiteSummary> = listOf(
         AppReleaseLiteSummary(
             version = "v$currentAppVersion",
-            dateLabel = if (currentAppVersion == "2026.12.03.1") "03/12/2026" else "Actual",
+            dateLabel = if (currentAppVersion == "2026.12.03.2") "03/12/2026" else "Actual",
+            summary = "Corrección de carga de widgets, ajuste automático de texto y tamaño y nuevo widget de Todos los favoritos."
+        ),
+        AppReleaseLiteSummary(
+            version = "v2026.12.03.1",
+            dateLabel = "03/12/2026",
             summary = "Buscador unificado, orden por código oficial, historial Lite, totales 24 h exactos y CI optimizado."
         ),
         AppReleaseLiteSummary(

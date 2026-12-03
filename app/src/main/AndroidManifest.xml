@@ -86,6 +86,7 @@
             android:label="Luz Isla (Favorito)">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.appwidget.action.APPWIDGET_RESTORED" />
                 <action android:name="com.example.ACTION_WIDGET_REFRESH" />
             </intent-filter>
             <meta-data
@@ -99,11 +100,26 @@
             android:label="Luz Isla (Elegir circuito)">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.appwidget.action.APPWIDGET_RESTORED" />
                 <action android:name="com.example.ACTION_WIDGET_REFRESH" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_configurable_circuit_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.FavoritesSummaryWidgetProvider"
+            android:exported="true"
+            android:label="Luz Isla (Todos los favoritos)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.appwidget.action.APPWIDGET_RESTORED" />
+                <action android:name="com.example.ACTION_WIDGET_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_favorites_summary_info" />
         </receiver>
 
         <receiver

@@ -56,7 +56,7 @@ Luz Isla es una aplicación Android *offline-first* para consultar, organizar y 
 ### Recibir avisos y consultar widgets
 - Configurar notificaciones locales relacionadas con los cambios de servicio programados y elegir si recibir avisos de nuevas versiones de la app.
 - Elegir la anticipación de los avisos y si se aplican a todos los circuitos o solo a favoritos.
-- Añadir widgets para consultar un circuito favorito o uno elegido por el usuario.
+- Añadir widgets para consultar un circuito favorito, elegir cualquier circuito o ver **todos los favoritos en un solo widget compacto**, con ajuste automático al tamaño y salto de línea.
 - Utilizar el icono dinámico del lanzador asociado al estado programado de Mi vivienda, con aplicación segura al pasar a segundo plano.
 
 ### Personalizar la experiencia
@@ -128,7 +128,7 @@ También puedes consultar nuevas versiones desde **Ajustes → Actualizaciones y
 - Gradle Wrapper incluido en el repositorio (`Gradle 9.9.3`).
 
 ### Versionado y Package ID
-La fuente única de verdad es [`version.properties`](version.properties) con formato `YYYY.MM.DD.N` y `versionCode` compacto `YYMMDDNN` (por ejemplo, `2026.12.03.1` → `26120301`). `app/build.gradle.kts` valida calendario y rango `1..99` directamente desde `version.properties`, usa `com.aistudio.luzisla.ijvapp` como `applicationId` predeterminado de desarrollo local y acepta `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId` (`com.threeare.luzisla` en Releases oficiales).
+La fuente única de verdad es [`version.properties`](version.properties) con formato `YYYY.MM.DD.N` y `versionCode` compacto `YYMMDDNN` (por ejemplo, `2026.12.03.2` → `26120302`). `app/build.gradle.kts` valida calendario y rango `1..99` directamente desde `version.properties`, usa `com.aistudio.luzisla.ijvapp` como `applicationId` predeterminado de desarrollo local y acepta `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId` (`com.threeare.luzisla` en Releases oficiales).
 
 ### Comandos
 

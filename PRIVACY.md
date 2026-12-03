@@ -30,7 +30,7 @@ La aplicación **no envía datos personales, identificadores de dispositivo, ubi
    - **Cuándo ocurre:** en segundo plano con caché de 6 horas o manualmente desde *Acerca de Luz Isla*.
 4. **Comprobación de actualizaciones y descargas (`api.github.com/repos/willljp93/Luz-Isla/releases`)**
    - **Cuándo ocurre:** según la frecuencia configurada (`12 h`, `24 h`, `48 h` o *Solo manual*).
-   - **Qué se envía:** cabecera estándar `User-Agent` con la versión instalada de la app (p. ej. `Luz-Isla-Android/2026.12.03.1`) para consultar la última versión publicada. Si activas la descarga directa del APK, Android `DownloadManager` descarga el instalador oficial en tu carpeta de Descargas.
+   - **Qué se envía:** cabecera estándar `User-Agent` con la versión instalada de la app (p. ej. `Luz-Isla-Android/2026.12.03.2`) para consultar la última versión publicada. Si activas la descarga directa del APK, Android `DownloadManager` descarga el instalador oficial en tu carpeta de Descargas.
 
 *(Como en cualquier conexión HTTPS estándar, los proveedores de alojamiento externos como GitHub o SunriseSunset.io pueden registrar temporalmente la dirección IP técnica de la petición conforme a sus propias políticas de privacidad).*
 
