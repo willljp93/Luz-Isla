@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -100,6 +102,7 @@ class CircuitsViewModel(
     private val favoritesOnly = MutableStateFlow(false)
     private val showInactive = MutableStateFlow(true)
     private val pendingSortMode = MutableStateFlow<CircuitSortMode?>(null)
+    private val sortModeWriteMutex = Mutex()
     private val statusMessage = MutableStateFlow<String?>(null)
 
     private val selectionFilterFlow = combine(
@@ -245,8 +248,15 @@ class CircuitsViewModel(
     fun setSortMode(mode: CircuitSortMode) {
         pendingSortMode.value = mode
         viewModelScope.launch {
-            prefsRepo.setCircuitSortMode(mode.name)
-            pendingSortMode.compareAndSet(mode, null)
+            sortModeWriteMutex.withLock {
+                while (true) {
+                    val target = pendingSortMode.value ?: break
+                    prefsRepo.setCircuitSortMode(target.name)
+                    if (pendingSortMode.compareAndSet(target, null)) {
+                        break
+                    }
+                }
+            }
         }
     }
 

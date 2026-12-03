@@ -2,6 +2,8 @@ package com.example
 
 import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.AppDatabase
@@ -46,6 +48,16 @@ class CircuitsSortingTest {
     private lateinit var storeScope: CoroutineScope
     private lateinit var prefsRepo: UserPreferencesRepository
     private lateinit var repository: LuzIslaRepository
+    private val viewModelStores = mutableListOf<ViewModelStore>()
+
+    private fun createViewModel(): CircuitsViewModel {
+        val store = ViewModelStore()
+        viewModelStores += store
+        return ViewModelProvider(
+            store,
+            CircuitsViewModel.Factory(context, repository, prefsRepo)
+        )[CircuitsViewModel::class.java]
+    }
 
     @Before
     fun setup() {
@@ -65,13 +77,15 @@ class CircuitsSortingTest {
 
     @After
     fun tearDown() {
+        viewModelStores.forEach { it.clear() }
+        viewModelStores.clear()
         storeScope.cancel()
         db.close()
         Dispatchers.resetMain()
     }
 
     @Test
-    fun `circuits editor defaults to official code natural order and supports manual, name, and modality with inactive last`() = runBlocking {
+    fun `circuits editor defaults to official code natural order and supports manual, name, and modality with inactive last`(): Unit = runBlocking {
         repository.upsertGroup(
             ScheduleGroup(
                 id = "g1",
@@ -136,7 +150,7 @@ class CircuitsSortingTest {
         )
         fixtures.forEach { repository.upsertCircuit(it) }
 
-        val vm = CircuitsViewModel(context, repository, prefsRepo)
+        val vm = createViewModel()
 
         val defaultState = vm.uiState.first { !it.isLoading && it.circuits.size == 6 }
         assertEquals(CircuitSortMode.CODE, defaultState.sortMode)
@@ -151,6 +165,7 @@ class CircuitsSortingTest {
             listOf("N10", "C01", "F01", "N2", "N1", "X99"),
             manualState.circuits.map { it.code }
         )
+        prefsRepo.preferencesFlow.first { it.circuitSortModeKey == CircuitSortMode.MANUAL.name }
 
         vm.setSortMode(CircuitSortMode.NAME)
         val nameState = vm.uiState.first { it.sortMode == CircuitSortMode.NAME }
@@ -158,6 +173,7 @@ class CircuitsSortingTest {
             listOf("N10", "N2", "F01", "N1", "C01", "X99"),
             nameState.circuits.map { it.code }
         )
+        prefsRepo.preferencesFlow.first { it.circuitSortModeKey == CircuitSortMode.NAME.name }
 
         vm.setSortMode(CircuitSortMode.MODALITY)
         val modalityState = vm.uiState.first { it.sortMode == CircuitSortMode.MODALITY }
@@ -165,10 +181,11 @@ class CircuitsSortingTest {
             listOf("N1", "N2", "F01", "C01", "N10", "X99"),
             modalityState.circuits.map { it.code }
         )
+        prefsRepo.preferencesFlow.first { it.circuitSortModeKey == CircuitSortMode.MODALITY.name }
     }
 
     @Test
-    fun `natural code sorting handles case, A1-A100-B10 sequence, unknown preference fallback, and preserves manual displayOrder`() = runBlocking {
+    fun `natural code sorting handles case, A1-A100-B10 sequence, unknown preference fallback, and preserves manual displayOrder`(): Unit = runBlocking {
         // Fallback when stored key is unrecognized
         prefsRepo.setCircuitSortMode("UNSUPPORTED_LEGACY_KEY")
         assertEquals("CODE", prefsRepo.getSnapshot().circuitSortModeKey)
@@ -187,7 +204,7 @@ class CircuitsSortingTest {
             )
         }
 
-        val vm = CircuitsViewModel(context, repository, prefsRepo)
+        val vm = createViewModel()
         val initial = vm.uiState.first { !it.isLoading && it.circuits.size == codes.size }
         assertEquals(CircuitSortMode.CODE, initial.sortMode)
         assertEquals(
@@ -205,13 +222,18 @@ class CircuitsSortingTest {
         vm.setFavoritesOnly(false)
 
         vm.updateSearch("a2")
-        val filtered = vm.uiState.first { it.searchQuery == "a2" && it.circuits.size == 2 }
+        val filtered = vm.uiState.first { it.searchQuery == "a2" && !it.favoritesOnly && it.circuits.size == 2 }
         assertEquals(listOf("A2", "A20"), filtered.circuits.map { it.code })
         vm.updateSearch("")
 
         // Switching to MANUAL preserves original displayOrder and allows manual move without corruption
         vm.setSortMode(CircuitSortMode.MANUAL)
-        val manualBefore = vm.uiState.first { it.sortMode == CircuitSortMode.MANUAL && it.searchQuery.isEmpty() }
+        val manualBefore = vm.uiState.first {
+            !it.isLoading &&
+                it.sortMode == CircuitSortMode.MANUAL &&
+                it.searchQuery.isEmpty() &&
+                !it.favoritesOnly
+        }
         assertEquals(codes.map { it.uppercase() }, manualBefore.circuits.map { it.code })
 
         vm.moveOrder("A100", up = true)
@@ -220,9 +242,10 @@ class CircuitsSortingTest {
                 it.circuits.map { c -> c.code }.take(2) == listOf("A100", "B10")
         }
         val persistedManualOrder = manualMoved.circuits.map { it.code }
+        prefsRepo.preferencesFlow.first { it.circuitSortModeKey == CircuitSortMode.MANUAL.name }
 
         // Recreate ViewModel to verify persisted sortMode (MANUAL) survives restart
-        val vmRestored = CircuitsViewModel(context, repository, prefsRepo)
+        val vmRestored = createViewModel()
         val restoredManual = vmRestored.uiState.first { !it.isLoading && it.circuits.size == codes.size }
         assertEquals(CircuitSortMode.MANUAL, restoredManual.sortMode)
         assertEquals(persistedManualOrder, restoredManual.circuits.map { it.code })
@@ -234,8 +257,11 @@ class CircuitsSortingTest {
             listOf("A1", "A2", "A3", "A10", "A20", "A100", "B1", "B2", "B10"),
             backToCode.circuits.map { it.code }
         )
+        prefsRepo.preferencesFlow.first { it.circuitSortModeKey == CircuitSortMode.CODE.name }
+
         vmRestored.setSortMode(CircuitSortMode.MANUAL)
         val backToManual = vmRestored.uiState.first { it.sortMode == CircuitSortMode.MANUAL }
         assertEquals(persistedManualOrder, backToManual.circuits.map { it.code })
+        prefsRepo.preferencesFlow.first { it.circuitSortModeKey == CircuitSortMode.MANUAL.name }
     }
 }
