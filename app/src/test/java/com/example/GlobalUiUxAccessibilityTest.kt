@@ -35,6 +35,9 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.AppDatabase
@@ -87,6 +90,24 @@ class GlobalUiUxAccessibilityTest {
     private lateinit var storeScope: CoroutineScope
     private lateinit var prefsRepo: UserPreferencesRepository
     private lateinit var repository: LuzIslaRepository
+    private val viewModelStores = mutableListOf<ViewModelStore>()
+    private val offlineFetcher = object : com.example.sync.ReleaseHttpFetcher {
+        override fun get(url: String): com.example.sync.ReleaseHttpResponse {
+            throw java.io.IOException("Offline in UI test")
+        }
+    }
+
+    private fun <T : ViewModel> registerVm(factory: () -> T, clazz: Class<T>): T {
+        val store = ViewModelStore()
+        viewModelStores += store
+        return ViewModelProvider(
+            store,
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <VM : ViewModel> create(modelClass: Class<VM>): VM = factory() as VM
+            }
+        )[clazz]
+    }
 
     @Before
     fun setup() {
@@ -106,6 +127,8 @@ class GlobalUiUxAccessibilityTest {
 
     @After
     fun tearDown() {
+        viewModelStores.forEach { it.clear() }
+        viewModelStores.clear()
         storeScope.cancel()
         db.close()
         Dispatchers.resetMain()
@@ -125,7 +148,10 @@ class GlobalUiUxAccessibilityTest {
             prefsRepo.recordSyncStatus("Error de conexión al sincronizar")
         }
 
-        val viewModel = HomeViewModel(context, repository, prefsRepo)
+        val viewModel = registerVm(
+            { HomeViewModel(context, repository, prefsRepo, runStartupRefresh = false) },
+            HomeViewModel::class.java
+        )
         runBlocking { viewModel.uiState.first { !it.isLoading } }
         var activeWidth by mutableStateOf(320.dp)
         var activeTheme by mutableStateOf(ThemeMode.LIGHT)
@@ -254,7 +280,10 @@ class GlobalUiUxAccessibilityTest {
             AppDatabase.seedIfEmpty(db)
         }
 
-        val viewModel = HomeViewModel(context, repository, prefsRepo)
+        val viewModel = registerVm(
+            { HomeViewModel(context, repository, prefsRepo, runStartupRefresh = false) },
+            HomeViewModel::class.java
+        )
         runBlocking { viewModel.uiState.first { !it.isLoading } }
         var activeWidth by mutableStateOf(320.dp)
         var activeFontScale by mutableFloatStateOf(1.0f)
@@ -416,7 +445,10 @@ class GlobalUiUxAccessibilityTest {
             prefsRepo.setEnableElectricAnimations(false)
             AppDatabase.seedIfEmpty(db)
         }
-        val viewModel = HomeViewModel(context, repository, prefsRepo)
+        val viewModel = registerVm(
+            { HomeViewModel(context, repository, prefsRepo, runStartupRefresh = false) },
+            HomeViewModel::class.java
+        )
         runBlocking { viewModel.uiState.first { !it.isLoading } }
 
         composeRule.setContent {
@@ -447,7 +479,10 @@ class GlobalUiUxAccessibilityTest {
             prefsRepo.setEnableElectricAnimations(false)
             AppDatabase.seedIfEmpty(db)
         }
-        val viewModel = CalendarViewModel(repository, prefsRepo)
+        val viewModel = registerVm(
+            { CalendarViewModel(repository, prefsRepo) },
+            CalendarViewModel::class.java
+        )
         var activeWidth by mutableStateOf(320.dp)
         var activeTheme by mutableStateOf(ThemeMode.DARK)
         var activeFontScale by mutableFloatStateOf(1.5f)
@@ -540,7 +575,10 @@ class GlobalUiUxAccessibilityTest {
         runBlocking<Unit> {
             AppDatabase.seedIfEmpty(db)
         }
-        val viewModel = CircuitsViewModel(context, repository, prefsRepo)
+        val viewModel = registerVm(
+            { CircuitsViewModel(context, repository, prefsRepo) },
+            CircuitsViewModel::class.java
+        )
         var activeWidth by mutableStateOf(320.dp)
         var activeTheme by mutableStateOf(ThemeMode.SYSTEM)
         var capturedDensity = 1f
@@ -716,7 +754,10 @@ class GlobalUiUxAccessibilityTest {
 
     @Test
     fun `settings hub and detail subscreens stay readable within bounds across widths, large fontScale and TalkBack semantics`() {
-        val viewModel = SettingsViewModel(context, repository, prefsRepo)
+        val viewModel = registerVm(
+            { SettingsViewModel(context, repository, prefsRepo, offlineFetcher) },
+            SettingsViewModel::class.java
+        )
         var activeWidth by mutableStateOf(320.dp)
         var activeTheme by mutableStateOf(ThemeMode.LIGHT)
         var activeFontScale by mutableFloatStateOf(1.5f)

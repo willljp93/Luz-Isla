@@ -80,7 +80,8 @@ data class HomeUiState(
 class HomeViewModel(
     private val appContext: Context,
     private val repository: LuzIslaRepository,
-    private val prefsRepo: UserPreferencesRepository
+    private val prefsRepo: UserPreferencesRepository,
+    private val runStartupRefresh: Boolean = true
 ) : ViewModel() {
 
     private val searchQuery = MutableStateFlow("")
@@ -100,10 +101,12 @@ class HomeViewModel(
             repository.ensureSeeded()
             ScheduleNotificationManager.rescheduleUpcomingNotifications(appContext)
             WidgetUpdateHelper.refreshAllWidgets(appContext)
-            val prefs = prefsRepo.getSnapshot()
-            val zoneId = ScheduleEngine.effectiveZone(prefs.useSystemTimezone, prefs.manualTimezoneId)
-            StartupRefreshCoordinator(appContext, repository, prefsRepo)
-                .refreshOnStartup(zoneId = zoneId)
+            if (runStartupRefresh) {
+                val prefs = prefsRepo.getSnapshot()
+                val zoneId = ScheduleEngine.effectiveZone(prefs.useSystemTimezone, prefs.manualTimezoneId)
+                StartupRefreshCoordinator(appContext, repository, prefsRepo)
+                    .refreshOnStartup(zoneId = zoneId)
+            }
         }
     }
 

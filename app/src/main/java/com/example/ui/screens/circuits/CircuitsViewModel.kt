@@ -31,6 +31,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 
 enum class CircuitsPrimaryTab(val label: String) {
     CIRCUIT_EDITOR("Edición"),
@@ -103,6 +104,7 @@ class CircuitsViewModel(
     private val showInactive = MutableStateFlow(true)
     private val pendingSortMode = MutableStateFlow<CircuitSortMode?>(null)
     private val sortModeWriteMutex = Mutex()
+    private val sortModeRequestSeq = AtomicLong(0L)
     private val statusMessage = MutableStateFlow<String?>(null)
 
     private val selectionFilterFlow = combine(
@@ -246,15 +248,14 @@ class CircuitsViewModel(
     }
 
     fun setSortMode(mode: CircuitSortMode) {
+        val seq = sortModeRequestSeq.incrementAndGet()
         pendingSortMode.value = mode
         viewModelScope.launch {
             sortModeWriteMutex.withLock {
-                while (true) {
-                    val target = pendingSortMode.value ?: break
-                    prefsRepo.setCircuitSortMode(target.name)
-                    if (pendingSortMode.compareAndSet(target, null)) {
-                        break
-                    }
+                val target = pendingSortMode.value ?: mode
+                prefsRepo.setCircuitSortMode(target.name)
+                if (sortModeRequestSeq.get() == seq) {
+                    pendingSortMode.value = null
                 }
             }
         }

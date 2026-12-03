@@ -66,6 +66,7 @@ class CenteredTimelineDayTotalsTest {
     private lateinit var storeScope: CoroutineScope
     private lateinit var prefsRepo: UserPreferencesRepository
     private lateinit var repository: LuzIslaRepository
+    private val viewModelStores = mutableListOf<androidx.lifecycle.ViewModelStore>()
 
     @Before
     fun setup() {
@@ -85,6 +86,8 @@ class CenteredTimelineDayTotalsTest {
 
     @After
     fun tearDown() {
+        viewModelStores.forEach { it.clear() }
+        viewModelStores.clear()
         storeScope.cancel()
         db.close()
         Dispatchers.resetMain()
@@ -221,7 +224,12 @@ class CenteredTimelineDayTotalsTest {
             )
         }
 
-        val viewModel = CalendarViewModel(repository, prefsRepo)
+        val vmStore = androidx.lifecycle.ViewModelStore()
+        viewModelStores += vmStore
+        val viewModel = androidx.lifecycle.ViewModelProvider(
+            vmStore,
+            CalendarViewModel.Factory(repository, prefsRepo)
+        )[CalendarViewModel::class.java]
         val loadedState = runBlocking {
             viewModel.uiState.first { !it.isLoading && it.circuitTimelines.isNotEmpty() }
         }

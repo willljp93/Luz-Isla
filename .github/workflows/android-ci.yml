@@ -17,6 +17,7 @@ jobs:
   build-and-test:
     name: Compilación y pruebas automáticas (sin Release)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
 

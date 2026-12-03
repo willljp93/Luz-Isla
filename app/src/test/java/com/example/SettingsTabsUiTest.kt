@@ -78,6 +78,7 @@ class SettingsTabsUiTest {
     private lateinit var storeScope: CoroutineScope
     private lateinit var prefsRepo: UserPreferencesRepository
     private lateinit var viewModel: SettingsViewModel
+    private val viewModelStores = mutableListOf<androidx.lifecycle.ViewModelStore>()
 
     @Before
     fun setup() {
@@ -93,11 +94,28 @@ class SettingsTabsUiTest {
         )
         prefsRepo = UserPreferencesRepository(dataStore)
         val repository = LuzIslaRepository(db, prefsRepo)
-        viewModel = SettingsViewModel(context, repository, prefsRepo)
+        val offlineFetcher = object : com.example.sync.ReleaseHttpFetcher {
+            override fun get(url: String): com.example.sync.ReleaseHttpResponse {
+                throw java.io.IOException("Offline in UI test")
+            }
+        }
+        val store = androidx.lifecycle.ViewModelStore()
+        viewModelStores += store
+        viewModel = androidx.lifecycle.ViewModelProvider(
+            store,
+            object : androidx.lifecycle.ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+                    return SettingsViewModel(context, repository, prefsRepo, offlineFetcher) as T
+                }
+            }
+        )[SettingsViewModel::class.java]
     }
 
     @After
     fun tearDown() {
+        viewModelStores.forEach { it.clear() }
+        viewModelStores.clear()
         storeScope.cancel()
         db.close()
         Dispatchers.resetMain()

@@ -21,6 +21,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -85,7 +86,7 @@ class CircuitsSortingTest {
     }
 
     @Test
-    fun `circuits editor defaults to official code natural order and supports manual, name, and modality with inactive last`(): Unit = runBlocking {
+    fun `circuits editor defaults to official code natural order and supports manual, name, and modality with inactive last`(): Unit = runBlocking { withTimeout(15_000) {
         repository.upsertGroup(
             ScheduleGroup(
                 id = "g1",
@@ -182,10 +183,10 @@ class CircuitsSortingTest {
             modalityState.circuits.map { it.code }
         )
         prefsRepo.preferencesFlow.first { it.circuitSortModeKey == CircuitSortMode.MODALITY.name }
-    }
+    } }
 
     @Test
-    fun `natural code sorting handles case, A1-A100-B10 sequence, unknown preference fallback, and preserves manual displayOrder`(): Unit = runBlocking {
+    fun `natural code sorting handles case, A1-A100-B10 sequence, unknown preference fallback, and preserves manual displayOrder`(): Unit = runBlocking { withTimeout(15_000) {
         // Fallback when stored key is unrecognized
         prefsRepo.setCircuitSortMode("UNSUPPORTED_LEGACY_KEY")
         assertEquals("CODE", prefsRepo.getSnapshot().circuitSortModeKey)
@@ -263,5 +264,5 @@ class CircuitsSortingTest {
         val backToManual = vmRestored.uiState.first { it.sortMode == CircuitSortMode.MANUAL }
         assertEquals(persistedManualOrder, backToManual.circuits.map { it.code })
         prefsRepo.preferencesFlow.first { it.circuitSortModeKey == CircuitSortMode.MANUAL.name }
-    }
+    } }
 }
