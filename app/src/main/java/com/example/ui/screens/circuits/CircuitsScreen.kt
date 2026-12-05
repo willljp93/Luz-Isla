@@ -71,6 +71,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
@@ -86,6 +87,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -634,7 +636,14 @@ fun CircuitsScreen(
                             }
                         } else {
                             items(state.circuits, key = { it.code }) { circuit ->
-                                val grpName = state.groups.firstOrNull { it.id == circuit.groupId }?.name
+                                val normCode = circuit.code.trim().uppercase()
+                                val memberGroupIds = state.groupMembersByGroupId.filterValues { normCode in it }.keys
+                                val effectiveGrp = state.effectiveGroupByCircuitCode[normCode]
+                                    ?: state.groups.firstOrNull { it.id in memberGroupIds }
+                                val grpName = effectiveGrp?.let { grp ->
+                                    val extraCount = (memberGroupIds - grp.id).size
+                                    if (extraCount > 0) "${grp.name} (+$extraCount)" else grp.name
+                                }
                                 ResponsiveCircuitAdminCard(
                                     circuit = circuit,
                                     groupName = grpName,
@@ -679,19 +688,30 @@ fun CircuitsScreen(
                                         val totalStr = formatMinutesLabel(cycle.totalCycleMinutes)
                                         val capText = "Capacidad teórica: ${cycle.maxGroupsSupported} grupo(s) por ciclo ($totalStr total)" +
                                             if (cycle.remainderMinutes > 0) " • Sobra ${cycle.remainderMinutes}m" else ""
+                                        val refDateFormatted = CircuitsViewModel.formatEpochDateStr(cycle.referenceEpochMillis, state.zoneId)
+                                        val refTimeFormatted = ScheduleEngine.formatTime(cycle.referenceEpochMillis, state.use24h, state.zoneId)
+                                        val statusBadgeText = when {
+                                            !cycle.isActive -> "Inactivo"
+                                            cycle.id == state.governingCycleIdNow -> "Vigente ahora"
+                                            cycle.referenceEpochMillis > System.currentTimeMillis() -> "Programado"
+                                            else -> "Histórico por fecha"
+                                        }
+                                        val isCurrentlyGoverning = cycle.isActive && cycle.id == state.governingCycleIdNow
 
-                                        AdminItemCard(
-                                            title = cycle.name,
+                                        CycleAdminCard(
+                                            cycle = cycle,
+                                            statusBadgeText = statusBadgeText,
+                                            isCurrentlyGoverning = isCurrentlyGoverning,
                                             subtitle = "Servicio: $svcStr • Sin servicio: $outStr • $capText",
                                             detail = buildString {
-                                                append("Inicio ref.: ${CircuitsViewModel.formatEpochDateStr(cycle.referenceEpochMillis, state.zoneId)} ")
-                                                append(ScheduleEngine.formatTime(cycle.referenceEpochMillis, state.use24h, state.zoneId))
+                                                append("Inicio ref.: $refDateFormatted $refTimeFormatted")
                                                 if (orderedNames.isNotEmpty()) {
                                                     append("\nOrden de rotación: ${orderedNames.joinToString(" → ")}")
                                                 } else {
                                                     append("\nSin grupos asignados en este ciclo")
                                                 }
                                             },
+                                            onToggleActive = { viewModel.toggleCycleActive(cycle.id) },
                                             onEdit = { editingCycle = false to cycle },
                                             onDelete = { pendingDeleteTarget = PendingDeleteTarget.CycleTarget(cycle) }
                                         )
@@ -713,7 +733,8 @@ fun CircuitsScreen(
                                     }
                                 } else {
                                     items(state.groups, key = { it.id }) { grp ->
-                                        val assigned = state.allCircuits.filter { it.groupId == grp.id }
+                                        val memberCodes = state.groupMembersByGroupId[grp.id].orEmpty()
+                                        val assigned = state.allCircuits.filter { it.code.trim().uppercase() in memberCodes }
                                         val parentCycles = state.cycles.filter { grp.id in it.orderedGroupIds }
                                         Surface(
                                             shape = MaterialTheme.shapes.large,
@@ -759,8 +780,11 @@ fun CircuitsScreen(
                                                 }
 
                                                 if (parentCycles.isNotEmpty()) {
+                                                    val cycleLabel = parentCycles.joinToString { cyc ->
+                                                        if (cyc.isActive) cyc.name else "${cyc.name} (inactivo)"
+                                                    }
                                                     Text(
-                                                        text = "En ciclo: ${parentCycles.joinToString { it.name }} (fase +${grp.phaseOffsetMinutes / 60}h)",
+                                                        text = "En ciclo: $cycleLabel (fase +${grp.phaseOffsetMinutes / 60}h)",
                                                         style = MaterialTheme.typography.labelMedium,
                                                         color = MaterialTheme.colorScheme.primary
                                                     )
@@ -912,9 +936,16 @@ fun CircuitsScreen(
     }
 
     editingCircuit?.let { (_, existing) ->
+        val initialGroupIds = existing?.let { c ->
+            val norm = c.code.trim().uppercase()
+            val fromMembers = state.groupMembersByGroupId.filterValues { norm in it }.keys
+            if (fromMembers.isNotEmpty()) fromMembers else setOfNotNull(c.groupId)
+        }.orEmpty()
         CircuitEditorDialog(
             existing = existing,
             groups = state.groups,
+            cycles = state.cycles,
+            initialGroupIds = initialGroupIds,
             onDismiss = { editingCircuit = null },
             onRequestDelete = existing?.let { target ->
                 { pendingDeleteTarget = PendingDeleteTarget.CircuitTarget(target) }
@@ -927,6 +958,7 @@ fun CircuitsScreen(
         CycleEditorDialog(
             existing = existing,
             groups = state.groups,
+            allCircuits = state.allCircuits,
             zoneId = state.zoneId,
             use24h = state.use24h,
             onDismiss = { editingCycle = null },
@@ -935,23 +967,40 @@ fun CircuitsScreen(
     }
 
     editingGroup?.let { (_, existing) ->
-        val currentMembers = if (existing == null) emptySet()
-        else state.allCircuits.filter { it.groupId == existing.id }.map { it.code }.toSet()
+        val currentMembers = if (existing == null) {
+            emptySet()
+        } else {
+            state.groupMembersByGroupId[existing.id].orEmpty().ifEmpty {
+                state.allCircuits.filter { it.groupId == existing.id }.map { it.code }.toSet()
+            }
+        }
+        val initialCycleId = existing?.let { grp ->
+            state.cycles.firstOrNull { grp.id in it.orderedGroupIds }?.id
+        }
         GroupEditorDialog(
             existing = existing,
             allCircuits = state.allCircuits,
             initialMemberCodes = currentMembers,
+            groups = state.groups,
+            cycles = state.cycles,
+            initialCycleId = initialCycleId,
             onDismiss = { editingGroup = null },
             onSave = viewModel::saveGroup
         )
     }
 
     pickingMembersForGroup?.let { grp ->
-        val currentMembers = state.allCircuits.filter { it.groupId == grp.id }.map { it.code }.toSet()
+        val currentMembers = state.groupMembersByGroupId[grp.id].orEmpty().ifEmpty {
+            state.allCircuits.filter { it.groupId == grp.id }.map { it.code }.toSet()
+        }
+        val parentCycleId = state.cycles.firstOrNull { grp.id in it.orderedGroupIds }?.id
         GroupMembersPickerDialog(
             groupName = grp.name,
             currentGroupId = grp.id,
+            targetCycleId = parentCycleId,
             allCircuits = state.allCircuits,
+            groups = state.groups,
+            cycles = state.cycles,
             initialSelectedCodes = currentMembers,
             onDismiss = { pickingMembersForGroup = null },
             onConfirm = { selected ->
@@ -1122,9 +1171,9 @@ private fun ProgrammingCategoryInfoCard(
     }
     val body = when (subTab) {
         ProgrammingSubTab.CYCLES ->
-            "Define los tiempos de servicio y afectación de cada ciclo, y ordena los grupos que rotan secuencialmente. La app calcula automáticamente los turnos y desfases sin solapamiento."
+            "Define los tiempos de servicio y afectación de cada ciclo, y ordena los grupos que rotan secuencialmente. Puedes mantener ciclos históricos o futuros: solo cuentan los activos y la app aplica automáticamente el más reciente según su fecha de inicio."
         ProgrammingSubTab.GROUPS ->
-            "Agrupa aquí los circuitos que comparten bloque eléctrico. Luego ordénalos en la pestaña Ciclos para definir su rotación."
+            "Agrupa aquí los circuitos que comparten bloque eléctrico dentro de un ciclo. Un mismo circuito puede pertenecer a distintos ciclos (por ejemplo, uno anterior y uno nuevo), pero nunca repetirse en dos grupos del mismo ciclo."
         ProgrammingSubTab.FIXED ->
             "Configura horarios fijos recurrentes por días de la semana para circuitos que mantienen una programación estable sin rotación."
         ProgrammingSubTab.EXCEPTIONS ->
@@ -1441,6 +1490,122 @@ private fun FixedRuleCard(
             }
             IconButton(onClick = onDelete, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.Filled.Delete, contentDescription = "Eliminar regla de ${rule.circuitCode}", tint = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CycleAdminCard(
+    cycle: RotationCycle,
+    statusBadgeText: String,
+    isCurrentlyGoverning: Boolean,
+    subtitle: String,
+    detail: String,
+    onToggleActive: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = if (cycle.isActive) {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        border = BorderStroke(
+            width = if (isCurrentlyGoverning) 1.5.dp else 1.dp,
+            color = if (isCurrentlyGoverning) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+            }
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = cycle.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = when {
+                                !cycle.isActive -> MaterialTheme.colorScheme.surfaceContainerHighest
+                                isCurrentlyGoverning -> MaterialTheme.colorScheme.primaryContainer
+                                else -> MaterialTheme.colorScheme.secondaryContainer
+                            }
+                        ) {
+                            Text(
+                                text = statusBadgeText,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = when {
+                                    !cycle.isActive -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    isCurrentlyGoverning -> MaterialTheme.colorScheme.onPrimaryContainer
+                                    else -> MaterialTheme.colorScheme.onSecondaryContainer
+                                },
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Switch(
+                    checked = cycle.isActive,
+                    onCheckedChange = { onToggleActive() },
+                    modifier = Modifier
+                        .semantics {
+                            contentDescription = if (cycle.isActive) {
+                                "Desactivar ciclo ${cycle.name}"
+                            } else {
+                                "Activar ciclo ${cycle.name}"
+                            }
+                        }
+                        .testTag("cycle_active_switch_${cycle.id}")
+                )
+            }
+            if (detail.isNotBlank()) {
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                IconButton(onClick = onEdit, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Filled.Edit, contentDescription = "Editar ${cycle.name}")
+                }
+                IconButton(onClick = onDelete, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        Icons.Filled.Delete,
+                        contentDescription = "Eliminar ${cycle.name}",
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                }
             }
         }
     }

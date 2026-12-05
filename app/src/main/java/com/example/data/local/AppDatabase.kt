@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
         ConfigBackupEntity::class,
         RotationCycleEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -223,6 +223,28 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `schedule_groups` ADD COLUMN `memberCodesCsv` TEXT NOT NULL DEFAULT ''")
+                val membersByGroup = linkedMapOf<String, LinkedHashSet<String>>()
+                db.query("SELECT UPPER(TRIM(`code`)), TRIM(`groupId`) FROM `circuits` WHERE `groupId` IS NOT NULL AND TRIM(`groupId`) != ''").use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val code = cursor.getString(0)?.trim()?.uppercase().orEmpty()
+                        val gid = cursor.getString(1)?.trim().orEmpty()
+                        if (code.isNotEmpty() && gid.isNotEmpty()) {
+                            membersByGroup.getOrPut(gid) { linkedSetOf() }.add(code)
+                        }
+                    }
+                }
+                membersByGroup.forEach { (gid, codes) ->
+                    db.execSQL(
+                        "UPDATE `schedule_groups` SET `memberCodesCsv` = ? WHERE `id` = ?",
+                        arrayOf<Any?>(codes.joinToString(","), gid)
+                    )
+                }
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: buildDatabase(context.applicationContext).also { INSTANCE = it }
@@ -235,7 +257,7 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 "luz_isla.db"
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)

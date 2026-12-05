@@ -8,6 +8,7 @@ import com.example.domain.model.FixedScheduleRule
 import com.example.domain.model.IntervalKind
 import com.example.domain.model.ManualException
 import com.example.domain.model.RelationType
+import com.example.domain.model.RotationCycle
 import com.example.domain.model.RuleSource
 import com.example.domain.model.ScheduleGroup
 import com.example.domain.model.ScheduleSnapshot
@@ -301,7 +302,7 @@ object ScheduleEngine {
             following?.startMillis ?: cur.endMillis.takeIf { it < lookaheadEnd }
         }
 
-        val group = circuit.groupId?.let { gid -> snapshot.groups.firstOrNull { it.id == gid } }
+        val group = resolveEffectiveGroupAt(circuit, snapshot, nowMillis)
         val relations = snapshot.relations.filter {
             it.sourceCircuitCode.equals(circuit.code, ignoreCase = true) ||
                 it.targetCircuitCode.equals(circuit.code, ignoreCase = true)
@@ -573,11 +574,22 @@ object ScheduleEngine {
                 }
 
                 ScheduleType.ROTATING -> {
-                    val group = circuit.groupId?.let { gid ->
-                        snapshot.groups.firstOrNull { it.id == gid && it.isActive }
-                    }
-                    if (group != null) {
-                        candidates += generateRotatingCandidates(group, rangeStartMillis, rangeEndMillis)
+                    val rotatingCandidates = resolveCandidateRotatingGroups(circuit, snapshot)
+                    if (rotatingCandidates.isNotEmpty()) {
+                        val splitPoints = sortedSetOf(rangeStartMillis, rangeEndMillis)
+                        rotatingCandidates
+                            .mapNotNull { it.cycle?.referenceEpochMillis }
+                            .filter { it in (rangeStartMillis + 1L) until rangeEndMillis }
+                            .forEach { splitPoints += it }
+
+                        val orderedPoints = splitPoints.toList()
+                        for (i in 0 until orderedPoints.size - 1) {
+                            val subStart = orderedPoints[i]
+                            val subEnd = orderedPoints[i + 1]
+                            if (subEnd <= subStart) continue
+                            val group = selectEffectiveRotatingGroupAt(rotatingCandidates, subStart) ?: continue
+                            candidates += generateRotatingCandidates(group, subStart, subEnd)
+                        }
                     }
                 }
 
@@ -586,6 +598,134 @@ object ScheduleEngine {
         }
 
         return resolveCandidatesToSegments(candidates, rangeStartMillis, rangeEndMillis)
+    }
+
+    data class RotatingGroupCandidate(
+        val group: ScheduleGroup,
+        val cycle: RotationCycle?
+    )
+
+    fun resolveCandidateRotatingGroups(
+        circuit: Circuit,
+        snapshot: ScheduleSnapshot
+    ): List<RotatingGroupCandidate> {
+        val matchingGroups = snapshot.groupsForCircuit(circuit.code)
+        if (matchingGroups.isEmpty()) return emptyList()
+
+        val result = mutableListOf<RotatingGroupCandidate>()
+        for (group in matchingGroups) {
+            val parentCycles = snapshot.parentCyclesForGroup(group.id)
+            if (parentCycles.isEmpty()) {
+                if (group.isActive) {
+                    result += RotatingGroupCandidate(group = group, cycle = null)
+                }
+            } else {
+                // Option A: Only active cycles (and active groups) participate in schedule resolution.
+                parentCycles
+                    .filter { it.isActive && group.isActive }
+                    .forEach { cycle ->
+                        result += RotatingGroupCandidate(group = group, cycle = cycle)
+                    }
+            }
+        }
+        return result
+    }
+
+    fun selectEffectiveRotatingGroupAt(
+        candidates: List<RotatingGroupCandidate>,
+        atMillis: Long
+    ): ScheduleGroup? {
+        if (candidates.isEmpty()) return null
+        val cycleCandidates = candidates.filter { it.cycle != null }
+        if (cycleCandidates.isNotEmpty()) {
+            // Option B: Among active cycles containing this circuit, pick the started cycle
+            // with the most recent referenceEpochMillis at `atMillis`.
+            val started = cycleCandidates.filter { it.cycle!!.referenceEpochMillis <= atMillis }
+            val chosen = if (started.isNotEmpty()) {
+                started.maxWithOrNull(
+                    compareBy<RotatingGroupCandidate> { it.cycle!!.referenceEpochMillis }
+                        .thenBy { it.cycle!!.id }
+                        .thenBy { it.group.id }
+                )
+            } else {
+                // Before all active cycles' reference timestamps, fall back to earliest cycle.
+                cycleCandidates.minWithOrNull(
+                    compareBy<RotatingGroupCandidate> { it.cycle!!.referenceEpochMillis }
+                        .thenBy { it.cycle!!.id }
+                        .thenBy { it.group.id }
+                )
+            }
+            return chosen?.group
+        }
+        return candidates.firstOrNull()?.group
+    }
+
+    fun resolveEffectiveGroupAt(
+        circuit: Circuit,
+        snapshot: ScheduleSnapshot,
+        atMillis: Long
+    ): ScheduleGroup? {
+        val activeChoice = selectEffectiveRotatingGroupAt(
+            candidates = resolveCandidateRotatingGroups(circuit, snapshot),
+            atMillis = atMillis
+        )
+        if (activeChoice != null) return activeChoice
+        return circuit.groupId?.let { gid -> snapshot.groups.firstOrNull { it.id == gid } }
+            ?: snapshot.groupsForCircuit(circuit.code).firstOrNull()
+    }
+
+    fun isGroupEffectiveInRange(
+        group: ScheduleGroup,
+        snapshot: ScheduleSnapshot,
+        rangeStartMillis: Long,
+        rangeEndMillis: Long
+    ): Boolean {
+        if (!group.isActive) return false
+        val parentCycles = snapshot.parentCyclesForGroup(group.id)
+        if (parentCycles.isNotEmpty() && parentCycles.none { it.isActive }) {
+            return false
+        }
+        val activeParentCycles = parentCycles.filter { it.isActive }
+        if (activeParentCycles.isEmpty()) return true
+
+        val activeCircuits = snapshot.circuits.filter { it.isActive }
+        val memberCodes = snapshot.membersOfGroup(group.id)
+            .filter { code -> activeCircuits.any { it.code.equals(code, ignoreCase = true) } }
+
+        val checkPoints = sortedSetOf(
+            rangeStartMillis,
+            rangeStartMillis + (rangeEndMillis - rangeStartMillis) / 2L
+        )
+        snapshot.cycles.filter { it.isActive }.forEach { cyc ->
+            if (cyc.referenceEpochMillis in rangeStartMillis until rangeEndMillis) {
+                checkPoints += cyc.referenceEpochMillis
+            }
+        }
+
+        if (memberCodes.isNotEmpty()) {
+            return memberCodes.any { code ->
+                val circuit = activeCircuits.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: return@any false
+                val cands = resolveCandidateRotatingGroups(circuit, snapshot)
+                checkPoints.any { t -> selectEffectiveRotatingGroupAt(cands, t)?.id == group.id }
+            }
+        }
+
+        val allActiveCycles = snapshot.cycles.filter { it.isActive }
+        return activeParentCycles.any { cyc ->
+            checkPoints.any { t ->
+                val started = allActiveCycles.filter { it.referenceEpochMillis <= t }
+                val effective = if (started.isNotEmpty()) {
+                    started.maxWithOrNull(
+                        compareBy<RotationCycle> { it.referenceEpochMillis }.thenBy { it.id }
+                    )
+                } else {
+                    allActiveCycles.minWithOrNull(
+                        compareBy<RotationCycle> { it.referenceEpochMillis }.thenBy { it.id }
+                    )
+                }
+                effective?.id == cyc.id
+            }
+        }
     }
 
     private fun mapRelationState(targetState: ScheduledState, type: RelationType): ScheduledState {

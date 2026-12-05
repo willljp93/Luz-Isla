@@ -788,8 +788,11 @@ fun CalendarScreen(
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Bold
                                         )
+                                        val svcText = ScheduleEngine.formatDurationHuman(row.group.serviceDurationMinutes * 60_000L)
+                                        val outText = ScheduleEngine.formatDurationHuman(row.group.outageDurationMinutes * 60_000L)
+                                        val cyclePrefix = row.cycleName?.takeIf { it.isNotBlank() }?.let { "$it • " }.orEmpty()
                                         Text(
-                                            text = "Ciclo: ${row.group.serviceDurationMinutes / 60}h servicio / ${row.group.outageDurationMinutes / 60}h sin servicio",
+                                            text = "${cyclePrefix}${svcText} servicio / ${outText} sin servicio",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )

@@ -675,7 +675,7 @@ class DatabaseMigrationAndIntegrityTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val dbFile = context.getDatabasePath(dbName)
         val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, dbFile.absolutePath)
-            .addMigrations(AppDatabase.MIGRATION_5_6)
+            .addMigrations(AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7)
             .allowMainThreadQueries()
             .build()
         try {
@@ -717,8 +717,54 @@ class DatabaseMigrationAndIntegrityTest {
             assertEquals("Nota v5", a210.comment)
             assertTrue(a210.isFavorite)
             assertTrue(a210.isPrimaryHome)
+            assertTrue(snap.circuitBelongsToGroup("A210", "grp_pre"))
         } finally {
             roomDb.close()
         }
+    }
+
+    @Test
+    fun `migration from v6 to v7 adds memberCodesCsv and backfills existing circuit group memberships`() {
+        val dbName = "migration-v6-v7.db"
+        migrationHelper.createDatabase(dbName, 6).apply {
+            execSQL(
+                """
+                INSERT INTO schedule_groups (id, name, description, serviceDurationMinutes, outageDurationMinutes, referenceEpochMillis, phaseOffsetMinutes, isActive, dataOrigin)
+                VALUES ('grp_v6_a', 'Grupo A', '', 240, 720, 1700000000000, 0, 1, 'LOCAL')
+                """.trimIndent()
+            )
+            execSQL(
+                """
+                INSERT INTO schedule_groups (id, name, description, serviceDurationMinutes, outageDurationMinutes, referenceEpochMillis, phaseOffsetMinutes, isActive, dataOrigin)
+                VALUES ('grp_v6_empty', 'Grupo Vacío', '', 240, 720, 1700000000000, 240, 1, 'REMOTE')
+                """.trimIndent()
+            )
+            execSQL(
+                """
+                INSERT INTO circuits (code, customName, comment, groupId, scheduleType, isActive, isFavorite, isPrimaryHome, displayOrder, createdAt, updatedAt, dataOrigin)
+                VALUES ('A210', 'Casa', '', 'grp_v6_a', 'ROTATING', 1, 1, 1, 0, 100, 500, 'LOCAL'),
+                       ('A050', '', '', 'grp_v6_a', 'ROTATING', 1, 0, 0, 1, 100, 500, 'REMOTE')
+                """.trimIndent()
+            )
+            close()
+        }
+
+        val migratedDb = migrationHelper.runMigrationsAndValidate(
+            dbName,
+            7,
+            true,
+            AppDatabase.MIGRATION_6_7
+        )
+
+        migratedDb.query("SELECT memberCodesCsv FROM schedule_groups WHERE id = 'grp_v6_a'").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            val tokens = cursor.getString(0).split(",").filter { it.isNotBlank() }.toSet()
+            assertEquals(setOf("A210", "A050"), tokens)
+        }
+        migratedDb.query("SELECT memberCodesCsv FROM schedule_groups WHERE id = 'grp_v6_empty'").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("", cursor.getString(0))
+        }
+        migratedDb.close()
     }
 }

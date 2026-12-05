@@ -54,6 +54,7 @@ import com.example.domain.model.CircuitRelation
 import com.example.domain.model.FixedScheduleRule
 import com.example.domain.model.ManualException
 import com.example.domain.model.RelationType
+import com.example.domain.model.RotationCycle
 import com.example.domain.model.ScheduleGroup
 import com.example.domain.model.ScheduleType
 import com.example.ui.components.CompactDialogSelectorButton
@@ -69,13 +70,15 @@ import java.time.ZoneId
 fun CircuitEditorDialog(
     existing: Circuit?,
     groups: List<ScheduleGroup>,
+    cycles: List<RotationCycle> = emptyList(),
+    initialGroupIds: Set<String> = setOfNotNull(existing?.groupId),
     onDismiss: () -> Unit,
     onRequestDelete: (() -> Unit)? = null,
     onSave: (
         code: String,
         customName: String,
         comment: String,
-        groupId: String?,
+        selectedGroupIds: Set<String>,
         scheduleType: ScheduleType,
         isActive: Boolean,
         isFavorite: Boolean,
@@ -86,18 +89,37 @@ fun CircuitEditorDialog(
     var code by remember { mutableStateOf(existing?.code ?: "") }
     var name by remember { mutableStateOf(existing?.customName ?: "") }
     var comment by remember { mutableStateOf(existing?.comment ?: "") }
-    var groupId by remember { mutableStateOf(existing?.groupId) }
+    var selectedGroupIds by remember { mutableStateOf(initialGroupIds) }
     var scheduleType by remember { mutableStateOf(existing?.scheduleType ?: ScheduleType.CUSTOM) }
     var isActive by remember { mutableStateOf(existing?.isActive ?: true) }
     var isFavorite by remember { mutableStateOf(existing?.isFavorite ?: false) }
     var isPrimaryHome by remember { mutableStateOf(existing?.isPrimaryHome ?: false) }
+
+    val cycleByGroupId = remember(groups, cycles) {
+        groups.associate { grp ->
+            grp.id to cycles.firstOrNull { grp.id in it.orderedGroupIds }
+        }
+    }
+
+    fun toggleGroupSelection(targetGroupId: String) {
+        if (targetGroupId in selectedGroupIds) {
+            selectedGroupIds = selectedGroupIds - targetGroupId
+        } else {
+            val targetCycleId = cycleByGroupId[targetGroupId]?.id
+            val clearedSameBucket = selectedGroupIds.filterNot { gid ->
+                cycleByGroupId[gid]?.id == targetCycleId
+            }.toSet()
+            selectedGroupIds = clearedSameBucket + targetGroupId
+            scheduleType = ScheduleType.ROTATING
+        }
+    }
 
     CompactFormDialog(
         title = if (existing == null) "Nuevo circuito" else "Editar ${existing.code}",
         dialogTag = "circuit_editor_dialog",
         onDismiss = onDismiss,
         onConfirm = {
-            onSave(code, name, comment, groupId, scheduleType, isActive, isFavorite, isPrimaryHome, existing == null)
+            onSave(code, name, comment, selectedGroupIds, scheduleType, isActive, isFavorite, isPrimaryHome, existing == null)
             onDismiss()
         }
     ) {
@@ -149,37 +171,87 @@ fun CircuitEditorDialog(
         }
 
         if (groups.isNotEmpty()) {
-            DialogSectionLabel("Grupo")
-            SingleLineScrollableRow(
-                spacing = 6.dp,
-                selectedKey = groupId ?: "NONE"
-            ) {
+            val groupedBuckets = remember(groups, cycles) {
+                val buckets = mutableListOf<Pair<RotationCycle?, List<ScheduleGroup>>>()
+                cycles.forEach { cyc ->
+                    val cycGroups = cyc.orderedGroupIds.mapNotNull { gid -> groups.firstOrNull { it.id == gid } }
+                    if (cycGroups.isNotEmpty()) {
+                        buckets += cyc to cycGroups
+                    }
+                }
+                val assignedIds = cycles.flatMap { it.orderedGroupIds }.toSet()
+                val unlinked = groups.filter { it.id !in assignedIds }
+                if (unlinked.isNotEmpty()) {
+                    buckets += null to unlinked
+                }
+                buckets
+            }
+
+            DialogSectionLabel(if (groupedBuckets.size > 1) "Grupos rotativos (máx. 1 por ciclo)" else "Grupo")
+            if (groupedBuckets.size <= 1) {
+                SingleLineScrollableRow(
+                    spacing = 6.dp,
+                    selectedKey = selectedGroupIds.firstOrNull() ?: "NONE"
+                ) {
+                    FilterChip(
+                        selected = selectedGroupIds.isEmpty(),
+                        onClick = { selectedGroupIds = emptySet() },
+                        leadingIcon = {
+                            Icon(Icons.Filled.Block, contentDescription = null, modifier = Modifier.size(16.dp))
+                        },
+                        label = { Text("Ninguno", maxLines = 1, softWrap = false) },
+                        modifier = Modifier
+                            .scrollableItemKey("NONE")
+                            .testTag("circuit_group_chip_none")
+                    )
+                    groups.forEach { grp ->
+                        FilterChip(
+                            selected = grp.id in selectedGroupIds,
+                            onClick = { toggleGroupSelection(grp.id) },
+                            leadingIcon = {
+                                Icon(Icons.Filled.GroupWork, contentDescription = null, modifier = Modifier.size(16.dp))
+                            },
+                            label = { Text(grp.name, maxLines = 1, softWrap = false) },
+                            modifier = Modifier
+                                .scrollableItemKey(grp.id)
+                                .testTag("circuit_group_chip_${grp.id}")
+                        )
+                    }
+                }
+            } else {
                 FilterChip(
-                    selected = groupId == null,
-                    onClick = { groupId = null },
+                    selected = selectedGroupIds.isEmpty(),
+                    onClick = { selectedGroupIds = emptySet() },
                     leadingIcon = {
                         Icon(Icons.Filled.Block, contentDescription = null, modifier = Modifier.size(16.dp))
                     },
-                    label = { Text("Ninguno", maxLines = 1, softWrap = false) },
-                    modifier = Modifier
-                        .scrollableItemKey("NONE")
-                        .testTag("circuit_group_chip_none")
+                    label = { Text("Ninguno (sin grupos)", maxLines = 1, softWrap = false) },
+                    modifier = Modifier.testTag("circuit_group_chip_none")
                 )
-                groups.forEach { grp ->
-                    FilterChip(
-                        selected = groupId == grp.id,
-                        onClick = {
-                            groupId = grp.id
-                            scheduleType = ScheduleType.ROTATING
-                        },
-                        leadingIcon = {
-                            Icon(Icons.Filled.GroupWork, contentDescription = null, modifier = Modifier.size(16.dp))
-                        },
-                        label = { Text(grp.name, maxLines = 1, softWrap = false) },
-                        modifier = Modifier
-                            .scrollableItemKey(grp.id)
-                            .testTag("circuit_group_chip_${grp.id}")
+                groupedBuckets.forEach { (cycle, bucketGroups) ->
+                    Text(
+                        text = cycle?.let { "${it.name}${if (!it.isActive) " (Inactivo)" else ""}" } ?: "Grupos sin ciclo",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    SingleLineScrollableRow(
+                        spacing = 6.dp,
+                        selectedKey = bucketGroups.firstOrNull { it.id in selectedGroupIds }?.id
+                    ) {
+                        bucketGroups.forEach { grp ->
+                            FilterChip(
+                                selected = grp.id in selectedGroupIds,
+                                onClick = { toggleGroupSelection(grp.id) },
+                                leadingIcon = {
+                                    Icon(Icons.Filled.GroupWork, contentDescription = null, modifier = Modifier.size(16.dp))
+                                },
+                                label = { Text(grp.name, maxLines = 1, softWrap = false) },
+                                modifier = Modifier
+                                    .scrollableItemKey(grp.id)
+                                    .testTag("circuit_group_chip_${grp.id}")
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -223,25 +295,42 @@ fun GroupEditorDialog(
     existing: ScheduleGroup?,
     allCircuits: List<Circuit>,
     initialMemberCodes: Set<String>,
+    groups: List<ScheduleGroup> = emptyList(),
+    cycles: List<RotationCycle> = emptyList(),
+    initialCycleId: String? = null,
     onDismiss: () -> Unit,
     onSave: (
         id: String?,
         name: String,
         description: String,
-        selectedCircuitCodes: Set<String>
+        selectedCircuitCodes: Set<String>,
+        targetCycleId: String?
     ) -> Unit
 ) {
     var name by remember { mutableStateOf(existing?.name ?: "") }
     var description by remember { mutableStateOf(existing?.description ?: "") }
     var selectedCodes by remember { mutableStateOf(initialMemberCodes) }
+    var selectedCycleId by remember { mutableStateOf(initialCycleId) }
     var showMemberPicker by remember { mutableStateOf(false) }
+
+    val conflictingInTargetCycle = remember(selectedCycleId, selectedCodes, groups, cycles, allCircuits, existing) {
+        val cycle = selectedCycleId?.let { cid -> cycles.firstOrNull { it.id == cid } } ?: return@remember emptySet()
+        val siblingIds = cycle.orderedGroupIds.filter { it != existing?.id }.toSet()
+        val siblingCodes = siblingIds.flatMap { gid ->
+            val grp = groups.firstOrNull { it.id == gid }
+            val fromMemberCodes = grp?.memberCodes.orEmpty().map { it.trim().uppercase() }
+            val fromLegacy = allCircuits.filter { it.groupId == gid }.map { it.code.trim().uppercase() }
+            fromMemberCodes + fromLegacy
+        }.toSet()
+        selectedCodes.filter { it.trim().uppercase() in siblingCodes }.toSet()
+    }
 
     CompactFormDialog(
         title = if (existing == null) "Nuevo grupo de circuitos" else "Editar grupo",
         dialogTag = "group_editor_dialog",
         onDismiss = onDismiss,
         onConfirm = {
-            onSave(existing?.id, name, description, selectedCodes)
+            onSave(existing?.id, name, description, selectedCodes, selectedCycleId)
             onDismiss()
         }
     ) {
@@ -257,12 +346,46 @@ fun GroupEditorDialog(
             label = "Descripción (opcional)",
             singleLine = true
         )
+        if (cycles.isNotEmpty()) {
+            DialogSectionLabel("Ciclo rotativo")
+            SingleLineScrollableRow(
+                spacing = 6.dp,
+                selectedKey = selectedCycleId ?: "NONE"
+            ) {
+                FilterChip(
+                    selected = selectedCycleId == null,
+                    onClick = { selectedCycleId = null },
+                    leadingIcon = {
+                        Icon(Icons.Filled.Block, contentDescription = null, modifier = Modifier.size(16.dp))
+                    },
+                    label = { Text("Sin ciclo", maxLines = 1, softWrap = false) },
+                    modifier = Modifier
+                        .scrollableItemKey("NONE")
+                        .testTag("group_cycle_chip_none")
+                )
+                cycles.forEach { cyc ->
+                    val label = if (cyc.isActive) cyc.name else "${cyc.name} (Inactivo)"
+                    FilterChip(
+                        selected = selectedCycleId == cyc.id,
+                        onClick = { selectedCycleId = cyc.id },
+                        leadingIcon = {
+                            Icon(Icons.Filled.Autorenew, contentDescription = null, modifier = Modifier.size(16.dp))
+                        },
+                        label = { Text(label, maxLines = 1, softWrap = false) },
+                        modifier = Modifier
+                            .scrollableItemKey(cyc.id)
+                            .testTag("group_cycle_chip_${cyc.id}")
+                    )
+                }
+            }
+        }
         OutlinedButton(
             onClick = { showMemberPicker = true },
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 48.dp)
+                .testTag("group_pick_members_button")
         ) {
             Icon(Icons.Filled.GroupAdd, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(6.dp))
@@ -280,13 +403,23 @@ fun GroupEditorDialog(
                 color = MaterialTheme.colorScheme.primary
             )
         }
+        if (conflictingInTargetCycle.isNotEmpty()) {
+            Text(
+                text = "Al guardar, ${conflictingInTargetCycle.sorted().joinToString(", ")} se moverá(n) desde otro grupo de este mismo ciclo hacia este grupo.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
     }
 
     if (showMemberPicker) {
         GroupMembersPickerDialog(
             groupName = name.ifBlank { "Grupo" },
             currentGroupId = existing?.id,
+            targetCycleId = selectedCycleId,
             allCircuits = allCircuits,
+            groups = groups,
+            cycles = cycles,
             initialSelectedCodes = selectedCodes,
             onDismiss = { showMemberPicker = false },
             onConfirm = { picked ->

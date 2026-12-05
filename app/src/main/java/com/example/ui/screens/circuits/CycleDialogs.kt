@@ -69,6 +69,7 @@ import java.time.ZoneId
 fun CycleEditorDialog(
     existing: RotationCycle?,
     groups: List<ScheduleGroup>,
+    allCircuits: List<Circuit> = emptyList(),
     zoneId: ZoneId,
     use24h: Boolean = false,
     onDismiss: () -> Unit,
@@ -114,6 +115,19 @@ fun CycleEditorDialog(
     val totalCycle = svcTotal + outTotal
     val maxGroups = (totalCycle / svcTotal).coerceAtLeast(1)
     val availableGroups = groups.filter { it.id !in orderedGroupIds }
+
+    val duplicateCircuitsInCycle = remember(orderedGroupIds, groups, allCircuits) {
+        val seenByCode = linkedMapOf<String, MutableList<String>>()
+        orderedGroupIds.forEach { gid ->
+            val grp = groups.firstOrNull { it.id == gid } ?: return@forEach
+            val fromMemberCodes = grp.memberCodes.map { it.trim().uppercase() }.filter { it.isNotEmpty() }
+            val fromLegacy = allCircuits.filter { it.groupId == gid }.map { it.code.trim().uppercase() }
+            (fromMemberCodes + fromLegacy).distinct().forEach { code ->
+                seenByCode.getOrPut(code) { mutableListOf() }.add(grp.name)
+            }
+        }
+        seenByCode.filterValues { it.size > 1 }
+    }
 
     CompactFormDialog(
         title = if (existing == null) "Nuevo ciclo rotativo" else "Editar ciclo",
@@ -298,6 +312,32 @@ fun CycleEditorDialog(
             }
         }
 
+        if (duplicateCircuitsInCycle.isNotEmpty()) {
+            val sampleSummary = duplicateCircuitsInCycle.entries
+                .take(4)
+                .joinToString("; ") { (code, gNames) -> "$code (${gNames.joinToString(" y ")})" }
+            val extraSuffix = if (duplicateCircuitsInCycle.size > 4) "…" else ""
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.8f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Circuitos repetidos dentro de este ciclo",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                    Text(
+                        text = "Un circuito solo debe estar en un grupo por ciclo: $sampleSummary$extraSuffix",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
+            }
+        }
+
         if (availableGroups.isNotEmpty()) {
             Text(
                 text = "Añadir grupo al ciclo",
@@ -346,18 +386,84 @@ fun GroupMembersPickerDialog(
     allCircuits: List<Circuit>,
     initialSelectedCodes: Set<String>,
     currentGroupId: String? = null,
+    targetCycleId: String? = null,
+    groups: List<ScheduleGroup> = emptyList(),
+    cycles: List<RotationCycle> = emptyList(),
     onDismiss: () -> Unit,
     onConfirm: (Set<String>) -> Unit
 ) {
     var search by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf(initialSelectedCodes) }
-    val availableCircuits = remember(allCircuits, currentGroupId, initialSelectedCodes) {
-        allCircuits.filter { c ->
-            c.groupId == null ||
-                (currentGroupId != null && c.groupId == currentGroupId) ||
-                c.code in initialSelectedCodes
+
+    val effectiveCycleId = remember(targetCycleId, currentGroupId, cycles) {
+        targetCycleId?.trim()?.takeIf { it.isNotEmpty() }
+            ?: currentGroupId?.let { gid -> cycles.firstOrNull { gid in it.orderedGroupIds }?.id }
+    }
+
+    val membersByGroup = remember(groups, allCircuits) {
+        groups.associate { grp ->
+            val fromMemberCodes = grp.memberCodes.map { it.trim().uppercase() }.filter { it.isNotEmpty() }
+            val fromLegacy = allCircuits.filter { it.groupId == grp.id }.map { it.code.trim().uppercase() }
+            grp.id to (fromMemberCodes + fromLegacy).toSet()
         }
     }
+
+    val conflictGroupIds = remember(effectiveCycleId, currentGroupId, groups, cycles) {
+        if (effectiveCycleId != null) {
+            cycles.firstOrNull { it.id == effectiveCycleId }
+                ?.orderedGroupIds
+                ?.filter { it != currentGroupId }
+                ?.toSet()
+                .orEmpty()
+        } else {
+            val assignedToAnyCycle = cycles.flatMap { it.orderedGroupIds }.toSet()
+            groups.map { it.id }
+                .filter { it != currentGroupId && it !in assignedToAnyCycle }
+                .toSet()
+        }
+    }
+
+    val normalizedInitialSelected = remember(initialSelectedCodes) {
+        initialSelectedCodes.map { it.trim().uppercase() }.toSet()
+    }
+
+    val availableCircuits = remember(allCircuits, currentGroupId, normalizedInitialSelected, groups, membersByGroup, conflictGroupIds) {
+        if (groups.isEmpty()) {
+            allCircuits.filter { c ->
+                c.groupId == null ||
+                    (currentGroupId != null && c.groupId == currentGroupId) ||
+                    c.code.trim().uppercase() in normalizedInitialSelected
+            }
+        } else {
+            val blockedCodes = conflictGroupIds.flatMap { membersByGroup[it].orEmpty() }.toSet()
+            allCircuits.filter { c ->
+                val norm = c.code.trim().uppercase()
+                norm !in blockedCodes || norm in normalizedInitialSelected
+            }
+        }
+    }
+
+    val otherGroupsByCode = remember(availableCircuits, groups, cycles, currentGroupId, conflictGroupIds, membersByGroup) {
+        buildMap<String, List<String>> {
+            availableCircuits.forEach { c ->
+                val norm = c.code.trim().uppercase()
+                val labels = groups
+                    .filter { grp ->
+                        grp.id != currentGroupId &&
+                            grp.id !in conflictGroupIds &&
+                            norm in membersByGroup[grp.id].orEmpty()
+                    }
+                    .map { grp ->
+                        val parentCycle = cycles.firstOrNull { grp.id in it.orderedGroupIds }
+                        if (parentCycle != null) "${grp.name} (${parentCycle.name})" else grp.name
+                    }
+                if (labels.isNotEmpty()) {
+                    put(norm, labels)
+                }
+            }
+        }
+    }
+
     val excludedCount = (allCircuits.size - availableCircuits.size).coerceAtLeast(0)
     val filtered = remember(search, availableCircuits) {
         if (search.isBlank()) availableCircuits
@@ -367,6 +473,8 @@ fun GroupMembersPickerDialog(
                 it.comment.contains(search.trim(), ignoreCase = true)
         }
     }
+
+    val scopeCycleName = effectiveCycleId?.let { id -> cycles.firstOrNull { it.id == id }?.name }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -397,16 +505,32 @@ fun GroupMembersPickerDialog(
                     placeholder = "Buscar circuito…",
                     modifier = Modifier.fillMaxWidth()
                 )
-                val remainingUnpicked = availableCircuits.count { it.code !in selected }
+                val remainingUnpicked = availableCircuits.count { c ->
+                    selected.none { it.equals(c.code, ignoreCase = true) }
+                }
+                val summaryPrefix = if (scopeCycleName != null) {
+                    "Disponibles en $scopeCycleName: $remainingUnpicked"
+                } else {
+                    "Disponibles: $remainingUnpicked"
+                }
+                val excludedSuffix = if (excludedCount > 0) {
+                    if (scopeCycleName != null) " • Ocultos ($excludedCount ya en otro grupo de este ciclo)"
+                    else " • Ocultos ($excludedCount ya en otros grupos sin ciclo)"
+                } else {
+                    ""
+                }
                 Text(
-                    text = "Sin grupo disponibles: $remainingUnpicked" +
-                        if (excludedCount > 0) " • Ocultos ($excludedCount ya en otros grupos)" else "",
+                    text = summaryPrefix + excludedSuffix,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (availableCircuits.isEmpty()) {
                     Text(
-                        text = "Todos los circuitos ya están asignados a otros grupos.",
+                        text = if (scopeCycleName != null) {
+                            "Todos los circuitos ya están asignados a otros grupos dentro de $scopeCycleName."
+                        } else {
+                            "Todos los circuitos ya están asignados a otros grupos."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 10.dp)
@@ -418,7 +542,8 @@ fun GroupMembersPickerDialog(
                             .heightIn(max = 320.dp)
                     ) {
                         items(filtered, key = { it.code }) { circuit ->
-                            val isChecked = circuit.code in selected
+                            val isChecked = selected.any { it.equals(circuit.code, ignoreCase = true) }
+                            val otherCycleLabels = otherGroupsByCode[circuit.code.trim().uppercase()].orEmpty()
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
@@ -429,7 +554,11 @@ fun GroupMembersPickerDialog(
                                         value = isChecked,
                                         role = Role.Checkbox,
                                         onValueChange = { next ->
-                                            selected = if (next) selected + circuit.code else selected - circuit.code
+                                            selected = if (next) {
+                                                selected + circuit.code
+                                            } else {
+                                                selected.filterNot { it.equals(circuit.code, ignoreCase = true) }.toSet()
+                                            }
                                         }
                                     )
                                     .background(
@@ -456,6 +585,15 @@ fun GroupMembersPickerDialog(
                                             text = circuit.comment,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    if (otherCycleLabels.isNotEmpty()) {
+                                        Text(
+                                            text = "En otro ciclo: ${otherCycleLabels.joinToString(" • ")}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )

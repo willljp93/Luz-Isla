@@ -49,7 +49,8 @@ data class CircuitTimelineRow(
 data class GroupTimelineRow(
     val group: ScheduleGroup,
     val memberCodes: List<String>,
-    val segments: List<TimelineSegment>
+    val segments: List<TimelineSegment>,
+    val cycleName: String? = null
 )
 
 data class FixedScheduleGroupRow(
@@ -216,19 +217,36 @@ class CalendarViewModel(
             )
         }
 
-        val groupRows = snapshot.groups.filter { it.isActive }.map { group ->
-            val members = activeCircuits.filter { it.groupId == group.id }.map { it.code }
-            val segs = if (windowStart != null && windowEnd != null) {
-                ScheduleEngine.getGroupTimelineForRange(group, windowStart, windowEnd)
-            } else {
-                ScheduleEngine.getGroupTimelineForDay(group, date, zoneId)
+        val effectiveRangeStart = windowStart ?: date.atStartOfDay(zoneId).toInstant().toEpochMilli()
+        val effectiveRangeEnd = windowEnd ?: date.plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
+        val activeCodeSet = activeCircuits.map { it.code.trim().uppercase() }.toSet()
+
+        val groupRows = snapshot.groups
+            .filter { group ->
+                ScheduleEngine.isGroupEffectiveInRange(
+                    group = group,
+                    snapshot = snapshot,
+                    rangeStartMillis = effectiveRangeStart,
+                    rangeEndMillis = effectiveRangeEnd
+                )
             }
-            GroupTimelineRow(
-                group = group,
-                memberCodes = members,
-                segments = segs
-            )
-        }
+            .map { group ->
+                val members = snapshot.membersOfGroup(group.id).filter { it in activeCodeSet }
+                val segs = if (windowStart != null && windowEnd != null) {
+                    ScheduleEngine.getGroupTimelineForRange(group, windowStart, windowEnd)
+                } else {
+                    ScheduleEngine.getGroupTimelineForDay(group, date, zoneId)
+                }
+                val parentCycleName = snapshot.parentCyclesForGroup(group.id)
+                    .firstOrNull { it.isActive }?.name
+                    ?: snapshot.parentCyclesForGroup(group.id).firstOrNull()?.name
+                GroupTimelineRow(
+                    group = group,
+                    memberCodes = members,
+                    segments = segs,
+                    cycleName = parentCycleName
+                )
+            }
 
         val fixedCircuitEntries = activeCircuits
             .filter { it.scheduleType == ScheduleType.FIXED }

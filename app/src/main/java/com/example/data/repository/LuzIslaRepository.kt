@@ -208,8 +208,77 @@ class LuzIslaRepository(
                     }
                 }
             }
+
+            val updatedGroups = groupDao.getAllOnce().mapNotNull { grp ->
+                val members = parseMemberCodes(grp.memberCodesCsv)
+                if (normalized in members) {
+                    grp.copy(
+                        memberCodesCsv = members.filterNot { it == normalized }.joinToString(","),
+                        dataOrigin = RecordOrigin.LOCAL.name
+                    )
+                } else {
+                    null
+                }
+            }
+            if (updatedGroups.isNotEmpty()) {
+                groupDao.upsertAll(updatedGroups)
+            }
         }
         prefsRepo.removeWidgetsForCircuit(normalized)
+        prefsRepo.markForecastUpdatedNow()
+    }
+
+    suspend fun upsertCircuitWithGroups(circuit: Circuit, selectedGroupIds: Set<String>) {
+        val now = System.currentTimeMillis()
+        val normalizedCode = circuit.code.trim().uppercase()
+        database.withTransaction {
+            val allGroups = groupDao.getAllOnce()
+            val validGroupIds = allGroups.map { it.id }.toSet()
+            val allCycles = cycleDao.getAllOnce().map { it.toDomain() }
+
+            // Enforce at most 1 group per cycle (and at most 1 unlinked group if any)
+            val chosenByBucket = linkedMapOf<String, String>()
+            selectedGroupIds.map { it.trim() }.filter { it in validGroupIds }.forEach { gid ->
+                val parentCycle = allCycles.firstOrNull { gid in it.orderedGroupIds }
+                val bucket = parentCycle?.id ?: "__UNLINKED__"
+                chosenByBucket[bucket] = gid
+            }
+            val finalGroupIds = chosenByBucket.values.toSet()
+
+            val preferredGroupId = finalGroupIds.firstOrNull { gid ->
+                val cyc = allCycles.firstOrNull { gid in it.orderedGroupIds }
+                cyc?.isActive == true
+            } ?: finalGroupIds.firstOrNull()
+
+            val existing = circuitDao.getByCode(normalizedCode)
+            val normalizedCircuit = circuit.copy(
+                code = normalizedCode,
+                customName = circuit.customName.trim(),
+                comment = circuit.comment.trim(),
+                groupId = preferredGroupId,
+                isFavorite = circuit.isFavorite || circuit.isPrimaryHome,
+                createdAt = existing?.createdAt ?: circuit.createdAt.takeIf { it > 0L } ?: now,
+                updatedAt = now
+            )
+            circuitDao.upsert(CircuitEntity.fromDomain(normalizedCircuit, RecordOrigin.LOCAL))
+
+            val updatedGroups = allGroups.mapNotNull { grp ->
+                val currentMembers = parseMemberCodes(grp.memberCodesCsv).toMutableSet()
+                val shouldBeMember = grp.id in finalGroupIds
+                val changed = if (shouldBeMember) currentMembers.add(normalizedCode) else currentMembers.remove(normalizedCode)
+                if (changed) {
+                    grp.copy(
+                        memberCodesCsv = currentMembers.sorted().joinToString(","),
+                        dataOrigin = RecordOrigin.LOCAL.name
+                    )
+                } else {
+                    null
+                }
+            }
+            if (updatedGroups.isNotEmpty()) {
+                groupDao.upsertAll(updatedGroups)
+            }
+        }
         prefsRepo.markForecastUpdatedNow()
     }
 
@@ -218,27 +287,175 @@ class LuzIslaRepository(
         prefsRepo.markForecastUpdatedNow()
     }
 
-    suspend fun updateGroupMembers(groupId: String, selectedCircuitCodes: Set<String>) {
-        val normalizedSelected = selectedCircuitCodes.map { it.trim().uppercase() }.toSet()
+    suspend fun saveGroupWithCycle(
+        group: ScheduleGroup,
+        selectedCircuitCodes: Set<String>,
+        targetCycleId: String?
+    ) {
+        val normalizedSelected = selectedCircuitCodes.map { it.trim().uppercase() }.filter { it.isNotEmpty() }.toSet()
         val now = System.currentTimeMillis()
+        val cleanTargetCycleId = targetCycleId?.trim()?.takeIf { it.isNotEmpty() }
+
         database.withTransaction {
-            val all = circuitDao.getAllOnce()
-            val updated = all.mapNotNull { entity ->
-                val code = entity.code.uppercase()
-                when {
-                    code in normalizedSelected -> {
-                        if (entity.groupId == groupId && entity.scheduleType == ScheduleType.ROTATING.name) {
-                            null
-                        } else {
-                            entity.copy(
-                                groupId = groupId,
-                                scheduleType = ScheduleType.ROTATING.name,
-                                updatedAt = now,
-                                dataOrigin = RecordOrigin.LOCAL.name
-                            )
+            val existingGroups = groupDao.getAllOnce().associateBy { it.id }
+            val existingCycles = cycleDao.getAllOnce().map { it.toDomain() }
+
+            var resolvedGroup = group.copy(memberCodes = normalizedSelected.sorted())
+            val cyclesToSave = mutableListOf<RotationCycleEntity>()
+            val groupsToSave = mutableListOf<ScheduleGroupEntity>()
+
+            existingCycles.forEach { cyc ->
+                val currentlyContains = resolvedGroup.id in cyc.orderedGroupIds
+                if (cyc.id == cleanTargetCycleId) {
+                    val nextIds = if (currentlyContains) cyc.orderedGroupIds else cyc.orderedGroupIds + resolvedGroup.id
+                    val updatedCycle = cyc.copy(orderedGroupIds = nextIds)
+                    val effectiveOutage = updatedCycle.effectiveOutageMinutes
+                    val idx = nextIds.indexOf(resolvedGroup.id).coerceAtLeast(0)
+                    resolvedGroup = resolvedGroup.copy(
+                        serviceDurationMinutes = updatedCycle.serviceDurationMinutes,
+                        outageDurationMinutes = effectiveOutage,
+                        referenceEpochMillis = updatedCycle.referenceEpochMillis,
+                        phaseOffsetMinutes = idx * updatedCycle.serviceDurationMinutes,
+                        isActive = updatedCycle.isActive
+                    )
+                    if (!currentlyContains) {
+                        cyclesToSave += RotationCycleEntity.fromDomain(updatedCycle, RecordOrigin.LOCAL)
+                        // Also sync effectiveOutage on sibling groups in this cycle if needed
+                        nextIds.forEachIndexed { siblingIdx, siblingId ->
+                            if (siblingId != resolvedGroup.id) {
+                                existingGroups[siblingId]?.let { sibling ->
+                                    val nextPhase = siblingIdx * updatedCycle.serviceDurationMinutes
+                                    if (
+                                        sibling.outageDurationMinutes != effectiveOutage ||
+                                        sibling.serviceDurationMinutes != updatedCycle.serviceDurationMinutes ||
+                                        sibling.referenceEpochMillis != updatedCycle.referenceEpochMillis ||
+                                        sibling.phaseOffsetMinutes != nextPhase ||
+                                        sibling.isActive != updatedCycle.isActive
+                                    ) {
+                                        groupsToSave += sibling.copy(
+                                            serviceDurationMinutes = updatedCycle.serviceDurationMinutes,
+                                            outageDurationMinutes = effectiveOutage,
+                                            referenceEpochMillis = updatedCycle.referenceEpochMillis,
+                                            phaseOffsetMinutes = nextPhase,
+                                            isActive = updatedCycle.isActive,
+                                            dataOrigin = RecordOrigin.LOCAL.name
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
-                    entity.groupId == groupId -> {
+                } else if (currentlyContains) {
+                    val remainingIds = cyc.orderedGroupIds.filterNot { it == resolvedGroup.id }
+                    cyclesToSave += RotationCycleEntity.fromDomain(
+                        cyc.copy(orderedGroupIds = remainingIds),
+                        RecordOrigin.LOCAL
+                    )
+                }
+            }
+
+            groupDao.upsert(ScheduleGroupEntity.fromDomain(resolvedGroup, RecordOrigin.LOCAL))
+            if (groupsToSave.isNotEmpty()) {
+                groupDao.upsertAll(groupsToSave)
+            }
+            if (cyclesToSave.isNotEmpty()) {
+                cycleDao.upsertAll(cyclesToSave)
+            }
+
+            applyGroupMembersInTransaction(resolvedGroup.id, normalizedSelected, now)
+        }
+        prefsRepo.markForecastUpdatedNow()
+    }
+
+    suspend fun updateGroupMembers(groupId: String, selectedCircuitCodes: Set<String>) {
+        val normalizedSelected = selectedCircuitCodes.map { it.trim().uppercase() }.filter { it.isNotEmpty() }.toSet()
+        val now = System.currentTimeMillis()
+        database.withTransaction {
+            applyGroupMembersInTransaction(groupId, normalizedSelected, now)
+        }
+        prefsRepo.markForecastUpdatedNow()
+    }
+
+    private suspend fun applyGroupMembersInTransaction(
+        groupId: String,
+        normalizedSelected: Set<String>,
+        now: Long
+    ) {
+        val allGroups = groupDao.getAllOnce()
+        val allCycles = cycleDao.getAllOnce().map { it.toDomain() }
+        val allCircuits = circuitDao.getAllOnce()
+
+        // Hydrate full membership map (persisted CSV + legacy circuit.groupId)
+        val membersByGroup = linkedMapOf<String, LinkedHashSet<String>>()
+        allGroups.forEach { grp ->
+            membersByGroup[grp.id] = LinkedHashSet(parseMemberCodes(grp.memberCodesCsv))
+        }
+        allCircuits.forEach { c ->
+            val gid = c.groupId?.trim()
+            if (!gid.isNullOrEmpty() && gid in membersByGroup) {
+                membersByGroup.getValue(gid).add(c.code.trim().uppercase())
+            }
+        }
+
+        // Only remove selected circuits from conflicting groups inside the SAME cycle
+        // (or other cycle-less groups if this group has no parent cycle).
+        val parentCycle = allCycles.firstOrNull { groupId in it.orderedGroupIds }
+        val assignedGroupIds = allCycles.flatMap { it.orderedGroupIds }.toSet()
+        val conflictGroupIds = if (parentCycle != null) {
+            parentCycle.orderedGroupIds.filter { it != groupId }.toSet()
+        } else {
+            allGroups.map { it.id }.filter { it != groupId && it !in assignedGroupIds }.toSet()
+        }
+
+        conflictGroupIds.forEach { conflictId ->
+            membersByGroup[conflictId]?.removeAll(normalizedSelected)
+        }
+        if (groupId in membersByGroup) {
+            membersByGroup[groupId] = LinkedHashSet(normalizedSelected.sorted())
+        }
+
+        val updatedGroups = allGroups.mapNotNull { grp ->
+            val desiredCsv = membersByGroup[grp.id].orEmpty().joinToString(",")
+            if (grp.memberCodesCsv != desiredCsv) {
+                grp.copy(
+                    memberCodesCsv = desiredCsv,
+                    dataOrigin = RecordOrigin.LOCAL.name
+                )
+            } else {
+                null
+            }
+        }
+        if (updatedGroups.isNotEmpty()) {
+            groupDao.upsertAll(updatedGroups)
+        }
+
+        val updatedCircuits = allCircuits.mapNotNull { entity ->
+            val code = entity.code.trim().uppercase()
+            when {
+                code in normalizedSelected -> {
+                    if (entity.groupId == groupId && entity.scheduleType == ScheduleType.ROTATING.name) {
+                        null
+                    } else {
+                        entity.copy(
+                            groupId = groupId,
+                            scheduleType = ScheduleType.ROTATING.name,
+                            updatedAt = now,
+                            dataOrigin = RecordOrigin.LOCAL.name
+                        )
+                    }
+                }
+                entity.groupId == groupId -> {
+                    val remainingGroupId = membersByGroup.entries
+                        .firstOrNull { (gid, codes) -> gid != groupId && code in codes }
+                        ?.key
+                    if (remainingGroupId != null) {
+                        entity.copy(
+                            groupId = remainingGroupId,
+                            scheduleType = ScheduleType.ROTATING.name,
+                            updatedAt = now,
+                            dataOrigin = RecordOrigin.LOCAL.name
+                        )
+                    } else {
                         val nextType = if (entity.scheduleType == ScheduleType.ROTATING.name) {
                             ScheduleType.CUSTOM.name
                         } else {
@@ -251,14 +468,13 @@ class LuzIslaRepository(
                             dataOrigin = RecordOrigin.LOCAL.name
                         )
                     }
-                    else -> null
                 }
-            }
-            if (updated.isNotEmpty()) {
-                circuitDao.updateAll(updated)
+                else -> null
             }
         }
-        prefsRepo.markForecastUpdatedNow()
+        if (updatedCircuits.isNotEmpty()) {
+            circuitDao.updateAll(updatedCircuits)
+        }
     }
 
     suspend fun deleteGroup(groupId: String) {
@@ -266,17 +482,30 @@ class LuzIslaRepository(
         if (targetGroupId.isEmpty()) return
         val now = System.currentTimeMillis()
         database.withTransaction {
+            val remainingGroups = groupDao.getAllOnce().filter { it.id != targetGroupId }
             val affectedCircuits = circuitDao.getByGroupId(targetGroupId).map { entity ->
-                val nextType = if (entity.scheduleType == ScheduleType.ROTATING.name) {
-                    ScheduleType.CUSTOM.name
-                } else {
-                    entity.scheduleType
+                val code = entity.code.trim().uppercase()
+                val fallbackGroup = remainingGroups.firstOrNull { grp ->
+                    code in parseMemberCodes(grp.memberCodesCsv)
                 }
-                entity.copy(
-                    groupId = null,
-                    scheduleType = nextType,
-                    updatedAt = now
-                )
+                if (fallbackGroup != null) {
+                    entity.copy(
+                        groupId = fallbackGroup.id,
+                        scheduleType = ScheduleType.ROTATING.name,
+                        updatedAt = now
+                    )
+                } else {
+                    val nextType = if (entity.scheduleType == ScheduleType.ROTATING.name) {
+                        ScheduleType.CUSTOM.name
+                    } else {
+                        entity.scheduleType
+                    }
+                    entity.copy(
+                        groupId = null,
+                        scheduleType = nextType,
+                        updatedAt = now
+                    )
+                }
             }
             if (affectedCircuits.isNotEmpty()) {
                 circuitDao.updateAll(affectedCircuits)
@@ -299,6 +528,38 @@ class LuzIslaRepository(
             }
 
             groupDao.deleteById(targetGroupId)
+        }
+        prefsRepo.markForecastUpdatedNow()
+    }
+
+    suspend fun toggleCycleActive(cycleId: String) {
+        database.withTransaction {
+            val existing = cycleDao.getAllOnce().firstOrNull { it.id == cycleId } ?: return@withTransaction
+            val nextActive = !existing.isActive
+            cycleDao.upsert(
+                existing.copy(
+                    isActive = nextActive,
+                    dataOrigin = RecordOrigin.LOCAL.name
+                )
+            )
+            val groupIds = existing.orderedGroupIdsCsv
+                .split(",")
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .toSet()
+            if (groupIds.isNotEmpty()) {
+                val updatedGroups = groupDao.getAllOnce()
+                    .filter { it.id in groupIds && it.isActive != nextActive }
+                    .map {
+                        it.copy(
+                            isActive = nextActive,
+                            dataOrigin = RecordOrigin.LOCAL.name
+                        )
+                    }
+                if (updatedGroups.isNotEmpty()) {
+                    groupDao.upsertAll(updatedGroups)
+                }
+            }
         }
         prefsRepo.markForecastUpdatedNow()
     }
@@ -815,26 +1076,55 @@ class LuzIslaRepository(
 
     private suspend fun enforceRelationalIntegrity(nowMillis: Long): Boolean {
         var changed = false
-        val validGroupIds = groupDao.getAllOnce().map { it.id.trim() }.filter { it.isNotEmpty() }.toSet()
+        val currentGroups = groupDao.getAllOnce()
+        val validGroupIds = currentGroups.map { it.id.trim() }.filter { it.isNotEmpty() }.toSet()
         val currentCircuits = circuitDao.getAllOnce()
         val validCircuitCodes = currentCircuits.map { it.code.trim().uppercase() }.filter { it.isNotEmpty() }.toSet()
 
-        // 1. Reparar circuitos cuyo groupId desapareció
+        // 1. Limpiar códigos inexistentes en memberCodesCsv de schedule_groups
+        val cleanedGroups = currentGroups.mapNotNull { grp ->
+            val rawMembers = parseMemberCodes(grp.memberCodesCsv)
+            val keptMembers = rawMembers.filter { it in validCircuitCodes }
+            val updatedCsv = keptMembers.joinToString(",")
+            if (keptMembers.size != rawMembers.size || updatedCsv != grp.memberCodesCsv) {
+                grp.copy(memberCodesCsv = updatedCsv)
+            } else {
+                null
+            }
+        }
+        if (cleanedGroups.isNotEmpty()) {
+            groupDao.upsertAll(cleanedGroups)
+            changed = true
+        }
+        val latestGroups = if (cleanedGroups.isNotEmpty()) groupDao.getAllOnce() else currentGroups
+
+        // 2. Reparar circuitos cuyo groupId desapareció (usando memberCodesCsv como respaldo)
         val repairedCircuits = currentCircuits.mapNotNull { entity ->
+            val code = entity.code.trim().uppercase()
             val gid = entity.groupId?.trim()
             val invalidGroup = gid != null && gid.isNotEmpty() && gid !in validGroupIds
             val emptyGroupRotating = entity.scheduleType == ScheduleType.ROTATING.name && (gid == null || gid.isEmpty())
             if (invalidGroup || emptyGroupRotating) {
-                val nextType = if (entity.scheduleType == ScheduleType.ROTATING.name) {
-                    ScheduleType.CUSTOM.name
+                val memberGroupId = latestGroups.firstOrNull { grp ->
+                    code in parseMemberCodes(grp.memberCodesCsv)
+                }?.id
+                if (memberGroupId != null) {
+                    entity.copy(
+                        groupId = memberGroupId,
+                        updatedAt = nowMillis
+                    )
                 } else {
-                    entity.scheduleType
+                    val nextType = if (entity.scheduleType == ScheduleType.ROTATING.name) {
+                        ScheduleType.CUSTOM.name
+                    } else {
+                        entity.scheduleType
+                    }
+                    entity.copy(
+                        groupId = null,
+                        scheduleType = nextType,
+                        updatedAt = nowMillis
+                    )
                 }
-                entity.copy(
-                    groupId = null,
-                    scheduleType = nextType,
-                    updatedAt = nowMillis
-                )
             } else {
                 null
             }
@@ -844,7 +1134,7 @@ class LuzIslaRepository(
             changed = true
         }
 
-        // 2. Limpiar referencias a grupos eliminados en ciclos
+        // 3. Limpiar referencias a grupos eliminados en ciclos
         val repairedCycles = cycleDao.getAllOnce().mapNotNull { cycle ->
             val rawTokens = cycle.orderedGroupIdsCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
             val keptTokens = rawTokens.filter { it in validGroupIds }
@@ -860,7 +1150,7 @@ class LuzIslaRepository(
             changed = true
         }
 
-        // 3. Limpiar reglas fijas, excepciones y relaciones huérfanas de circuitos inexistentes
+        // 4. Limpiar reglas fijas, excepciones y relaciones huérfanas de circuitos inexistentes
         fixedDao.getAllOnce().filter {
             it.circuitCode.trim().uppercase() !in validCircuitCodes
         }.forEach {
@@ -883,7 +1173,7 @@ class LuzIslaRepository(
             changed = true
         }
 
-        // 4. Limpiar códigos inexistentes en explicit_forecasts
+        // 5. Limpiar códigos inexistentes en explicit_forecasts
         forecastDao.getAllOnce().forEach { forecast ->
             val tokens = forecast.circuitCodesCsv.split(",").map { it.trim().uppercase() }.filter { it.isNotEmpty() }
             val kept = tokens.filter { it in validCircuitCodes }
@@ -901,4 +1191,10 @@ class LuzIslaRepository(
 
         return changed
     }
+
+    private fun parseMemberCodes(csv: String): List<String> =
+        csv.split(",")
+            .map { it.trim().uppercase() }
+            .filter { it.isNotEmpty() }
+            .distinct()
 }

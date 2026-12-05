@@ -113,6 +113,7 @@ object SeedDataProvider {
                 referenceEpochMillis = baseRef,
                 phaseOffsetMinutes = 0,
                 isActive = true,
+                memberCodesCsv = "A888,A220,A480,A177",
                 dataOrigin = RecordOrigin.LEGACY.name
             ),
             ScheduleGroupEntity(
@@ -124,6 +125,7 @@ object SeedDataProvider {
                 referenceEpochMillis = baseRef,
                 phaseOffsetMinutes = 240,
                 isActive = true,
+                memberCodesCsv = "A060,A090,A040",
                 dataOrigin = RecordOrigin.LEGACY.name
             ),
             ScheduleGroupEntity(
@@ -135,6 +137,7 @@ object SeedDataProvider {
                 referenceEpochMillis = baseRef,
                 phaseOffsetMinutes = 480,
                 isActive = true,
+                memberCodesCsv = "A070,A080,A133,A386",
                 dataOrigin = RecordOrigin.LEGACY.name
             ),
             ScheduleGroupEntity(
@@ -146,6 +149,7 @@ object SeedDataProvider {
                 referenceEpochMillis = baseRef,
                 phaseOffsetMinutes = 720,
                 isActive = true,
+                memberCodesCsv = "A050,A210,A310,3040,3042",
                 dataOrigin = RecordOrigin.LEGACY.name
             )
         )

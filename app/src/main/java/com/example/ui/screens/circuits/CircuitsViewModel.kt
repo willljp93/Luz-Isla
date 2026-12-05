@@ -75,6 +75,9 @@ data class CircuitsAdminUiState(
     val inactiveCount: Int = 0,
     val fixedCount: Int = 0,
     val groupMemberCounts: Map<String, Int> = emptyMap(),
+    val groupMembersByGroupId: Map<String, Set<String>> = emptyMap(),
+    val effectiveGroupByCircuitCode: Map<String, ScheduleGroup> = emptyMap(),
+    val governingCycleIdNow: String? = null,
     val circuits: List<Circuit> = emptyList(),
     val allCircuits: List<Circuit> = emptyList(),
     val cycles: List<RotationCycle> = emptyList(),
@@ -130,7 +133,18 @@ class CircuitsViewModel(
         statusMessage
     ) { snapshot, prefs, controls, showInact, msg ->
         val zoneId = ScheduleEngine.effectiveZone(prefs.useSystemTimezone, prefs.manualTimezoneId)
-        val groupNameMap = snapshot.groups.associate { it.id to it.name.lowercase() }
+        val nowMillis = System.currentTimeMillis()
+        val effectiveGroupByCode = snapshot.circuits.associate { circuit ->
+            circuit.code.trim().uppercase() to ScheduleEngine.resolveEffectiveGroupAt(circuit, snapshot, nowMillis)
+        }.mapNotNull { (code, grp) -> grp?.let { code to it } }.toMap()
+        val membersByGroupId = snapshot.groups.associate { grp ->
+            grp.id to snapshot.membersOfGroup(grp.id).toSet()
+        }
+        val activeCycles = snapshot.cycles.filter { it.isActive }
+        val governingCycleIdNow = (activeCycles.filter { it.referenceEpochMillis <= nowMillis }
+            .maxWithOrNull(compareBy<RotationCycle> { it.referenceEpochMillis }.thenBy { it.id })
+            ?: activeCycles.minWithOrNull(compareBy<RotationCycle> { it.referenceEpochMillis }.thenBy { it.id }))?.id
+
         val persistedMode = CircuitSortMode.fromKey(prefs.circuitSortModeKey)
         val activeSortMode = controls.pendingSortMode ?: persistedMode
         val comparator = when (activeSortMode) {
@@ -146,7 +160,10 @@ class CircuitsViewModel(
             CircuitSortMode.MODALITY ->
                 compareBy<Circuit> { !it.isActive }
                     .thenBy { modalitySortRank(it.scheduleType) }
-                    .thenBy { groupNameMap[it.groupId] ?: "\uffff" }
+                    .thenBy {
+                        val effectiveName = effectiveGroupByCode[it.code.trim().uppercase()]?.name?.lowercase()
+                        effectiveName ?: "\uffff"
+                    }
                     .thenBy { it.displayOrder }
                     .thenBy { it.code }
         }
@@ -155,7 +172,8 @@ class CircuitsViewModel(
                 val matchesActive = showInact || c.isActive
                 val matchesFav = !controls.favoritesOnly || c.isFavorite || c.isPrimaryHome
                 val matchesFixed = !controls.fixedOnly || c.scheduleType == ScheduleType.FIXED
-                val matchesGroup = controls.selectedGroupFilterId == null || c.groupId == controls.selectedGroupFilterId
+                val matchesGroup = controls.selectedGroupFilterId == null ||
+                    snapshot.circuitBelongsToGroup(c.code, controls.selectedGroupFilterId)
                 val matchesQuery = controls.searchQuery.isBlank() ||
                     c.code.contains(controls.searchQuery, ignoreCase = true) ||
                     c.customName.contains(controls.searchQuery, ignoreCase = true) ||
@@ -165,11 +183,13 @@ class CircuitsViewModel(
             .sortedWith(comparator)
 
         val baseVisibleCircuits = snapshot.circuits.filter { showInact || it.isActive }
+        val baseVisibleCodes = baseVisibleCircuits.map { it.code.trim().uppercase() }.toSet()
         val favoritesCount = baseVisibleCircuits.count { it.isFavorite || it.isPrimaryHome }
         val inactiveCount = snapshot.circuits.count { !it.isActive }
         val fixedCount = baseVisibleCircuits.count { it.scheduleType == ScheduleType.FIXED }
         val groupMemberCounts = snapshot.groups.associate { grp ->
-            grp.id to baseVisibleCircuits.count { it.groupId == grp.id }
+            val groupMembers = membersByGroupId[grp.id].orEmpty()
+            grp.id to groupMembers.count { it in baseVisibleCodes }
         }
 
         CircuitsAdminUiState(
@@ -186,6 +206,9 @@ class CircuitsViewModel(
             inactiveCount = inactiveCount,
             fixedCount = fixedCount,
             groupMemberCounts = groupMemberCounts,
+            groupMembersByGroupId = membersByGroupId,
+            effectiveGroupByCircuitCode = effectiveGroupByCode,
+            governingCycleIdNow = governingCycleIdNow,
             circuits = filteredCircuits,
             allCircuits = snapshot.circuits,
             cycles = snapshot.cycles,
@@ -261,7 +284,7 @@ class CircuitsViewModel(
         code: String,
         customName: String,
         comment: String,
-        groupId: String?,
+        selectedGroupIds: Set<String>,
         scheduleType: ScheduleType,
         isActive: Boolean,
         isFavorite: Boolean,
@@ -280,12 +303,12 @@ class CircuitsViewModel(
         val existing = uiState.value.allCircuits.firstOrNull { it.code.equals(cleanCode, ignoreCase = true) }
         val nextOrder = existing?.displayOrder ?: (uiState.value.allCircuits.maxOfOrNull { it.displayOrder }?.plus(1) ?: 0)
         viewModelScope.launch {
-            repository.upsertCircuit(
-                Circuit(
+            repository.upsertCircuitWithGroups(
+                circuit = Circuit(
                     code = cleanCode,
                     customName = customName.trim(),
                     comment = comment.trim(),
-                    groupId = groupId,
+                    groupId = selectedGroupIds.firstOrNull(),
                     scheduleType = scheduleType,
                     isActive = isActive,
                     isFavorite = isFavorite || isPrimaryHome,
@@ -293,7 +316,8 @@ class CircuitsViewModel(
                     displayOrder = nextOrder,
                     createdAt = existing?.createdAt ?: System.currentTimeMillis(),
                     updatedAt = System.currentTimeMillis()
-                )
+                ),
+                selectedGroupIds = selectedGroupIds
             )
             refreshSystemHooks()
             statusMessage.value = "Circuito $cleanCode guardado."
@@ -377,6 +401,13 @@ class CircuitsViewModel(
         }
     }
 
+    fun toggleCycleActive(cycleId: String) {
+        viewModelScope.launch {
+            repository.toggleCycleActive(cycleId)
+            refreshSystemHooks()
+        }
+    }
+
     fun deleteCycle(id: String) {
         viewModelScope.launch {
             repository.deleteCycle(id)
@@ -389,7 +420,8 @@ class CircuitsViewModel(
         id: String?,
         name: String,
         description: String,
-        selectedCircuitCodes: Set<String>
+        selectedCircuitCodes: Set<String>,
+        targetCycleId: String? = null
     ) {
         val cleanName = name.trim()
         if (cleanName.isEmpty()) {
@@ -418,8 +450,7 @@ class CircuitsViewModel(
         )
 
         viewModelScope.launch {
-            repository.upsertGroup(group)
-            repository.updateGroupMembers(group.id, selectedCircuitCodes)
+            repository.saveGroupWithCycle(group, selectedCircuitCodes, targetCycleId)
             refreshSystemHooks()
             statusMessage.value = "Grupo \"$cleanName\" guardado (${selectedCircuitCodes.size} circuito(s))."
         }

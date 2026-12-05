@@ -87,6 +87,7 @@ data class ScheduleGroupEntity(
     val referenceEpochMillis: Long,
     val phaseOffsetMinutes: Int = 0,
     val isActive: Boolean = true,
+    val memberCodesCsv: String = "",
     val dataOrigin: String = RecordOrigin.LOCAL.name
 ) {
     fun toDomain(): ScheduleGroup = ScheduleGroup(
@@ -97,7 +98,11 @@ data class ScheduleGroupEntity(
         outageDurationMinutes = outageDurationMinutes,
         referenceEpochMillis = referenceEpochMillis,
         phaseOffsetMinutes = phaseOffsetMinutes,
-        isActive = isActive
+        isActive = isActive,
+        memberCodes = memberCodesCsv.split(",")
+            .map { it.trim().uppercase() }
+            .filter { it.isNotEmpty() }
+            .distinct()
     )
 
     companion object {
@@ -113,6 +118,11 @@ data class ScheduleGroupEntity(
             referenceEpochMillis = model.referenceEpochMillis,
             phaseOffsetMinutes = model.phaseOffsetMinutes,
             isActive = model.isActive,
+            memberCodesCsv = model.memberCodes
+                .map { it.trim().uppercase() }
+                .filter { it.isNotEmpty() }
+                .distinct()
+                .joinToString(","),
             dataOrigin = origin.name
         )
     }

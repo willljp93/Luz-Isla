@@ -87,7 +87,8 @@ data class ScheduleGroup(
     val outageDurationMinutes: Int = 720,
     val referenceEpochMillis: Long,
     val phaseOffsetMinutes: Int = 0,
-    val isActive: Boolean = true
+    val isActive: Boolean = true,
+    val memberCodes: List<String> = emptyList()
 ) {
     val cycleDurationMinutes: Int
         get() = (serviceDurationMinutes + outageDurationMinutes).coerceAtLeast(1)
@@ -177,7 +178,38 @@ data class ScheduleSnapshot(
     val manualExceptions: List<ManualException>,
     val relations: List<CircuitRelation>,
     val cycles: List<RotationCycle> = emptyList()
-)
+) {
+    fun membersOfGroup(groupId: String): List<String> {
+        val group = groups.firstOrNull { it.id == groupId } ?: return emptyList()
+        val fromGroup = group.memberCodes.map { it.trim().uppercase() }.filter { it.isNotEmpty() }
+        val fromLegacyCircuit = circuits
+            .filter { it.groupId == groupId }
+            .map { it.code.trim().uppercase() }
+            .filter { it.isNotEmpty() }
+        return (fromGroup + fromLegacyCircuit).distinct()
+    }
+
+    fun circuitBelongsToGroup(circuitCode: String, groupId: String): Boolean {
+        val normalized = circuitCode.trim().uppercase()
+        if (normalized.isEmpty()) return false
+        val group = groups.firstOrNull { it.id == groupId } ?: return false
+        if (group.memberCodes.any { it.trim().equals(normalized, ignoreCase = true) }) return true
+        return circuits.any { it.code.trim().equals(normalized, ignoreCase = true) && it.groupId == groupId }
+    }
+
+    fun groupsForCircuit(circuitCode: String): List<ScheduleGroup> {
+        val normalized = circuitCode.trim().uppercase()
+        if (normalized.isEmpty()) return emptyList()
+        val legacyGroupId = circuits.firstOrNull { it.code.trim().equals(normalized, ignoreCase = true) }?.groupId
+        return groups.filter { grp ->
+            grp.id == legacyGroupId ||
+                grp.memberCodes.any { it.trim().equals(normalized, ignoreCase = true) }
+        }
+    }
+
+    fun parentCyclesForGroup(groupId: String): List<RotationCycle> =
+        cycles.filter { groupId in it.orderedGroupIds }
+}
 
 data class TimelineSegment(
     val startMillis: Long,
