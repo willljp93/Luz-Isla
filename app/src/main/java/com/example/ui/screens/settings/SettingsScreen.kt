@@ -41,6 +41,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.domain.engine.ScheduleEngine
+import com.example.sync.HttpsSyncManager
 import com.example.sync.SunriseSunsetService
 import com.example.ui.components.AdaptiveScreenHeader
 import com.example.ui.components.TimezonePickerDialog
@@ -75,6 +76,11 @@ fun SettingsScreen(
 
     // Hoisted form/dialog state so Hub <-> Detail navigation never loses typed input or scroll
     var syncUrlInput by remember(p.syncUrl) { mutableStateOf(p.syncUrl) }
+    var isEditingCustomSyncUrl by remember(p.syncUrl) {
+        val normalized = HttpsSyncManager.normalizeSyncUrl(p.syncUrl)
+            .ifBlank { HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL }
+        mutableStateOf(normalized != HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL)
+    }
     var autoSyncEnabled by remember(p.autoSyncEnabled) { mutableStateOf(p.autoSyncEnabled) }
     var syncIntervalHours by remember(p.syncIntervalHours) { mutableIntStateOf(p.syncIntervalHours) }
     var includePersonalInExport by rememberSaveable { mutableStateOf(false) }
@@ -223,21 +229,64 @@ fun SettingsScreen(
                                         state = state,
                                         activeZone = activeZone,
                                         syncUrlInput = syncUrlInput,
+                                        isEditingCustomUrl = isEditingCustomSyncUrl,
                                         onSyncUrlChange = { syncUrlInput = it },
+                                        onOpenCustomUrlEditor = {
+                                            val normalizedDraft = HttpsSyncManager.normalizeSyncUrl(syncUrlInput)
+                                                .ifBlank { HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL }
+                                            if (normalizedDraft == HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL) {
+                                                syncUrlInput = ""
+                                            }
+                                            isEditingCustomSyncUrl = true
+                                        },
+                                        onResetDefaultSyncUrl = {
+                                            syncUrlInput = HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL
+                                            isEditingCustomSyncUrl = false
+                                            viewModel.resetSyncUrlToDefault(autoSyncEnabled, syncIntervalHours)
+                                        },
                                         autoSyncEnabled = autoSyncEnabled,
                                         onAutoSyncChange = {
                                             autoSyncEnabled = it
-                                            viewModel.saveSyncSettings(syncUrlInput, it, syncIntervalHours)
+                                            val effectiveDraft = if (isEditingCustomSyncUrl) {
+                                                syncUrlInput
+                                            } else {
+                                                HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL
+                                            }
+                                            viewModel.saveSyncSettings(effectiveDraft, it, syncIntervalHours)
                                         },
                                         syncIntervalHours = syncIntervalHours,
                                         onSyncIntervalChange = { hrs ->
                                             syncIntervalHours = hrs
-                                            viewModel.saveSyncSettings(syncUrlInput, autoSyncEnabled, hrs)
+                                            val effectiveDraft = if (isEditingCustomSyncUrl) {
+                                                syncUrlInput
+                                            } else {
+                                                HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL
+                                            }
+                                            viewModel.saveSyncSettings(effectiveDraft, autoSyncEnabled, hrs)
                                         },
                                         onSaveSyncSettings = {
+                                            val normalizedDraft = HttpsSyncManager.normalizeSyncUrl(syncUrlInput)
+                                                .ifBlank { HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL }
+                                            if (normalizedDraft == HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL) {
+                                                syncUrlInput = HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL
+                                                isEditingCustomSyncUrl = false
+                                            }
                                             viewModel.saveSyncSettings(syncUrlInput, autoSyncEnabled, syncIntervalHours)
                                         },
-                                        onTriggerManualSync = { viewModel.triggerManualSync(syncUrlInput) },
+                                        onTriggerManualSync = {
+                                            val effectiveDraft = if (isEditingCustomSyncUrl) {
+                                                syncUrlInput
+                                            } else {
+                                                HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL
+                                            }
+                                            val normalizedDraft = HttpsSyncManager.normalizeSyncUrl(effectiveDraft)
+                                                .ifBlank { HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL }
+                                            if (normalizedDraft == HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL) {
+                                                syncUrlInput = HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL
+                                                isEditingCustomSyncUrl = false
+                                            }
+                                            viewModel.triggerManualSync(effectiveDraft)
+                                        },
                                         onSetAutoSolarSync = viewModel::setDayNightAutoMode,
                                         onOpenDayNightDialog = { showDayNightDialog = true },
                                         onSyncSolarNow = viewModel::syncSolarTimesNow,

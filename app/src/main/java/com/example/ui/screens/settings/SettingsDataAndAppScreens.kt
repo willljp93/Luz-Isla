@@ -4,6 +4,11 @@ import android.Manifest
 import android.content.Context
 import android.os.Build
 import androidx.activity.compose.ManagedActivityResultLauncher
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +30,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Download
@@ -35,6 +42,7 @@ import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
@@ -50,12 +58,15 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Update
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.WbTwilight
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -107,7 +118,10 @@ fun LazyListScope.dataSyncDetailItems(
     state: SettingsUiState,
     activeZone: ZoneId,
     syncUrlInput: String,
+    isEditingCustomUrl: Boolean,
     onSyncUrlChange: (String) -> Unit,
+    onOpenCustomUrlEditor: () -> Unit,
+    onResetDefaultSyncUrl: () -> Unit,
     autoSyncEnabled: Boolean,
     onAutoSyncChange: (Boolean) -> Unit,
     syncIntervalHours: Int,
@@ -120,8 +134,12 @@ fun LazyListScope.dataSyncDetailItems(
     onOpenSolarAttribution: () -> Unit
 ) {
     val p = state.prefs
+    val isDefaultPersisted = HttpsSyncManager.normalizeSyncUrl(p.syncUrl)
+        .ifBlank { HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL } == HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL
+    val showCustomEditor = isEditingCustomUrl || !isDefaultPersisted
 
     item(key = "sync_https_section") {
+        val statusColors = LocalElectricStatusColors.current
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PreferenceSectionHeader("Sincronización por URL (HTTPS)")
             PreferenceGroupCard {
@@ -129,40 +147,195 @@ fun LazyListScope.dataSyncDetailItems(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.padding(16.dp)
                 ) {
-                    OutlinedTextField(
-                        value = syncUrlInput,
-                        onValueChange = onSyncUrlChange,
-                        textStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                        label = {
-                            Text(
-                                text = "URL HTTPS de la configuración JSON",
-                                style = MaterialTheme.typography.labelMedium
-                            )
+                    AnimatedContent(
+                        targetState = showCustomEditor,
+                        transitionSpec = {
+                            fadeIn(tween(200)) togetherWith fadeOut(tween(150))
                         },
-                        placeholder = {
-                            Text(
-                                text = HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL,
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("sync_url_input")
-                    )
-                    if (syncUrlInput.trim() != HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL) {
-                        OutlinedButton(
-                            onClick = { onSyncUrlChange(HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL) },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                            modifier = Modifier
-                                .defaultMinSize(minHeight = 48.dp)
-                                .testTag("sync_reset_default_url_button")
-                        ) {
-                            Icon(Icons.Filled.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Usar URL GitHub predeterminada", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        label = "sync_url_mode_transition"
+                    ) { customMode ->
+                        if (!customMode) {
+                            Surface(
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.36f),
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(MaterialTheme.shapes.medium)
+                                    .clickable(onClick = onOpenCustomUrlEditor)
+                                    .testTag("sync_default_url_card")
+                            ) {
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.padding(14.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = MaterialTheme.colorScheme.primaryContainer,
+                                            modifier = Modifier.size(40.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.CloudDone,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                        }
+                                        Column(
+                                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text(
+                                                text = "Dirección predeterminada",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = "Fuente oficial de Luz Isla • HTTPS verificada",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        SourceSemanticBadge(
+                                            label = "Predeterminada",
+                                            icon = Icons.Filled.CheckCircle,
+                                            containerColor = statusColors.serviceContainer,
+                                            contentColor = statusColors.onServiceContainer,
+                                            modifier = Modifier
+                                                .align(Alignment.CenterVertically)
+                                                .testTag("sync_url_mode_badge")
+                                        )
+                                        OutlinedButton(
+                                            onClick = onOpenCustomUrlEditor,
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                            modifier = Modifier
+                                                .defaultMinSize(minHeight = 48.dp)
+                                                .testTag("sync_customize_url_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Edit,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = "Personalizar URL",
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    SourceSemanticBadge(
+                                        label = "URL personalizada",
+                                        icon = Icons.Filled.Link,
+                                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        modifier = Modifier
+                                            .align(Alignment.CenterVertically)
+                                            .testTag("sync_url_mode_badge")
+                                    )
+                                    FilledTonalButton(
+                                        onClick = onResetDefaultSyncUrl,
+                                        colors = ButtonDefaults.filledTonalButtonColors(
+                                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                        modifier = Modifier
+                                            .defaultMinSize(minHeight = 48.dp)
+                                            .testTag("sync_reset_default_url_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.RestartAlt,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "Usar dirección predeterminada",
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+
+                                OutlinedTextField(
+                                    value = syncUrlInput,
+                                    onValueChange = onSyncUrlChange,
+                                    textStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                    label = {
+                                        Text(
+                                            text = "URL HTTPS personalizada",
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                    },
+                                    placeholder = {
+                                        Text(
+                                            text = "https://servidor.com/luz_isla_config.json",
+                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    supportingText = {
+                                        Text(
+                                            text = "Toca «Usar dirección predeterminada» para volver a la fuente oficial sin escribir enlaces.",
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+                                    },
+                                    trailingIcon = if (syncUrlInput.isNotEmpty()) {
+                                        {
+                                            IconButton(
+                                                onClick = { onSyncUrlChange("") },
+                                                modifier = Modifier
+                                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                                    .testTag("sync_clear_custom_url_button")
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Clear,
+                                                    contentDescription = "Limpiar URL personalizada"
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                    singleLine = true,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("sync_url_input")
+                                )
+                            }
                         }
                     }
                 }
@@ -257,6 +430,16 @@ fun LazyListScope.dataSyncDetailItems(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
+                            text = if (isDefaultPersisted) {
+                                "Fuente activa: Dirección predeterminada"
+                            } else {
+                                "Fuente activa: URL personalizada"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
                             text = "Versión aplicada: v${p.activeConfigVersionName}",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
@@ -269,35 +452,57 @@ fun LazyListScope.dataSyncDetailItems(
                         )
                     }
 
-                    SettingsResponsiveButtonPair(
-                        first = { btnMod ->
-                            OutlinedButton(
-                                onClick = onSaveSyncSettings,
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                                modifier = btnMod.defaultMinSize(minHeight = 48.dp)
-                            ) {
-                                Text("Guardar URL", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        },
-                        second = { btnMod ->
-                            Button(
-                                onClick = onTriggerManualSync,
-                                enabled = !state.isSyncing,
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                                modifier = btnMod
-                                    .defaultMinSize(minHeight = 48.dp)
-                                    .testTag("sync_now_button")
-                            ) {
-                                if (state.isSyncing) {
-                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                } else {
-                                    Icon(Icons.Filled.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
+                    if (showCustomEditor) {
+                        SettingsResponsiveButtonPair(
+                            first = { btnMod ->
+                                OutlinedButton(
+                                    onClick = onSaveSyncSettings,
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                                    modifier = btnMod
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("sync_save_url_button")
+                                ) {
+                                    Text("Guardar URL", maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Sincronizar", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            },
+                            second = { btnMod ->
+                                Button(
+                                    onClick = onTriggerManualSync,
+                                    enabled = !state.isSyncing,
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                                    modifier = btnMod
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("sync_now_button")
+                                ) {
+                                    if (state.isSyncing) {
+                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    } else {
+                                        Icon(Icons.Filled.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Sincronizar", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
+                        )
+                    } else {
+                        Button(
+                            onClick = onTriggerManualSync,
+                            enabled = !state.isSyncing,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("sync_now_button")
+                        ) {
+                            if (state.isSyncing) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(Icons.Filled.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Sincronizar ahora", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                    )
+                    }
                 }
             }
         }

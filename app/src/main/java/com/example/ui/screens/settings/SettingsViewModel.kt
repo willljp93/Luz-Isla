@@ -534,6 +534,20 @@ class SettingsViewModel(
         }
     }
 
+    fun resetSyncUrlToDefault(autoSync: Boolean, intervalHours: Int) {
+        val defaultUrl = HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL
+        val normalizedHours = UserPreferencesRepository.normalizeSyncInterval(intervalHours)
+        viewModelScope.launch {
+            val current = HttpsSyncManager.normalizeSyncUrl(prefsRepo.getSnapshot().syncUrl)
+                .ifBlank { defaultUrl }
+            if (current != defaultUrl) {
+                prefsRepo.setSyncConfig(defaultUrl, autoSync, normalizedHours)
+                ForecastSyncWorker.schedule(appContext, autoSync, normalizedHours)
+                feedbackMessage.value = "Se restableció la dirección predeterminada."
+            }
+        }
+    }
+
     fun triggerManualSync(url: String) {
         val effectiveUrl = HttpsSyncManager.normalizeSyncUrl(url)
             .ifBlank { HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL }

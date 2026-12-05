@@ -119,13 +119,17 @@ fun SettingsHubContent(
             "${state.notificationSummary.monitoredCircuitCount} circuito(s) activos • ${if (p.notifyLeadMinutes == 0) "En la hora" else "${p.notifyLeadMinutes} min antes"}"
     }
 
+    val isDefaultSyncUrl = com.example.sync.HttpsSyncManager.normalizeSyncUrl(p.syncUrl)
+        .ifBlank { com.example.sync.HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL } ==
+        com.example.sync.HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL
+    val syncSourceLabel = if (isDefaultSyncUrl) "Dirección predeterminada" else "URL personalizada"
     val syncSubtitle = when {
         p.autoSyncEnabled && p.syncIntervalHours == 0 ->
-            "Sincronización automática al abrir • URL HTTPS"
+            "Al abrir la app • $syncSourceLabel"
         p.autoSyncEnabled ->
-            "Sincronización automática cada ${p.syncIntervalHours} h • URL HTTPS"
+            "Cada ${p.syncIntervalHours} h • $syncSourceLabel"
         else ->
-            "Sincronización manual • Fuente JSON por HTTPS"
+            "Manual • $syncSourceLabel"
     }
 
     BoxWithConstraints(

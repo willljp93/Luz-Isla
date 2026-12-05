@@ -299,6 +299,16 @@ class SettingsTabsUiTest {
         composeRule.onNodeWithTag("settings_solar_attribution_link").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_detail_list").performScrollToIndex(0)
 
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("sync_default_url_card"))
+        composeRule.onNodeWithText("Dirección predeterminada").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            com.example.sync.HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL,
+            substring = true
+        ).assertDoesNotExist()
+        composeRule.onNodeWithTag("sync_customize_url_button").performClick()
+        composeRule.waitForIdle()
+
         val customUrl = "https://example.com/custom-horarios.json"
         composeRule.onNodeWithTag("settings_detail_list")
             .performScrollToNode(hasTestTag("sync_url_input"))
@@ -737,5 +747,58 @@ class SettingsTabsUiTest {
             .assertIsDisplayed()
             .assertTextContains("Incluido en la app")
         composeRule.onNodeWithTag("settings_about_changelog_sync_time").assertDoesNotExist()
+    }
+
+    @Test
+    fun `sincronizacion oculta url por defecto como Direccion predeterminada y permite restablecer en un toque`() {
+        composeRule.setContent {
+            LuzIslaTheme(themeMode = ThemeMode.LIGHT, dynamicColor = false) {
+                Box(modifier = Modifier.width(320.dp).height(840.dp)) {
+                    SettingsScreen(viewModel = viewModel)
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_hub_list")
+            .performScrollToNode(hasTestTag("settings_hub_data_sync"))
+        composeRule.onNodeWithTag("settings_hub_data_sync").performClick()
+        composeRule.waitForIdle()
+
+        // Default mode shows "Dirección predeterminada" without exposing the raw GitHub URL
+        composeRule.onNodeWithTag("sync_default_url_card").assertIsDisplayed()
+        composeRule.onNodeWithText("Dirección predeterminada").assertIsDisplayed()
+        composeRule.onNodeWithTag("sync_url_mode_badge").assertTextContains("Predeterminada")
+        composeRule.onNodeWithTag("sync_url_input").assertDoesNotExist()
+        composeRule.onNodeWithTag("sync_reset_default_url_button").assertDoesNotExist()
+        composeRule.onNodeWithText(
+            com.example.sync.HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL,
+            substring = true
+        ).assertDoesNotExist()
+
+        // Customize & save a custom URL -> reveals URL personalizada badge + 1-tap restore button
+        composeRule.onNodeWithTag("sync_customize_url_button").performClick()
+        composeRule.waitForIdle()
+        val customUrl = "https://mi-servidor.example.com/horarios.json"
+        composeRule.onNodeWithTag("sync_url_input").performTextReplacement(customUrl)
+        composeRule.onNodeWithTag("sync_save_url_button").performClick()
+        composeRule.waitUntil(3_000) { viewModel.uiState.value.prefs.syncUrl == customUrl }
+
+        composeRule.onNodeWithTag("sync_url_mode_badge").assertTextContains("URL personalizada")
+        composeRule.onNodeWithTag("sync_reset_default_url_button").assertIsDisplayed()
+        composeRule.onNodeWithText(customUrl).assertExists()
+
+        // Tap 1-tap restore -> restores default URL internally and returns UI to Dirección predeterminada
+        composeRule.onNodeWithTag("sync_reset_default_url_button").performClick()
+        composeRule.waitUntil(3_000) {
+            viewModel.uiState.value.prefs.syncUrl == com.example.sync.HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL
+        }
+        composeRule.onNodeWithTag("sync_default_url_card").assertIsDisplayed()
+        composeRule.onNodeWithText("Dirección predeterminada").assertIsDisplayed()
+        composeRule.onNodeWithTag("sync_url_input").assertDoesNotExist()
+        composeRule.onNodeWithText(
+            com.example.sync.HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL,
+            substring = true
+        ).assertDoesNotExist()
     }
 }
