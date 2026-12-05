@@ -1,5 +1,7 @@
 package com.example.domain.model
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 enum class ScheduleType {
@@ -88,6 +90,8 @@ data class ScheduleGroup(
     val referenceEpochMillis: Long,
     val phaseOffsetMinutes: Int = 0,
     val isActive: Boolean = true,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
     val memberCodes: List<String> = emptyList()
 ) {
     val cycleDurationMinutes: Int

@@ -237,10 +237,11 @@ object AppChangelogCatalog {
         return results
     }
 
+    @Suppress("UNUSED_PARAMETER")
     fun bundledReleaseHistory(currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME): List<AppReleaseSummary> = listOf(
         AppReleaseSummary(
-            version = "v$currentAppVersion",
-            dateLabel = if (currentAppVersion == "2026.12.03.2") "03/12/2026" else "Actual",
+            version = "v2026.12.03.2",
+            dateLabel = "03/12/2026",
             highlight = "Corrección de widgets, ajuste responsivo de texto y widget Todos los favoritos",
             categories = listOf(
                 ChangelogCategoryItems(
@@ -485,10 +486,11 @@ object AppChangelogCatalog {
         )
     )
 
+    @Suppress("UNUSED_PARAMETER")
     fun bundledLiteHistory(currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME): List<AppReleaseLiteSummary> = listOf(
         AppReleaseLiteSummary(
-            version = "v$currentAppVersion",
-            dateLabel = if (currentAppVersion == "2026.12.03.2") "03/12/2026" else "Actual",
+            version = "v2026.12.03.2",
+            dateLabel = "03/12/2026",
             summary = "Corrección de carga de widgets, ajuste automático de texto y tamaño y nuevo widget de Todos los favoritos."
         ),
         AppReleaseLiteSummary(

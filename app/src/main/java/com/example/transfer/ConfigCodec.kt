@@ -12,8 +12,12 @@ import com.example.domain.version.AppVersionConfig
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.security.MessageDigest
@@ -213,9 +217,12 @@ object ConfigCodec {
         }
 
         val shaStatus = if (parsed.sha256.isNotBlank()) {
-            val canonicalUnsigned = json.encodeToString(parsed.copy(sha256 = ""))
+            val unsignedPayload = parsed.copy(sha256 = "")
+            val canonicalUnsigned = json.encodeToString(unsignedPayload)
             val expectedHash = sha256Hex(canonicalUnsigned.toByteArray(Charsets.UTF_8))
-            val matches = expectedHash.equals(parsed.sha256.trim(), ignoreCase = true)
+            val providedHash = parsed.sha256.trim()
+            val matches = expectedHash.equals(providedHash, ignoreCase = true) ||
+                matchesExplicitEmptyMemberCodesHash(unsignedPayload, rootElement, providedHash)
             if (!matches && verifySha256) {
                 throw ConfigCodecException.HashMismatchException(
                     "Fallo de integridad SHA-256: el hash del archivo no coincide con su contenido (fue alterado o está dañado)."
@@ -400,6 +407,42 @@ object ConfigCodec {
         } finally {
             inflater.end()
         }
+    }
+
+    private fun matchesExplicitEmptyMemberCodesHash(
+        unsignedPayload: LuzIslaConfigPayload,
+        rootElement: JsonObject,
+        providedHash: String
+    ): Boolean {
+        val rawGroups = (rootElement["groups"] as? JsonArray) ?: return false
+        if (rawGroups.size != unsignedPayload.groups.size) return false
+        val hasExplicitEmptyMemberCodes = rawGroups.indices.any { index ->
+            val rawGroup = rawGroups[index] as? JsonObject ?: return@any false
+            unsignedPayload.groups[index].memberCodes.isEmpty() && rawGroup.containsKey("memberCodes")
+        }
+        if (!hasExplicitEmptyMemberCodes) return false
+
+        val canonicalObj = json.encodeToJsonElement(unsignedPayload).jsonObject
+        val canonicalGroups = canonicalObj["groups"]?.jsonArray ?: return false
+        if (canonicalGroups.size != rawGroups.size) return false
+
+        val rebuiltGroups = JsonArray(
+            canonicalGroups.indices.map { index ->
+                val groupObj = canonicalGroups[index].jsonObject
+                val rawGroup = rawGroups[index] as? JsonObject
+                if (unsignedPayload.groups[index].memberCodes.isEmpty() &&
+                    rawGroup?.containsKey("memberCodes") == true &&
+                    !groupObj.containsKey("memberCodes")
+                ) {
+                    JsonObject(groupObj + ("memberCodes" to JsonArray(emptyList())))
+                } else {
+                    groupObj
+                }
+            }
+        )
+        val rebuiltRoot = JsonObject(canonicalObj + ("groups" to rebuiltGroups))
+        val altCanonical = json.encodeToString(JsonObject.serializer(), rebuiltRoot)
+        return sha256Hex(altCanonical.toByteArray(Charsets.UTF_8)).equals(providedHash, ignoreCase = true)
     }
 
     fun sha256Bytes(data: ByteArray): ByteArray =

@@ -285,6 +285,47 @@ class TransferCodecTest {
         }
         assertTrue(gotTooLarge)
     }
+
+    @Test
+    fun `group memberCodes round-trips when non-empty and omits empty default for v1 sha256 compatibility`() {
+        val snapshotWithMembers = ScheduleSnapshot(
+            circuits = listOf(Circuit("A210", groupId = "g2", scheduleType = ScheduleType.ROTATING)),
+            groups = listOf(
+                ScheduleGroup("g1", "G1 4x12", referenceEpochMillis = 1_700_000_000_000L, memberCodes = listOf("A210")),
+                ScheduleGroup("g2", "G1 3x12", referenceEpochMillis = 1_750_000_000_000L, memberCodes = emptyList())
+            ),
+            fixedRules = emptyList(),
+            explicitForecasts = emptyList(),
+            manualExceptions = emptyList(),
+            relations = emptyList()
+        )
+        val payload = ConfigCodec.snapshotToPayload(
+            snapshot = snapshotWithMembers,
+            configVersion = 26120401,
+            includePersonalData = false,
+            nowIso = "2026-12-04T12:00:00Z"
+        )
+        val jsonText = ConfigCodec.encodeToJson(payload, pretty = false)
+        assertTrue(jsonText.contains("\"memberCodes\":[\"A210\"]"))
+        assertFalse(jsonText.contains("\"memberCodes\":[]"))
+
+        val decodedJson = ConfigCodec.decodeFromJson(jsonText, verifySha256 = true)
+        assertTrue(decodedJson.sha256Verified)
+        assertEquals(listOf("A210"), decodedJson.snapshot.groups.first { it.id == "g1" }.memberCodes)
+        assertTrue(decodedJson.snapshot.groups.first { it.id == "g2" }.memberCodes.isEmpty())
+
+        val code = ConfigCodec.encodeToAlphanumericCode(payload)
+        val decodedCode = ConfigCodec.decodeFromAlphanumericCode(code)
+        assertTrue(decodedCode.sha256Verified)
+        assertEquals(listOf("A210"), decodedCode.snapshot.groups.first { it.id == "g1" }.memberCodes)
+
+        // Interim explicit empty memberCodes array hashed into sha256 also verifies cleanly
+        val explicitEmptyBody = """{"schemaVersion":1,"configVersion":26120401,"configVersionName":"","generatedAtIso":"2026-12-04T12:00:00Z","sourceName":"Luz Isla","includesPersonalData":false,"circuits":[],"groups":[{"id":"g2","name":"G1 3x12","description":"","serviceDurationMinutes":240,"outageDurationMinutes":720,"referenceEpochMillis":1750000000000,"phaseOffsetMinutes":0,"isActive":true,"memberCodes":[]}],"fixedRules":[],"explicitForecasts":[],"manualExceptions":[],"relations":[],"cycles":[],"sha256":""}"""
+        val explicitEmptyHash = ConfigCodec.sha256Hex(explicitEmptyBody.toByteArray(Charsets.UTF_8))
+        val explicitEmptySigned = explicitEmptyBody.replace("\"sha256\":\"\"", "\"sha256\":\"$explicitEmptyHash\"")
+        val decodedExplicitEmpty = ConfigCodec.decodeFromJson(explicitEmptySigned, verifySha256 = true)
+        assertTrue(decodedExplicitEmpty.sha256Verified)
+    }
 }
 
 
