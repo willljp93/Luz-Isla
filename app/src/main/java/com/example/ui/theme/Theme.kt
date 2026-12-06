@@ -54,6 +54,7 @@ val LocalElectricStatusColors = staticCompositionLocalOf {
 }
 
 val LocalBottomOverlayPadding = staticCompositionLocalOf { 0.dp }
+val LocalIsDarkTheme = staticCompositionLocalOf { false }
 
 private val LightColorScheme = lightColorScheme(
     primary = EmeraldPrimary,
@@ -75,10 +76,10 @@ private val LightColorScheme = lightColorScheme(
     surfaceVariant = LightSurfaceVariant,
     onSurfaceVariant = LightOnSurfaceVariant,
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFFAFDFB),
-    surfaceContainer = Color(0xFFF0F5F2),
-    surfaceContainerHigh = Color(0xFFE6EEEA),
-    surfaceContainerHighest = Color(0xFFDCE6E1),
+    surfaceContainerLow = Color(0xFFF8FCFA),
+    surfaceContainer = Color(0xFFEEF5F1),
+    surfaceContainerHigh = Color(0xFFE3EDE8),
+    surfaceContainerHighest = Color(0xFFD7E4DD),
     outline = LightOutline,
     outlineVariant = LightOutlineVariant
 )
@@ -102,26 +103,28 @@ private val DarkColorScheme = darkColorScheme(
     onSurface = DarkOnSurface,
     surfaceVariant = DarkSurfaceVariant,
     onSurfaceVariant = DarkOnSurfaceVariant,
-    surfaceContainerLowest = Color(0xFF0E1613),
-    surfaceContainerLow = Color(0xFF141E1B),
-    surfaceContainer = Color(0xFF192521),
-    surfaceContainerHigh = Color(0xFF21302B),
-    surfaceContainerHighest = Color(0xFF2A3B35),
+    surfaceContainerLowest = Color(0xFF0A120F),
+    surfaceContainerLow = Color(0xFF121C18),
+    surfaceContainer = Color(0xFF182420),
+    surfaceContainerHigh = Color(0xFF20302A),
+    surfaceContainerHighest = Color(0xFF293B35),
     outline = DarkOutline,
     outlineVariant = DarkOutlineVariant
 )
 
 private val LuzIslaShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(30.dp)
 )
 
 @Composable
 fun LuzIslaTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     dynamicColor: Boolean = false,
+    enableElectricAnimations: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val isDark = when (themeMode) {
@@ -129,6 +132,10 @@ fun LuzIslaTheme(
         ThemeMode.DARK -> true
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
+
+    val systemAnimationsEnabled = rememberSystemAnimationsEnabled()
+    val expressiveMotionEnabled = enableElectricAnimations && systemAnimationsEnabled
+    val atmosphericBlurSupported = rememberAtmosphericBlurSupported()
 
     val colorScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
@@ -173,7 +180,12 @@ fun LuzIslaTheme(
         )
     }
 
-    CompositionLocalProvider(LocalElectricStatusColors provides statusColors) {
+    CompositionLocalProvider(
+        LocalElectricStatusColors provides statusColors,
+        LocalExpressiveMotionEnabled provides expressiveMotionEnabled,
+        LocalAtmosphericBlurSupported provides atmosphericBlurSupported,
+        LocalIsDarkTheme provides isDark
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = LuzIslaTypography,

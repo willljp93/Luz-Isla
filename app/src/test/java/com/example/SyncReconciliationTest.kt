@@ -619,4 +619,138 @@ class SyncReconciliationTest {
             harness.close()
         }
     }
+
+    @Test
+    fun `sync with replaceCustomNamesAndDescriptionsOnSync replaces names and comments while keeping favorites and primaryHome`() = runTest {
+        val harness = createHarness()
+        try {
+            val syncUrl = HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL
+            harness.repository.upsertGroup(ScheduleGroup(id = "grp_g1", name = "G1", referenceEpochMillis = 1_700_000_000_000L))
+            harness.repository.upsertCircuit(
+                Circuit(
+                    code = "A210",
+                    customName = "Nombre Personalizado Local",
+                    comment = "Descripción Local",
+                    groupId = "grp_g1",
+                    scheduleType = ScheduleType.ROTATING,
+                    isFavorite = true,
+                    isPrimaryHome = true
+                )
+            )
+            harness.repository.upsertCircuit(
+                Circuit(
+                    code = "A888",
+                    customName = "Alias Viejo",
+                    comment = "Nota Vieja",
+                    groupId = "grp_g1",
+                    scheduleType = ScheduleType.ROTATING,
+                    isFavorite = true,
+                    isPrimaryHome = false
+                )
+            )
+
+            harness.prefsRepo.setReplaceCustomNamesAndDescriptionsOnSync(true)
+
+            val remoteJson = encodeSnapshot(
+                baseRemoteSnapshot(
+                    circuits = listOf(
+                        Circuit(
+                            code = "A210",
+                            customName = "Camilo Oficial",
+                            comment = "Casco Histórico",
+                            groupId = "grp_g1",
+                            scheduleType = ScheduleType.ROTATING
+                        ),
+                        Circuit(
+                            code = "A888",
+                            customName = "",
+                            comment = "Anteriormente A147",
+                            groupId = "grp_g1",
+                            scheduleType = ScheduleType.ROTATING
+                        )
+                    )
+                ),
+                version = 26120601,
+                versionName = "2026.12.6.1"
+            )
+            val outcome = HttpsSyncManager(harness.repository, harness.prefsRepo, clientReturning({ remoteJson }))
+                .syncFromUrl(syncUrl, forceApply = true)
+            assertTrue(outcome is SyncOutcome.Updated)
+
+            val snap = harness.repository.getCurrentSnapshot()
+            val a210 = snap.circuits.first { it.code == "A210" }
+            assertEquals("Camilo Oficial", a210.customName)
+            assertEquals("Casco Histórico", a210.comment)
+            assertTrue(a210.isFavorite)
+            assertTrue(a210.isPrimaryHome)
+
+            val a888 = snap.circuits.first { it.code == "A888" }
+            assertEquals("", a888.customName)
+            assertEquals("Anteriormente A147", a888.comment)
+            assertTrue(a888.isFavorite)
+            assertFalse(a888.isPrimaryHome)
+        } finally {
+            harness.close()
+        }
+    }
+
+    @Test
+    fun `replace schedule mode supports keeping favorites while toggling custom name replacement vs replace all`() = runTest {
+        val harness = createHarness()
+        try {
+            harness.repository.upsertGroup(ScheduleGroup(id = "grp_g1", name = "G1", referenceEpochMillis = 1_700_000_000_000L))
+            harness.repository.upsertCircuit(
+                Circuit(
+                    code = "A210",
+                    customName = "Mi Casa",
+                    comment = "Mi Dirección",
+                    groupId = "grp_g1",
+                    scheduleType = ScheduleType.ROTATING,
+                    isFavorite = true,
+                    isPrimaryHome = true
+                )
+            )
+            val incoming = baseRemoteSnapshot(
+                circuits = listOf(
+                    Circuit(
+                        code = "A210",
+                        customName = "Centro Oficial",
+                        comment = "Zona Urbana",
+                        groupId = "grp_g1",
+                        scheduleType = ScheduleType.ROTATING,
+                        isFavorite = false,
+                        isPrimaryHome = false
+                    )
+                )
+            )
+
+            // Case 1: Reemplazar solo configuración + reemplazar nombres y descripciones -> conserva favoritos
+            harness.repository.applyImportedSnapshot(
+                incoming = incoming,
+                mode = ImportMergeMode.REPLACE_SCHEDULE_KEEP_PERSONAL,
+                includePersonalFromIncoming = false,
+                replaceNamesAndDescriptions = true
+            )
+            val afterConfigOnly = harness.repository.getCurrentSnapshot().circuits.first { it.code == "A210" }
+            assertEquals("Centro Oficial", afterConfigOnly.customName)
+            assertEquals("Zona Urbana", afterConfigOnly.comment)
+            assertTrue(afterConfigOnly.isFavorite)
+            assertTrue(afterConfigOnly.isPrimaryHome)
+
+            // Case 2: Reemplazar todo -> sobrescribe también favoritos y vivienda principal
+            harness.repository.applyImportedSnapshot(
+                incoming = incoming,
+                mode = ImportMergeMode.REPLACE_ALL_INCLUDING_PERSONAL,
+                includePersonalFromIncoming = true,
+                replaceNamesAndDescriptions = true
+            )
+            val afterReplaceAll = harness.repository.getCurrentSnapshot().circuits.first { it.code == "A210" }
+            assertEquals("Centro Oficial", afterReplaceAll.customName)
+            assertEquals("Zona Urbana", afterReplaceAll.comment)
+            assertFalse(afterReplaceAll.isFavorite)
+            assertFalse(afterReplaceAll.isPrimaryHome)
+        } finally {
+            harness.close()
+        }
+    }
 }

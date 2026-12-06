@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -20,9 +22,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
@@ -36,6 +42,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.LocalExpressiveMotionEnabled
+import com.example.ui.theme.LuzIslaMotion
 
 @Composable
 fun CompactSearchBar(
@@ -51,6 +59,33 @@ fun CompactSearchBar(
 ) {
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
+    val motionEnabled = LocalExpressiveMotionEnabled.current
+    var isFocused by remember { mutableStateOf(false) }
+
+    val borderColor by animateColorAsState(
+        targetValue = if (isFocused) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.outlineVariant
+        },
+        animationSpec = LuzIslaMotion.effectTween(motionEnabled, 180),
+        label = "search_border_color"
+    )
+    val borderWidth by animateDpAsState(
+        targetValue = if (isFocused) 1.5.dp else 1.dp,
+        animationSpec = LuzIslaMotion.snappySpring(motionEnabled),
+        label = "search_border_width"
+    )
+    val resolvedContainer by animateColorAsState(
+        targetValue = if (isFocused) {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        } else {
+            containerColor
+        },
+        animationSpec = LuzIslaMotion.effectTween(motionEnabled, 180),
+        label = "search_container_color"
+    )
+
     val placeholderStyle = MaterialTheme.typography.bodySmall.copy(
         fontSize = 12.5.sp,
         lineHeight = 16.sp,
@@ -62,8 +97,8 @@ fun CompactSearchBar(
 
     Surface(
         shape = shape,
-        color = containerColor,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = resolvedContainer,
+        border = BorderStroke(borderWidth, borderColor),
         modifier = modifier.defaultMinSize(minHeight = visualHeight.coerceAtLeast(48.dp))
     ) {
         Row(
@@ -75,7 +110,7 @@ fun CompactSearchBar(
             Icon(
                 imageVector = Icons.Filled.Search,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (isFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
@@ -126,6 +161,7 @@ fun CompactSearchBar(
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .onFocusChanged { isFocused = it.isFocused }
                         .padding(end = if (query.isEmpty()) 6.dp else 0.dp)
                         .semantics {
                             contentDescription = searchContentDescription

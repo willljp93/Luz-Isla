@@ -1,6 +1,5 @@
 package com.example.ui.screens.settings
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.ImportExport
@@ -45,6 +43,9 @@ import com.example.ui.components.PreferenceGroupCard
 import com.example.ui.components.PreferenceInsetDivider
 import com.example.ui.components.PreferenceNavigationRow
 import com.example.ui.components.PreferenceSectionHeader
+import com.example.ui.theme.LuzIslaExpressiveShapes
+import com.example.ui.theme.asTabularNumeric
+import com.example.ui.theme.expressiveHairlineBorder
 import java.time.Instant
 import java.time.ZoneId
 
@@ -158,9 +159,9 @@ fun SettingsHubContent(
                     subtitle = "Preferencias visuales, reloj, datos y notificaciones",
                     trailingContent = {
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = LuzIslaExpressiveShapes.SquircleShape,
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            border = expressiveHairlineBorder()
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -174,7 +175,7 @@ fun SettingsHubContent(
                                 )
                                 Text(
                                     text = "v${AppVersionConfig.APP_VERSION_NAME}",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelMedium.asTabularNumeric(),
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,

@@ -1,9 +1,9 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -31,6 +31,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -39,12 +40,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.ui.theme.LuzIslaExpressiveShapes
+import com.example.ui.theme.expressiveHairlineBorder
+import com.example.ui.theme.expressivePressScale
 
 @Composable
 fun CompactFormDialog(
@@ -55,6 +61,8 @@ fun CompactFormDialog(
     dismissLabel: String = "Cancelar",
     confirmEnabled: Boolean = true,
     dialogTag: String? = null,
+    icon: ImageVector? = null,
+    subtitle: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Dialog(
@@ -62,34 +70,72 @@ fun CompactFormDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            shape = RoundedCornerShape(20.dp),
+            shape = ExpressiveDialogTokens.ContainerShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 6.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            tonalElevation = ExpressiveDialogTokens.TonalElevation,
+            shadowElevation = ExpressiveDialogTokens.ShadowElevation,
+            border = expressiveHairlineBorder(alpha = 0.85f),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 16.dp)
-                .widthIn(max = 500.dp)
+                .widthIn(max = 520.dp)
                 .then(if (dialogTag != null) Modifier.testTag(dialogTag) else Modifier)
         ) {
             Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
             ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (icon != null) {
+                        Surface(
+                            shape = LuzIslaExpressiveShapes.SquircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(1.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        if (!subtitle.isNullOrBlank()) {
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
                 Column(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f, fill = false)
                         .verticalScroll(rememberScrollState())
-                        .padding(top = 6.dp, bottom = 2.dp),
+                        .padding(top = 2.dp, bottom = 2.dp),
                     content = content
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
@@ -98,10 +144,14 @@ fun CompactFormDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    val dismissInteraction = remember { MutableInteractionSource() }
                     TextButton(
                         onClick = onDismiss,
+                        interactionSource = dismissInteraction,
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .expressivePressScale(dismissInteraction)
                     ) {
                         Text(
                             text = dismissLabel,
@@ -111,11 +161,15 @@ fun CompactFormDialog(
                         )
                     }
                     Spacer(modifier = Modifier.width(6.dp))
+                    val confirmInteraction = remember { MutableInteractionSource() }
                     Button(
                         onClick = onConfirm,
                         enabled = confirmEnabled,
+                        interactionSource = confirmInteraction,
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
-                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .expressivePressScale(confirmInteraction, enabled = confirmEnabled)
                     ) {
                         Text(
                             text = confirmLabel,
@@ -187,7 +241,7 @@ fun CompactDialogTextField(
                         isError = false,
                         interactionSource = interactionSource,
                         colors = colors,
-                        shape = RoundedCornerShape(12.dp)
+                        shape = ExpressiveDialogTokens.FieldShape
                     )
                 }
             )
@@ -203,15 +257,21 @@ fun CompactDialogSelectorButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = ExpressiveDialogTokens.FieldShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = expressiveHairlineBorder(alpha = 0.72f),
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
+            .clip(ExpressiveDialogTokens.FieldShape)
+            .expressivePressScale(interactionSource, pressedScale = 0.985f)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true),
+                onClick = onClick
+            )
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

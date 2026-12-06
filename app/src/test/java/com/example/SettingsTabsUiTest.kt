@@ -801,4 +801,124 @@ class SettingsTabsUiTest {
             substring = true
         ).assertDoesNotExist()
     }
+
+    @Test
+    fun `sincronizacion por url permite activar reemplazo de nombres y descripciones y muestra dialogo resumen M3 Expressive`() {
+        composeRule.setContent {
+            LuzIslaTheme(themeMode = ThemeMode.DARK, dynamicColor = false) {
+                Box(modifier = Modifier.width(320.dp).height(840.dp)) {
+                    SettingsScreen(viewModel = viewModel)
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_hub_list")
+            .performScrollToNode(hasTestTag("settings_hub_data_sync"))
+        composeRule.onNodeWithTag("settings_hub_data_sync").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("sync_replace_names_descriptions_switch"))
+        composeRule.onNodeWithTag("sync_replace_names_descriptions_switch")
+            .assertIsDisplayed()
+            .assertIsOff()
+            .performClick()
+
+        composeRule.waitUntil(3_000) {
+            viewModel.uiState.value.prefs.replaceCustomNamesAndDescriptionsOnSync
+        }
+        composeRule.onNodeWithTag("sync_replace_names_descriptions_switch").assertIsOn()
+    }
+
+    @Test
+    fun `import review dialog soporta resumen URL y JSON con opciones de reemplazar todo o solo configuracion`() {
+        val sampleSnapshot = com.example.domain.model.ScheduleSnapshot(
+            circuits = listOf(
+                com.example.domain.model.Circuit(code = "A210", customName = "Camilo"),
+                com.example.domain.model.Circuit(code = "A888")
+            ),
+            groups = emptyList(),
+            fixedRules = emptyList(),
+            explicitForecasts = emptyList(),
+            manualExceptions = emptyList(),
+            relations = emptyList(),
+            cycles = emptyList()
+        )
+        val payload = com.example.transfer.ConfigCodec.snapshotToPayload(
+            snapshot = sampleSnapshot,
+            configVersion = 26120601,
+            configVersionName = "2026.12.6.1",
+            includePersonalData = true,
+            sourceName = "GitHub Oficial",
+            nowIso = "2026-12-06T10:00:00Z"
+        )
+        val decoded = com.example.transfer.ConfigCodec.decodeFromJson(
+            com.example.transfer.ConfigCodec.encodeToJson(payload, pretty = false)
+        )
+        val review = com.example.ui.screens.settings.PendingImportReview(
+            decoded = decoded,
+            summary = com.example.transfer.ConfigCodec.buildSummary(decoded),
+            origin = com.example.ui.screens.settings.ImportOrigin.URL_SYNC,
+            remoteJsonHash = "abc123",
+            initialReplaceNamesAndDescriptions = true,
+            isSameAsRemote = true
+        )
+
+        var capturedMode: com.example.data.repository.ImportMergeMode? = null
+        var capturedPersonal: Boolean? = null
+        var capturedReplaceNames: Boolean? = null
+
+        composeRule.setContent {
+            LuzIslaTheme(themeMode = ThemeMode.DARK, dynamicColor = false) {
+                com.example.ui.screens.settings.ImportReviewDialog(
+                    review = review,
+                    use24h = false,
+                    zoneId = com.example.domain.engine.ScheduleEngine.HAVANA_ZONE,
+                    onConfirm = { mode, personal, replaceNames ->
+                        capturedMode = mode
+                        capturedPersonal = personal
+                        capturedReplaceNames = replaceNames
+                    },
+                    onDismiss = {}
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("import_review_dialog").assertIsDisplayed()
+        composeRule.onNodeWithText("Resumen de sincronización").assertIsDisplayed()
+        composeRule.onNodeWithTag("import_review_same_version_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("import_review_summary_card").assertIsDisplayed()
+
+        // Default initialized replaceNamesAndDescriptions from URL sync preference (ON)
+        composeRule.onNodeWithTag("import_review_replace_names_switch").assertIsOn()
+        composeRule.onNodeWithTag("import_review_include_personal_switch").assertIsOff()
+
+        // Select "Reemplazar solo configuración" and turn OFF replaceNames so custom names are kept
+        composeRule.onNodeWithTag("import_review_mode_replace_config").performClick()
+        composeRule.onNodeWithTag("import_review_replace_names_switch").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("import_review_replace_names_switch").assertIsOff()
+
+        composeRule.onNodeWithTag("import_review_confirm_button").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(com.example.data.repository.ImportMergeMode.REPLACE_SCHEDULE_KEEP_PERSONAL, capturedMode)
+        assertEquals(false, capturedPersonal)
+        assertEquals(false, capturedReplaceNames)
+
+        // Switching to "Reemplazar todo" hides per-field switches and submits full replacement
+        composeRule.onNodeWithTag("import_review_mode_replace_all").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("import_review_replace_names_switch").assertDoesNotExist()
+        composeRule.onNodeWithTag("import_review_confirm_button")
+            .assertTextContains("Reemplazar todo")
+            .performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(com.example.data.repository.ImportMergeMode.REPLACE_ALL_INCLUDING_PERSONAL, capturedMode)
+        assertEquals(true, capturedPersonal)
+        assertEquals(true, capturedReplaceNames)
+    }
 }

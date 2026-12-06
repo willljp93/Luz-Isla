@@ -18,7 +18,7 @@ Luz Isla es una aplicación Android *offline-first* para consultar, organizar y 
   </a>
   <img src="https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white" alt="Android 7.0 o superior">
   <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin y Jetpack Compose">
-  <img src="https://img.shields.io/badge/Material%20Design-3-6750A4" alt="Material Design 3">
+  <img src="https://img.shields.io/badge/Material%20Design-3%20Expressive-6750A4" alt="Material Design 3 Expressive">
 </p>
 
 > **Proyecto independiente y no oficial.** Luz Isla no pertenece a la Empresa Eléctrica, no está afiliada a ella y no mide el estado físico de la red en tiempo real. Los estados y las cuentas regresivas se calculan a partir de horarios y reglas programadas disponibles en la aplicación. Su exactitud depende de que esa información esté actualizada.
@@ -41,13 +41,14 @@ Luz Isla es una aplicación Android *offline-first* para consultar, organizar y 
 
 ### Administrar la programación
 - Crear y editar circuitos, nombres, comentarios y favoritos, con ordenamiento predeterminado por **Código oficial (`A–Z`)**, además de **Orden manual**, **Nombre** o **Modalidad**.
-- Definir **grupos rotativos** y ciclos con duración de servicio, duración sin servicio, referencia temporal y desfases.
+- Definir **grupos rotativos por ciclo** (reutilizando circuitos en ciclos distintos sin duplicarlos dentro de un mismo ciclo) y ciclos con duración de servicio, duración sin servicio, estado activo, fecha/hora de inicio y desfases.
 - Configurar **horarios fijos** por días de la semana y rangos de vigencia.
 - Añadir **excepciones manuales** para fechas concretas o períodos.
 - Establecer relaciones entre circuitos, como mismo horario, horario inverso o dependiente.
 
 ### Sincronizar, importar y compartir
-- Control independiente de fuentes externas: **Configuración JSON comunitaria** por HTTPS, **horarios solares de Nueva Gerona** y **actualizaciones en GitHub Releases**, cada una con su propia frecuencia y caché local.
+- Control independiente de fuentes externas: **Configuración JSON comunitaria** por HTTPS (mostrada como **Dirección predeterminada** con opción de personalizar y restaurar en un toque), **horarios solares de Nueva Gerona** y **actualizaciones en GitHub Releases**, cada una con su propia frecuencia y caché local.
+- Revisión previa unificada (**Resumen de sincronización**) tanto al importar archivos JSON como al sincronizar manualmente por URL, con opción dedicada para conservar o **reemplazar nombres y descripciones personalizadas** sin afectar favoritos ni *Mi vivienda*.
 - Avisos compactos en línea en **Inicio** ante errores de red o nuevas versiones sin bloquear la pantalla.
 - Importar y exportar archivos JSON con suma de verificación SHA-256.
 - Compartir configuraciones mediante códigos compactos **LUZ1**.
@@ -60,9 +61,10 @@ Luz Isla es una aplicación Android *offline-first* para consultar, organizar y 
 - Utilizar el icono dinámico del lanzador asociado al estado programado de Mi vivienda, con aplicación segura al pasar a segundo plano.
 
 ### Personalizar la experiencia
-- Interfaz basada en **Material Design 3** con tema claro, oscuro o del sistema y colores dinámicos en Android 12+.
+- Interfaz basada en **Material Design 3 Expressive** con movimiento físico por resortes, escala táctil al pulsar, tipografía modular (`Space Grotesk`, `Plus Jakarta Sans`, `JetBrains Mono`), tema claro, oscuro o del sistema y colores dinámicos en Android 12+.
+- Diálogos, hojas de detalles, selectores de fecha/hora/zona horaria, menús desplegables y snackbars unificados bajo componentes M3 Expressive.
 - Preferencias de zona horaria, formato de 12 o 24 horas, ventana centrada **±12 h** en Hoy y paso configurable de etiquetas horarias (**2 h**, **3 h** o **4 h**) en la línea de tiempo.
-- Pantallas adaptables a diferentes tamaños y resoluciones.
+- Pantallas adaptables a diferentes tamaños y resoluciones (`NavigationBar` flotante / `NavigationRail`).
 
 ---
 
@@ -102,7 +104,7 @@ También puedes consultar nuevas versiones desde **Ajustes → Actualizaciones y
 | Documento | Descripción |
 |---|---|
 | [Guía de uso](docs/GUIA_DE_USO.md) | Recorrido por Inicio, Calendario, Circuitos, Ajustes, notificaciones y widgets. |
-| [Funciones y arquitectura](docs/FUNCIONES_Y_ARQUITECTURA.md) | Motor de horarios, prioridades de reglas, Room v6, formatos de intercambio, versionado y CI/CD. |
+| [Funciones y arquitectura](docs/FUNCIONES_Y_ARQUITECTURA.md) | Motor de horarios, prioridades de reglas, Room v7, formatos de intercambio, versionado y CI/CD. |
 | [Privacidad](PRIVACY.md) | Datos locales, conexiones HTTPS opcionales y permisos declarados. |
 | [Seguridad](SECURITY.md) | Reporte de vulnerabilidades y verificación criptográfica de APK oficiales. |
 | [Changelog](CHANGELOG.md) | Historial completo de cambios del proyecto. |
@@ -112,10 +114,10 @@ También puedes consultar nuevas versiones desde **Ajustes → Actualizaciones y
 
 ## Tecnologías
 
-- **Kotlin** y **Jetpack Compose**.
-- **Material Design 3**.
+- **Kotlin** y **Jetpack Compose** (`Compose BOM 2026.06.01`).
+- **Material Design 3 Expressive** (`graphics-shapes`, animaciones por resortes y fuentes locales integradas).
 - Arquitectura **MVVM** y flujos reactivos con Coroutines / StateFlow.
-- **Room** para persistencia local.
+- **Room** (v7) para persistencia local.
 - **DataStore** para preferencias.
 - **WorkManager** y alarmas para tareas y notificaciones programadas.
 - **Gradle** y **GitHub Actions** para pruebas, compilaciones y publicaciones.
@@ -128,7 +130,7 @@ También puedes consultar nuevas versiones desde **Ajustes → Actualizaciones y
 - Gradle Wrapper incluido en el repositorio (`Gradle 9.9.3`).
 
 ### Versionado y Package ID
-La fuente única de verdad es [`version.properties`](version.properties) con formato `YYYY.MM.DD.N` y `versionCode` compacto `YYMMDDNN` (por ejemplo, `2026.12.03.2` → `26120302`). `app/build.gradle.kts` valida calendario y rango `1..99` directamente desde `version.properties`, usa `com.aistudio.luzisla.ijvapp` como `applicationId` predeterminado de desarrollo local y acepta `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId` (`com.threeare.luzisla` en Releases oficiales).
+La fuente única de verdad es [`version.properties`](version.properties) con formato `YYYY.MM.DD.N` y `versionCode` compacto `YYMMDDNN` (por ejemplo, `2026.12.06.1` → `26120601`). `app/build.gradle.kts` valida calendario y rango `1..99` directamente desde `version.properties`, usa `com.aistudio.luzisla.ijvapp` como `applicationId` predeterminado de desarrollo local y acepta `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId` (`com.threeare.luzisla` en Releases oficiales).
 
 ### Comandos
 

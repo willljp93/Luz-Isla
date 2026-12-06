@@ -15,16 +15,16 @@ app/src/main/java/com/example/
 │   ├── engine/        # ScheduleEngine puro en Kotlin (intervalos [inicio, fin) y resumen diario de horas)
 │   └── version/       # AppVersionConfig (YYYY.MM.DD.N / YYMMDDNN) y AppChangelogCatalog (créditos e historial)
 ├── data/
-│   ├── local/         # Room AppDatabase (v6), DAOs, Entities, RecordOrigin y SeedDataProvider
+│   ├── local/         # Room AppDatabase (v7), DAOs, Entities, RecordOrigin y SeedDataProvider
 │   ├── preferences/   # DataStore Preferences (apariencia, zona, ciclo solar, sync HTTPS, actualizaciones, widgets)
-│   └── repository/    # LuzIslaRepository (transacciones atómicas, fusión segura, respaldos y ciclos)
+│   └── repository/    # LuzIslaRepository (transacciones atómicas, fusión segura, respaldos y ciclos por membresía)
 ├── transfer/          # ConfigCodec (JSON + firma SHA-256) y CrockfordBase32 (códigos LUZ1-)
 ├── sync/              # HttpsSyncManager, StartupRefreshCoordinator, ForecastSyncWorker, SunriseSunsetService, AppUpdateService, ChangelogSyncService
 ├── notifications/     # ScheduleNotificationManager (alertas de horario y avisos de nueva versión) y BroadcastReceivers
 ├── widget/            # PrimaryFavoriteWidgetProvider, ConfigurableCircuitWidgetProvider, FavoritesSummaryWidgetProvider, FavoritesWidgetRenderer, LauncherIconManager
 └── ui/
-    ├── theme/         # Tema Material 3, fuentes locales y tokens semánticos
-    ├── components/    # Timeline24hBar, TimelineDailyHoursSummaryCard, Continuous3DTickerTimeline, DayNightBackdrop, IslaEmblemBadge
+    ├── theme/         # Tema Material 3 Expressive, LuzIslaMotion, fuentes locales (Space Grotesk, Plus Jakarta Sans, JetBrains Mono) y tokens
+    ├── components/    # ExpressiveDialogs, ExpressiveMenuTokens, ExpressiveSnackbarHost, Timeline24hBar, Continuous3DTickerTimeline, DayNightBackdrop, IslaEmblemBadge
     └── screens/       # Onboarding, Home, Calendar, Circuits y Settings (hub + subpantallas)
 ```
 
@@ -59,13 +59,14 @@ Para determinar el estado de un circuito en un instante dado, el motor aplica el
 - `ScheduleEngine.centeredWindowBounds(...)` alinea el inicio y el fin de la ventana centrada `±12 h` al minuto exacto (`24 h = 1440 min`) para la representación visual centrada en **Ahora**, mientras que `ScheduleEngine.summarizeTimelineDurations(...)` y `TimelineDailyHoursSummaryCard` calculan siempre los totales **Con servicio** y **Sin servicio** del día completo de **24 h** (`00:00` – `24:00`).
 - `Continuous3DTickerTimeline` adapta toda su paleta de tambor, texto, retícula y degradados automáticamente al tema **Claro** u **Oscuro** activo.
 
-### Persistencia local (`AppDatabase` v6) y migraciones
-La base de datos Room (`luz_isla.db`) se encuentra en **versión 6** con esquemas exportados (`app/schemas/`) y migraciones explícitas no destructivas:
+### Persistencia local (`AppDatabase` v7) y migraciones
+La base de datos Room (`luz_isla.db`) se encuentra en **versión 7** con esquemas exportados (`app/schemas/`) y migraciones explícitas no destructivas:
 - **v1 → v2**: añade la tabla `rotation_cycles`.
 - **v2 → v3**: migración de preservación sin eliminación de registros del usuario.
 - **v3 → v4**: añade `endDateEpochDay` a `manual_exceptions` para rangos continuos (`Desde` / `Hasta`).
 - **v4 → v5**: limpieza referencial de reglas, excepciones, relaciones, pronósticos y ciclos huérfanos.
 - **v5 → v6**: añade la columna `dataOrigin` (`RecordOrigin`: `SEED`, `REMOTE_SYNC`, `USER_CUSTOM`, `LEGACY`) para reconciliar sincronizaciones remotas sin sobrescribir personalizaciones locales del usuario.
+- **v6 → v7**: añade `memberCodesCsv` en `schedule_groups` y migra los códigos de `circuits.groupId` para soportar membresía de circuitos en múltiples ciclos rotativos manteniendo unicidad dentro de cada ciclo.
 
 ---
 
@@ -163,9 +164,9 @@ La carpeta pública [`ConfCircuitos/`](../ConfCircuitos/) contiene la configurac
 ```
 
 ### Reglas de sincronización segura
-- **Normalización automática**: `HttpsSyncManager.normalizeSyncUrl` convierte enlaces `github.com/.../blob/...` a `raw.githubusercontent.com/...`, codifica espacios (`%20`) y migra automáticamente las rutas heredadas hacia `ConfCircuitos/luz_isla_config.json`.
+- **Normalización y privacidad visual**: `HttpsSyncManager.normalizeSyncUrl` convierte enlaces `github.com/.../blob/...` a `raw.githubusercontent.com/...`, codifica espacios (`%20`) y migra rutas heredadas hacia `ConfCircuitos/luz_isla_config.json`. En la UI se muestra **«Dirección predeterminada»** cuando coincide con la URL oficial, con restauración directa en un toque.
 - **Respaldo previo**: toda sincronización o importación guarda primero una copia local restaurable en Room.
-- **Preservación personal**: el modo `MERGE_KEEP_PERSONAL` mantiene intactos favoritos, *Mi vivienda*, nombres personalizados y comentarios locales.
+- **Revisión y preservación granular**: tanto la importación local como la sincronización manual por URL muestran `ImportReviewDialog` (*Resumen de sincronización*), permitiendo elegir entre `MERGE_KEEP_PERSONAL`, `REPLACE_SCHEDULE_KEEP_PERSONAL` o `REPLACE_ALL_INCLUDING_PERSONAL`, además del interruptor `replaceCustomNamesAndDescriptions` para conservar o sobrescribir nombres y comentarios sin perder favoritos ni *Mi vivienda*.
 
 ---
 
@@ -195,7 +196,7 @@ La carpeta pública [`ConfCircuitos/`](../ConfCircuitos/) contiene la configurac
 
 ### Versionado único (`version.properties`)
 `version.properties` centraliza el versionado diario `YYYY.MM.DD.N`:
-- Formato compacto `versionCode = (YY * 1_000_000) + (MM * 10_000) + (DD * 100) + N` (por ejemplo `2026.12.03.2` → `26120302`).
+- Formato compacto `versionCode = (YY * 1_000_000) + (MM * 10_000) + (DD * 100) + N` (por ejemplo `2026.12.06.1` → `26120601`).
 
 `app/build.gradle.kts` lee directamente `version.properties` como fuente predeterminada (con validación estricta de fecha real de calendario `LocalDate` y `APP_VERSION_BUILD` en `1..99`, fallando si falta o es inválido) y acepta sobrescritura validada mediante `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId` (manteniendo `com.aistudio.luzisla.ijvapp` como predeterminado de desarrollo local y exigiendo `com.threeare.luzisla` en Releases oficiales).
 

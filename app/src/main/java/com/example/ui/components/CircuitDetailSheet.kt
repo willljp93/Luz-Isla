@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,6 +57,10 @@ import com.example.domain.model.ScheduledState
 import com.example.domain.model.TimelineSegment
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalElectricStatusColors
+import com.example.ui.theme.LuzIslaExpressiveShapes
+import com.example.ui.theme.asTabularNumeric
+import com.example.ui.theme.expressiveHairlineBorder
+import com.example.ui.theme.expressivePressScale
 import java.time.Instant
 import java.time.ZoneId
 
@@ -144,6 +149,8 @@ fun CircuitDetailBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.testTag("circuit_detail_sheet")
     ) {
         Column(
@@ -199,9 +206,14 @@ fun CircuitDetailBottomSheet(
                         )
                     }
                 }
+                val homeBtnInteraction = remember { MutableInteractionSource() }
                 IconButton(
                     onClick = { onSetPrimaryHome(circuit.code) },
-                    modifier = Modifier.testTag("detail_primary_home_button")
+                    interactionSource = homeBtnInteraction,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .expressivePressScale(homeBtnInteraction)
+                        .testTag("detail_primary_home_button")
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Home,
@@ -209,9 +221,14 @@ fun CircuitDetailBottomSheet(
                         tint = if (circuit.isPrimaryHome) statusColors.favorite else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                val favBtnInteraction = remember { MutableInteractionSource() }
                 IconButton(
                     onClick = { onToggleFavorite(circuit.code) },
-                    modifier = Modifier.testTag("detail_favorite_button")
+                    interactionSource = favBtnInteraction,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .expressivePressScale(favBtnInteraction)
+                        .testTag("detail_favorite_button")
                 ) {
                     Icon(
                         imageVector = if (circuit.isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
@@ -243,7 +260,8 @@ fun CircuitDetailBottomSheet(
 
             Surface(
                 color = container,
-                shape = RoundedCornerShape(18.dp),
+                shape = MaterialTheme.shapes.large,
+                border = expressiveHairlineBorder(color = accent, alpha = 0.25f),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -251,8 +269,8 @@ fun CircuitDetailBottomSheet(
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .size(40.dp)
+                                .clip(LuzIslaExpressiveShapes.SquircleShape)
                                 .background(accent)
                         ) {
                             Icon(statusIcon, contentDescription = statusLabel, tint = Color.White)
@@ -284,7 +302,7 @@ fun CircuitDetailBottomSheet(
                                 Text("Inicio", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
                                     ScheduleEngine.formatTime(evaluation.currentIntervalStartMillis, use24h, zoneId),
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.titleMedium.asTabularNumeric(),
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -292,7 +310,7 @@ fun CircuitDetailBottomSheet(
                                 Text("Finalización", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
                                     ScheduleEngine.formatTime(evaluation.currentIntervalEndMillis, use24h, zoneId),
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.titleMedium.asTabularNumeric(),
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -303,7 +321,7 @@ fun CircuitDetailBottomSheet(
                         val remainingPrefix = if (evaluation.state == ScheduledState.SERVICE_SCHEDULED) "Quedan" else "Faltan"
                         Text(
                             text = "$remainingPrefix ${ScheduleEngine.formatDurationHms(evaluation.remainingMillis)}",
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleMedium.asTabularNumeric(),
                             fontFamily = JetBrainsMonoFontFamily,
                             color = accent,
                             fontWeight = FontWeight.Bold
@@ -320,7 +338,7 @@ fun CircuitDetailBottomSheet(
                     }
                     Text(
                         text = "Próximo servicio: $nextServiceText",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.asTabularNumeric(),
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -442,13 +460,13 @@ fun CircuitDetailBottomSheet(
                     ) {
                         Text(
                             text = ScheduleEngine.formatDateEs(date),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.asTabularNumeric(),
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.weight(0.45f)
                         )
                         Text(
                             text = summary,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.asTabularNumeric(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(0.55f)
                         )
@@ -460,22 +478,28 @@ fun CircuitDetailBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                val calInteraction = remember { MutableInteractionSource() }
                 OutlinedButton(
                     onClick = { onOpenInCalendar(circuit.code) },
+                    interactionSource = calInteraction,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                     modifier = Modifier
                         .weight(1f)
+                        .expressivePressScale(calInteraction)
                         .testTag("detail_calendar_button")
                 ) {
                     Icon(Icons.Filled.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(5.dp))
                     Text("Calendario", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
+                val shareInteraction = remember { MutableInteractionSource() }
                 Button(
                     onClick = { onShareText(evaluation) },
+                    interactionSource = shareInteraction,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                     modifier = Modifier
                         .weight(1f)
+                        .expressivePressScale(shareInteraction)
                         .testTag("detail_share_button")
                 ) {
                     Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))

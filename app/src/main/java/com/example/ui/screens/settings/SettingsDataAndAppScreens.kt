@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.CloudDone
@@ -103,6 +104,7 @@ import com.example.notifications.ScheduleNotificationManager
 import com.example.sync.AppUpdateService
 import com.example.sync.ChangelogHistorySource
 import com.example.sync.HttpsSyncManager
+import com.example.ui.components.ExpressiveMenuTokens
 import com.example.sync.UpdateChannelStatus
 import com.example.ui.components.IslaEmblemBadge
 import com.example.ui.components.PreferenceGroupCard
@@ -126,6 +128,7 @@ fun LazyListScope.dataSyncDetailItems(
     onAutoSyncChange: (Boolean) -> Unit,
     syncIntervalHours: Int,
     onSyncIntervalChange: (Int) -> Unit,
+    onReplaceNamesAndDescriptionsChange: (Boolean) -> Unit,
     onSaveSyncSettings: () -> Unit,
     onTriggerManualSync: () -> Unit,
     onSetAutoSolarSync: (Boolean) -> Unit,
@@ -352,6 +355,21 @@ fun LazyListScope.dataSyncDetailItems(
 
                 PreferenceInsetDivider()
 
+                PreferenceSwitchRow(
+                    title = "Reemplazar nombres y descripciones personalizadas",
+                    subtitle = if (p.replaceCustomNamesAndDescriptionsOnSync) {
+                        "Sustituye tus nombres y descripciones por las predeterminadas de la URL (conserva favoritos)"
+                    } else {
+                        "Conserva tus nombres, descripciones y favoritos locales al sincronizar"
+                    },
+                    icon = Icons.Outlined.Edit,
+                    checked = p.replaceCustomNamesAndDescriptionsOnSync,
+                    onCheckedChange = onReplaceNamesAndDescriptionsChange,
+                    modifier = Modifier.testTag("sync_replace_names_descriptions_switch")
+                )
+
+                PreferenceInsetDivider()
+
                 Column(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.padding(16.dp)
@@ -374,6 +392,7 @@ fun LazyListScope.dataSyncDetailItems(
                             onValueChange = {},
                             readOnly = true,
                             singleLine = true,
+                            shape = ExpressiveMenuTokens.AnchorShape,
                             label = { Text("Frecuencia de sincronización") },
                             leadingIcon = {
                                 Icon(
@@ -393,21 +412,49 @@ fun LazyListScope.dataSyncDetailItems(
                         )
                         ExposedDropdownMenu(
                             expanded = intervalExpanded,
-                            onDismissRequest = { intervalExpanded = false }
+                            onDismissRequest = { intervalExpanded = false },
+                            shape = ExpressiveMenuTokens.MenuShape,
+                            containerColor = ExpressiveMenuTokens.containerColor(),
+                            tonalElevation = ExpressiveMenuTokens.TonalElevation,
+                            shadowElevation = ExpressiveMenuTokens.ShadowElevation,
+                            border = ExpressiveMenuTokens.border()
                         ) {
                             intervalOptions.forEach { (hrs, label, icon) ->
+                                val isSelected = hrs == syncIntervalHours
                                 DropdownMenuItem(
-                                    text = { Text(label) },
+                                    text = {
+                                        Text(
+                                            text = label,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    },
                                     leadingIcon = {
-                                        Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = null,
+                                            tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    trailingIcon = if (isSelected) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Filled.Check,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    } else {
+                                        null
                                     },
                                     onClick = {
                                         onSyncIntervalChange(hrs)
                                         intervalExpanded = false
                                     },
-                                    modifier = Modifier.testTag(
-                                        if (hrs == 0) "sync_interval_app_open" else "sync_interval_${hrs}h"
-                                    )
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag(if (hrs == 0) "sync_interval_app_open" else "sync_interval_${hrs}h")
                                 )
                             }
                         }
@@ -922,6 +969,7 @@ fun LazyListScope.notificationsDetailItems(
                             onValueChange = {},
                             readOnly = true,
                             singleLine = true,
+                            shape = ExpressiveMenuTokens.AnchorShape,
                             label = { Text("Anticipación del aviso") },
                             leadingIcon = {
                                 Icon(Icons.Filled.Timer, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -937,19 +985,49 @@ fun LazyListScope.notificationsDetailItems(
                         )
                         ExposedDropdownMenu(
                             expanded = leadExpanded,
-                            onDismissRequest = { leadExpanded = false }
+                            onDismissRequest = { leadExpanded = false },
+                            shape = ExpressiveMenuTokens.MenuShape,
+                            containerColor = ExpressiveMenuTokens.containerColor(),
+                            tonalElevation = ExpressiveMenuTokens.TonalElevation,
+                            shadowElevation = ExpressiveMenuTokens.ShadowElevation,
+                            border = ExpressiveMenuTokens.border()
                         ) {
                             leadOptions.forEach { (mins, label) ->
+                                val isSelected = mins == p.notifyLeadMinutes
                                 DropdownMenuItem(
-                                    text = { Text(label) },
+                                    text = {
+                                        Text(
+                                            text = label,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    },
                                     leadingIcon = {
-                                        Icon(Icons.Filled.Timer, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Icon(
+                                            imageVector = Icons.Filled.Timer,
+                                            contentDescription = null,
+                                            tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    trailingIcon = if (isSelected) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Filled.Check,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    } else {
+                                        null
                                     },
                                     onClick = {
                                         ensurePermAndSave(lead = mins)
                                         leadExpanded = false
                                     },
-                                    modifier = Modifier.testTag("settings_notify_lead_$mins")
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("settings_notify_lead_$mins")
                                 )
                             }
                         }
@@ -1150,6 +1228,7 @@ fun LazyListScope.updatesDetailItems(
                                 onValueChange = {},
                                 readOnly = true,
                                 singleLine = true,
+                                shape = ExpressiveMenuTokens.AnchorShape,
                                 label = { Text("Comprobar automáticamente") },
                                 leadingIcon = {
                                     Icon(
@@ -1169,19 +1248,49 @@ fun LazyListScope.updatesDetailItems(
                             )
                             ExposedDropdownMenu(
                                 expanded = updateIntervalExpanded,
-                                onDismissRequest = { updateIntervalExpanded = false }
+                                onDismissRequest = { updateIntervalExpanded = false },
+                                shape = ExpressiveMenuTokens.MenuShape,
+                                containerColor = ExpressiveMenuTokens.containerColor(),
+                                tonalElevation = ExpressiveMenuTokens.TonalElevation,
+                                shadowElevation = ExpressiveMenuTokens.ShadowElevation,
+                                border = ExpressiveMenuTokens.border()
                             ) {
                                 updateIntervalOptions.forEach { (hrs, label, icon) ->
+                                    val isSelected = hrs == p.updateCheckIntervalHours
                                     DropdownMenuItem(
-                                        text = { Text(label) },
+                                        text = {
+                                            Text(
+                                                text = label,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                            )
+                                        },
                                         leadingIcon = {
-                                            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Icon(
+                                                imageVector = icon,
+                                                contentDescription = null,
+                                                tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        trailingIcon = if (isSelected) {
+                                            {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Check,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        } else {
+                                            null
                                         },
                                         onClick = {
                                             onSetUpdateCheckInterval(hrs)
                                             updateIntervalExpanded = false
                                         },
-                                        modifier = Modifier.testTag("settings_updates_interval_${hrs}h")
+                                        modifier = Modifier
+                                            .defaultMinSize(minHeight = 48.dp)
+                                            .testTag("settings_updates_interval_${hrs}h")
                                     )
                                 }
                             }

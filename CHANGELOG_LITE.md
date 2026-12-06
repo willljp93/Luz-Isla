@@ -2,6 +2,9 @@
 
 <!-- Archivo generado automáticamente desde CHANGELOG.md. No editar manualmente. -->
 
+## [2026.12.06.1] - 2026-12-06
+Rediseño integral a Material 3 Expressive, grupos rotativos por ciclo y sincronización por URL mejorada.
+
 ## [2026.12.03.2] - 2026-12-03
 Corrección de carga de widgets, ajuste automático de texto y tamaño y nuevo widget de Todos los favoritos.
 

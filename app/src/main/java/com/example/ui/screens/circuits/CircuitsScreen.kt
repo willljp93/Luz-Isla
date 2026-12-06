@@ -8,6 +8,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.GroupWork
@@ -50,13 +52,13 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.LockClock
 import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -68,7 +70,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -76,6 +77,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -106,12 +108,20 @@ import com.example.domain.model.ScheduleType
 import com.example.ui.components.AdaptiveScreenHeader
 import com.example.ui.components.AllFavoritesSegmentedSwitch
 import com.example.ui.components.CompactSearchBar
+import com.example.ui.components.ExpressiveDialogActionsRow
+import com.example.ui.components.ExpressiveDialogShell
+import com.example.ui.components.ExpressiveMenuTokens
+import com.example.ui.components.ExpressiveSnackbarHost
 import com.example.ui.components.ScreenLoadingCard
 import com.example.ui.components.SingleLineScrollableRow
 import com.example.ui.components.StateNoticeCard
 import com.example.ui.components.UnifiedCompactPill
 import com.example.ui.theme.LocalBottomOverlayPadding
 import com.example.ui.theme.LocalElectricStatusColors
+import com.example.ui.theme.LocalExpressiveMotionEnabled
+import com.example.ui.theme.LuzIslaExpressiveShapes
+import com.example.ui.theme.LuzIslaMotion
+import com.example.ui.theme.expressivePressScale
 import java.time.LocalDate
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
@@ -122,6 +132,7 @@ fun CircuitsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val statusColors = LocalElectricStatusColors.current
+    val motionEnabled = LocalExpressiveMotionEnabled.current
     val snackbarHostState = remember { SnackbarHostState() }
 
     var editingCircuit by remember { mutableStateOf<Pair<Boolean, Circuit?>?>(null) }
@@ -151,7 +162,7 @@ fun CircuitsScreen(
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = {
-            SnackbarHost(
+            ExpressiveSnackbarHost(
                 hostState = snackbarHostState,
                 modifier = Modifier.padding(bottom = bottomOverlayPadding)
             )
@@ -167,6 +178,7 @@ fun CircuitsScreen(
                     ProgrammingSubTab.RELATIONS -> "Agregar relación"
                 }
             }
+            val fabInteraction = remember { MutableInteractionSource() }
             FloatingActionButton(
                 onClick = {
                     when (state.primaryTab) {
@@ -180,8 +192,11 @@ fun CircuitsScreen(
                         }
                     }
                 },
+                shape = LuzIslaExpressiveShapes.SquircleShape,
+                interactionSource = fabInteraction,
                 modifier = Modifier
                     .padding(bottom = bottomOverlayPadding)
+                    .expressivePressScale(fabInteraction, pressedScale = 0.93f)
                     .testTag("admin_add_fab")
             ) {
                 Icon(Icons.Filled.Add, contentDescription = fabLabel)
@@ -341,8 +356,10 @@ fun CircuitsScreen(
                                 }
                                 AnimatedVisibility(
                                     visible = infoVisible,
-                                    enter = fadeIn() + expandVertically(),
-                                    exit = fadeOut() + shrinkVertically()
+                                    enter = fadeIn(LuzIslaMotion.effectTween(motionEnabled)) +
+                                        expandVertically(LuzIslaMotion.spatialSpring(motionEnabled)),
+                                    exit = fadeOut(LuzIslaMotion.effectTween(motionEnabled, 160)) +
+                                        shrinkVertically(LuzIslaMotion.snappySpring(motionEnabled))
                                 ) {
                                     Box(modifier = Modifier.padding(top = 8.dp)) {
                                         ProgrammingCategoryInfoCard(
@@ -492,12 +509,17 @@ fun CircuitsScreen(
                                                 .weight(1f)
                                                 .padding(start = 4.dp)
                                         )
+                                        val sortInteraction = remember { MutableInteractionSource() }
                                         Box(
                                             contentAlignment = Alignment.Center,
                                             modifier = Modifier
                                                 .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                                .expressivePressScale(sortInteraction, pressedScale = 0.95f)
                                                 .clip(RoundedCornerShape(10.dp))
-                                                .clickable { sortMenuExpanded = true }
+                                                .clickable(
+                                                    interactionSource = sortInteraction,
+                                                    indication = ripple()
+                                                ) { sortMenuExpanded = true }
                                                 .testTag("circuits_sort_button")
                                         ) {
                                             val isDefaultSort = state.sortMode == CircuitSortMode.CODE
@@ -561,11 +583,30 @@ fun CircuitsScreen(
                                             }
                                             DropdownMenu(
                                                 expanded = sortMenuExpanded,
-                                                onDismissRequest = { sortMenuExpanded = false }
+                                                onDismissRequest = { sortMenuExpanded = false },
+                                                shape = ExpressiveMenuTokens.MenuShape,
+                                                containerColor = ExpressiveMenuTokens.containerColor(),
+                                                tonalElevation = ExpressiveMenuTokens.TonalElevation,
+                                                shadowElevation = ExpressiveMenuTokens.ShadowElevation,
+                                                border = ExpressiveMenuTokens.border()
                                             ) {
                                                 CircuitSortMode.entries.forEach { mode ->
                                                     val isSelected = state.sortMode == mode
+                                                    val modeIcon = when (mode) {
+                                                        CircuitSortMode.CODE -> Icons.Filled.Bolt
+                                                        CircuitSortMode.MANUAL -> Icons.Filled.Tune
+                                                        CircuitSortMode.NAME -> Icons.Filled.SortByAlpha
+                                                        CircuitSortMode.MODALITY -> Icons.Filled.Autorenew
+                                                    }
                                                     DropdownMenuItem(
+                                                        leadingIcon = {
+                                                            Icon(
+                                                                imageVector = modeIcon,
+                                                                contentDescription = null,
+                                                                tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                modifier = Modifier.size(18.dp)
+                                                            )
+                                                        },
                                                         text = {
                                                             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                                                 Text(
@@ -589,7 +630,7 @@ fun CircuitsScreen(
                                                                     tint = MaterialTheme.colorScheme.primary,
                                                                     modifier = Modifier.size(16.dp)
                                                                 )
-                                                             }
+                                                            }
                                                         } else {
                                                             null
                                                         },
@@ -597,7 +638,9 @@ fun CircuitsScreen(
                                                             viewModel.setSortMode(mode)
                                                             sortMenuExpanded = false
                                                         },
-                                                        modifier = Modifier.testTag("circuits_sort_option_${mode.name.lowercase()}")
+                                                        modifier = Modifier
+                                                            .defaultMinSize(minHeight = 48.dp)
+                                                            .testTag("circuits_sort_option_${mode.name.lowercase()}")
                                                     )
                                                 }
                                             }
@@ -1055,18 +1098,23 @@ fun CircuitsScreen(
             is PendingDeleteTarget.RelationTarget ->
                 "Eliminar relación" to "¿Deseas eliminar el vínculo ${target.relation.sourceCircuitCode} → ${target.relation.targetCircuitCode}?"
         }
-        AlertDialog(
-            onDismissRequest = { pendingDeleteTarget = null },
-            title = { Text(title) },
-            text = {
-                Text(
-                    text = message,
-                    modifier = Modifier.testTag("circuits_delete_confirm_dialog")
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
+        ExpressiveDialogShell(
+            title = title,
+            subtitle = "Confirmar eliminación",
+            icon = Icons.Filled.DeleteForever,
+            isDestructive = true,
+            dialogTag = "circuits_delete_confirm_dialog",
+            maxWidth = 440.dp,
+            onDismiss = { pendingDeleteTarget = null },
+            actions = {
+                ExpressiveDialogActionsRow(
+                    dismissLabel = "Cancelar",
+                    onDismiss = { pendingDeleteTarget = null },
+                    dismissTag = "circuits_delete_cancel_button",
+                    confirmLabel = "Eliminar",
+                    confirmTag = "circuits_delete_confirm_button",
+                    isDestructive = true,
+                    onConfirm = {
                         when (target) {
                             is PendingDeleteTarget.CircuitTarget -> viewModel.deleteCircuit(target.circuit.code)
                             is PendingDeleteTarget.CycleTarget -> viewModel.deleteCycle(target.cycle.id)
@@ -1076,21 +1124,16 @@ fun CircuitsScreen(
                             is PendingDeleteTarget.RelationTarget -> viewModel.deleteRelation(target.relation.id)
                         }
                         pendingDeleteTarget = null
-                    },
-                    modifier = Modifier.testTag("circuits_delete_confirm_button")
-                ) {
-                    Text("Eliminar", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { pendingDeleteTarget = null },
-                    modifier = Modifier.testTag("circuits_delete_cancel_button")
-                ) {
-                    Text("Cancelar")
-                }
+                    }
+                )
             }
-        )
+        ) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 

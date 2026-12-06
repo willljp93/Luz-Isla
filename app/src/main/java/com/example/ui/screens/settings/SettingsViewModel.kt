@@ -36,8 +36,10 @@ import com.example.sync.ReleaseHttpFetcher
 import com.example.sync.ShareHelper
 import com.example.sync.SolarSyncOutcome
 import com.example.sync.SunriseSunsetService
+import com.example.sync.SyncFetchResult
 import com.example.sync.SyncOutcome
 import com.example.sync.UpdateCheckResult
+import okhttp3.OkHttpClient
 import com.example.transfer.ConfigCodec
 import com.example.transfer.ConfigCodecException
 import com.example.transfer.DecodedConfigResult
@@ -63,9 +65,18 @@ data class ExportBundle(
     val configVersionName: String
 )
 
+enum class ImportOrigin {
+    FILE_OR_CODE,
+    URL_SYNC
+}
+
 data class PendingImportReview(
     val decoded: DecodedConfigResult,
-    val summary: ImportSummary
+    val summary: ImportSummary,
+    val origin: ImportOrigin = ImportOrigin.FILE_OR_CODE,
+    val remoteJsonHash: String = "",
+    val initialReplaceNamesAndDescriptions: Boolean = false,
+    val isSameAsRemote: Boolean = false
 )
 
 data class PendingModifiedImportWarning(
@@ -113,7 +124,8 @@ class SettingsViewModel(
     private val appContext: Context,
     private val repository: LuzIslaRepository,
     private val prefsRepo: UserPreferencesRepository,
-    changelogFetcher: ReleaseHttpFetcher = OkHttpReleaseFetcher()
+    changelogFetcher: ReleaseHttpFetcher = OkHttpReleaseFetcher(),
+    syncClient: OkHttpClient = HttpsSyncManager.defaultClient()
 ) : ViewModel() {
 
     private val isSyncing = MutableStateFlow(false)
@@ -125,7 +137,7 @@ class SettingsViewModel(
     private val pendingUpdateAvailable = MutableStateFlow<UpdateCheckResult.UpdateAvailable?>(null)
     private val feedbackMessage = MutableStateFlow<String?>(null)
 
-    private val syncManager = HttpsSyncManager(repository, prefsRepo, appContext = appContext)
+    private val syncManager = HttpsSyncManager(repository, prefsRepo, client = syncClient, appContext = appContext)
     private val solarSyncService = SunriseSunsetService(prefsRepo)
     private val appUpdateService = AppUpdateService(prefsRepo)
 
@@ -548,6 +560,12 @@ class SettingsViewModel(
         }
     }
 
+    fun setReplaceCustomNamesAndDescriptionsOnSync(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setReplaceCustomNamesAndDescriptionsOnSync(enabled)
+        }
+    }
+
     fun triggerManualSync(url: String) {
         val effectiveUrl = HttpsSyncManager.normalizeSyncUrl(url)
             .ifBlank { HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL }
@@ -555,19 +573,21 @@ class SettingsViewModel(
             isSyncing.value = true
             val currentPrefs = prefsRepo.getSnapshot()
             prefsRepo.setSyncConfig(effectiveUrl, currentPrefs.autoSyncEnabled, currentPrefs.syncIntervalHours)
-            val outcome = syncManager.syncFromUrl(effectiveUrl, forceApply = true)
+            val fetchResult = syncManager.fetchForReview(effectiveUrl)
             isSyncing.value = false
-            when (outcome) {
-                is SyncOutcome.Updated -> {
-                    val verLabel = outcome.versionName.ifBlank { outcome.version.toString() }
-                    feedbackMessage.value = "Configuración actualizada (v$verLabel): ${outcome.circuitCount} circuitos."
+            when (fetchResult) {
+                is SyncFetchResult.Ready -> {
+                    pendingImport.value = PendingImportReview(
+                        decoded = fetchResult.decoded,
+                        summary = ConfigCodec.buildSummary(fetchResult.decoded),
+                        origin = ImportOrigin.URL_SYNC,
+                        remoteJsonHash = fetchResult.bodyHash,
+                        initialReplaceNamesAndDescriptions = currentPrefs.replaceCustomNamesAndDescriptionsOnSync,
+                        isSameAsRemote = fetchResult.isAlreadyUpToDate
+                    )
                 }
-                is SyncOutcome.UpToDate -> {
-                    val verLabel = outcome.versionName.ifBlank { "v${outcome.version}" }
-                    feedbackMessage.value = "Ya cuentas con la última versión ($verLabel)."
-                }
-                is SyncOutcome.Failure -> {
-                    feedbackMessage.value = outcome.reason
+                is SyncFetchResult.Failure -> {
+                    feedbackMessage.value = fetchResult.reason
                 }
             }
         }
@@ -716,10 +736,29 @@ class SettingsViewModel(
         }
     }
 
-    fun confirmPendingImport(mode: ImportMergeMode, includePersonalFromIncoming: Boolean) {
+    fun confirmPendingImport(
+        mode: ImportMergeMode,
+        includePersonalFromIncoming: Boolean,
+        replaceNamesAndDescriptions: Boolean = false
+    ) {
         val review = pendingImport.value ?: return
         viewModelScope.launch {
             val prefs = prefsRepo.getSnapshot()
+            if (review.origin == ImportOrigin.URL_SYNC) {
+                val outcome = syncManager.applySyncedConfig(
+                    decoded = review.decoded,
+                    bodyHash = review.remoteJsonHash,
+                    mode = mode,
+                    includePersonalFromIncoming = includePersonalFromIncoming,
+                    replaceNamesAndDescriptions = replaceNamesAndDescriptions,
+                    prefsSnapshot = prefs
+                )
+                pendingImport.value = null
+                val verLabel = outcome.versionName.ifBlank { outcome.version.toString() }
+                feedbackMessage.value = "Configuración v$verLabel sincronizada (${outcome.circuitCount} circuitos)."
+                return@launch
+            }
+
             val currentSnapshot = repository.getCurrentSnapshot()
             val backupPayload = ConfigCodec.snapshotToPayload(
                 snapshot = currentSnapshot,
@@ -736,7 +775,8 @@ class SettingsViewModel(
             repository.applyImportedSnapshot(
                 incoming = review.decoded.snapshot,
                 mode = mode,
-                includePersonalFromIncoming = includePersonalFromIncoming
+                includePersonalFromIncoming = includePersonalFromIncoming,
+                replaceNamesAndDescriptions = replaceNamesAndDescriptions
             )
             val importedTs = ConfigCodec.parseGeneratedAtMillis(review.summary.generatedAtIso)
                 ?: System.currentTimeMillis()

@@ -98,8 +98,8 @@ La pestaña **Circuitos** mantiene fija su barra superior al hacer scroll y se d
 ### B. Programación
 Contiene 5 subsecciones:
 
-1. **Ciclos**: define la duración con servicio, la duración sin servicio, la fecha/hora de referencia y el orden de los grupos; el sistema calcula automáticamente el desfase de cada grupo.
-2. **Grupos**: crea o edita grupos rotativos, ajusta su fase o asigna varios circuitos a la vez.
+1. **Ciclos**: define la duración con servicio, la duración sin servicio, el estado **Ciclo activo**, la fecha/hora de inicio y el orden de los grupos; el sistema calcula automáticamente el desfase de cada grupo.
+2. **Grupos**: crea o edita grupos rotativos asignándolos directamente a un **ciclo rotativo** y eligiendo varios circuitos a la vez. Un circuito puede participar en distintos grupos si pertenecen a **ciclos diferentes**, bloqueando únicamente duplicados dentro del mismo ciclo.
 3. **Fijos**: reglas por días de la semana (`L M X J V S D`), hora de inicio/fin (incluyendo cruce de medianoche) y vigencia opcional por rango de fechas.
 4. **Excepciones**: anulaciones puntuales de **1 día** o por **rango de fechas (Desde / Hasta)** como un registro único, indicando si el circuito estará *Con servicio* o *Sin servicio* y el motivo.
 5. **Relaciones**: vincula un **circuito dependiente** con un **circuito referencia**. Existen 5 tipos:
@@ -118,11 +118,12 @@ Contiene 5 subsecciones:
 
 ## 6. Ajustes, Sincronización y Respaldos
 
-- **Panel de Ajustes**: organiza en diseño adaptable *Apariencia e interfaz*, *Zona horaria y formato*, *Sincronización*, *Importar, exportar y respaldos*, *Notificaciones*, *Actualizaciones y descargas* y *Acerca de Luz Isla*.
-- **Apariencia e interfaz**: tema Claro/Oscuro/Sistema, color dinámico (Android 12+), opción *Centrar línea de tiempo en la hora actual* (ventana ±12 h), selector de **etiquetas de horas cada 2 h / 3 h / 4 h**, animaciones eléctricas, barra inferior (*Automático* o *Píldora plegable*), estilo visual de los widgets (*Automático*, *Claro*, *Oscuro*, *Transparente*), ícono dinámico del lanzador y acceso para repetir el asistente inicial.
+- **Panel de Ajustes**: organiza en diseño adaptable Material 3 Expressive *Apariencia e interfaz*, *Zona horaria y formato*, *Sincronización*, *Importar, exportar y respaldos*, *Notificaciones*, *Actualizaciones y descargas* y *Acerca de Luz Isla*, con diálogos, selectores y menús unificados.
+- **Apariencia e interfaz**: tema Claro/Oscuro/Sistema, color dinámico (Android 12+), opción *Centrar línea de tiempo en la hora actual* (ventana ±12 h), selector de **etiquetas de horas cada 2 h / 3 h / 4 h**, animaciones eléctricas expresivas, barra inferior (*Automático* o *Píldora plegable*), estilo visual de los widgets (*Automático*, *Claro*, *Oscuro*, *Transparente*), ícono dinámico del lanzador y acceso para repetir el asistente inicial.
 - **Zona horaria y formato**: detección automática del sistema o selección manual (GMT / ciudades) y modo de reloj de **12 h (AM/PM)** o **24 h**.
 - **Sincronización** *(fuentes independientes de datos y ciclo solar)*:
-  - **Configuración JSON por HTTPS**: URL predeterminada `https://raw.githubusercontent.com/willljp93/Luz-Isla/main/ConfCircuitos/luz_isla_config.json` (convierte enlaces `github.com/.../blob/...` a `raw` y codifica espacios), frecuencia configurable (*Al abrir la app*, *Cada 1 h*, *Cada 24 h*), respaldo local automático previo y preservación de favoritos, *Mi vivienda*, nombres y comentarios.
+  - **Configuración JSON por HTTPS**: la fuente oficial se muestra de forma limpia como **«Dirección predeterminada»** sin exponer la URL de GitHub, con botones para **Personalizar** una URL alternativa (convierte enlaces `github.com/.../blob/...` a `raw` y codifica espacios) y **Usar dirección predeterminada** para restablecerla en un toque. Incluye frecuencia configurable (*Al abrir la app*, *Cada 1 h*, *Cada 24 h*) y respaldo local automático previo.
+  - **Resumen de sincronización**: al sincronizar manualmente por URL se abre el mismo diálogo de revisión que al importar JSON, permitiendo elegir entre *Combinar*, *Reemplazar solo configuración* o *Reemplazar todo* y marcar **«Reemplazar nombres y descripciones personalizadas»** sin afectar favoritos ni *Mi vivienda*.
   - **Horarios solares (Nueva Gerona)**: sincronización automática con caché diaria en `sunrisesunset.io` o ajuste manual de amanecer y atardecer.
 - **Importar, exportar y respaldos**: exporta archivos `.json` con versionado diario (`YYYY.MM.DD.N`) o códigos compactos `LUZ1-...` compartibles por WhatsApp o Telegram, e incluye **Restaurar respaldo anterior** para revertir el último cambio.
 - **Notificaciones**: menú desplegable de antelación (*Sin antelación*, *5 min*, *10 min*, *15 min*, *30 min* o *1 hora*), alcance (*Solo favoritos* o *Todos*), alertas de inicio, fin, próximo restablecimiento o nueva programación, e interruptor independiente **Notificaciones de nueva versión** para activar o silenciar todos los avisos de actualización.

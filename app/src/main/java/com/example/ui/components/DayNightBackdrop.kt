@@ -1,7 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +29,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.domain.engine.ScheduleEngine
 import com.example.domain.model.ThemeMode
+import com.example.ui.theme.LocalExpressiveMotionEnabled
+import com.example.ui.theme.LuzIslaMotion
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.abs
@@ -309,19 +311,20 @@ fun rememberHeroDayNightBrush(
         )
     }
 
+    val motionEnabled = LocalExpressiveMotionEnabled.current
     val startAnim by animateColorAsState(
         targetValue = palette.startColor,
-        animationSpec = tween(durationMillis = 850),
+        animationSpec = LuzIslaMotion.effectTween(motionEnabled, 850),
         label = "solar_hero_start"
     )
     val midAnim by animateColorAsState(
         targetValue = palette.midColor,
-        animationSpec = tween(durationMillis = 850),
+        animationSpec = LuzIslaMotion.effectTween(motionEnabled, 850),
         label = "solar_hero_mid"
     )
     val endAnim by animateColorAsState(
         targetValue = palette.endColor,
-        animationSpec = tween(durationMillis = 850),
+        animationSpec = LuzIslaMotion.effectTween(motionEnabled, 850),
         label = "solar_hero_end"
     )
 
@@ -353,9 +356,10 @@ fun DayNightAmbientScreenBrush(
             isDarkTheme = isDark
         )
     }
+    val motionEnabled = LocalExpressiveMotionEnabled.current
     val topTint by animateColorAsState(
         targetValue = palette.ambientTint,
-        animationSpec = tween(durationMillis = 850),
+        animationSpec = LuzIslaMotion.effectTween(motionEnabled, 850),
         label = "solar_ambient_top"
     )
     return Brush.verticalGradient(
@@ -412,8 +416,9 @@ fun DayNightChip(
     }
 
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(12.dp),
         color = Color.White.copy(alpha = 0.16f),
+        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.24f)),
         modifier = modifier
     ) {
         Row(

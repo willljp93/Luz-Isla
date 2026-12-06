@@ -1,7 +1,7 @@
 package com.example.ui.screens.calendar
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -9,6 +9,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +51,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -83,8 +85,14 @@ import com.example.ui.components.TimelineIntervalsSummaryList
 import com.example.ui.components.TimelineSegmentLegend
 import com.example.ui.components.UnifiedCompactPill
 import com.example.ui.screens.circuits.CircuitSelectorDialog
+import com.example.ui.theme.LocalAtmosphericBlurSupported
 import com.example.ui.theme.LocalBottomOverlayPadding
 import com.example.ui.theme.LocalElectricStatusColors
+import com.example.ui.theme.LocalExpressiveMotionEnabled
+import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.LuzIslaMotion
+import com.example.ui.theme.expressivePressScale
+import com.example.ui.theme.expressiveSurfaceOverlayColor
 import java.time.LocalDate
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
@@ -95,6 +103,9 @@ fun CalendarScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val statusColors = LocalElectricStatusColors.current
+    val motionEnabled = LocalExpressiveMotionEnabled.current
+    val isDark = LocalIsDarkTheme.current
+    val blurSupported = LocalAtmosphericBlurSupported.current
     val today = remember(state.nowMillis, state.zoneId) {
         java.time.Instant.ofEpochMilli(state.nowMillis).atZone(state.zoneId).toLocalDate()
     }
@@ -133,8 +144,12 @@ fun CalendarScreen(
 
             stickyHeader(key = "calendar_date_bar") {
                 Surface(
-                    color = MaterialTheme.colorScheme.background,
-                    tonalElevation = 1.dp,
+                    color = expressiveSurfaceOverlayColor(
+                        base = MaterialTheme.colorScheme.background,
+                        isDark = isDark,
+                        blurSupported = blurSupported
+                    ),
+                    tonalElevation = 2.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -146,17 +161,29 @@ fun CalendarScreen(
                                 .padding(vertical = 6.dp)
                         ) {
                             val isToday = state.selectedDate == today
+                            val todayInteraction = remember { MutableInteractionSource() }
+                            val todayBg by animateColorAsState(
+                                targetValue = if (isToday) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                                animationSpec = LuzIslaMotion.snappySpring(motionEnabled),
+                                label = "calendar_today_bg"
+                            )
+                            val todayBorder by animateColorAsState(
+                                targetValue = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                animationSpec = LuzIslaMotion.snappySpring(motionEnabled),
+                                label = "calendar_today_border"
+                            )
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                color = if (isToday) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                                ),
+                                color = todayBg,
+                                border = BorderStroke(1.dp, todayBorder),
                                 modifier = Modifier
                                     .defaultMinSize(minHeight = 48.dp)
+                                    .expressivePressScale(todayInteraction, pressedScale = 0.95f)
                                     .clip(RoundedCornerShape(14.dp))
-                                    .clickable { viewModel.selectDate(today) }
+                                    .clickable(
+                                        interactionSource = todayInteraction,
+                                        indication = ripple()
+                                    ) { viewModel.selectDate(today) }
                                     .testTag("calendar_today_button")
                             ) {
                                 Row(
@@ -205,7 +232,8 @@ fun CalendarScreen(
                                     AnimatedContent(
                                         targetState = state.selectedDate,
                                         transitionSpec = {
-                                            fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+                                            fadeIn(LuzIslaMotion.effectTween(motionEnabled, 180)) togetherWith
+                                                fadeOut(LuzIslaMotion.effectTween(motionEnabled, 140))
                                         },
                                         label = "calendar_date_title",
                                         modifier = Modifier.weight(1f)
@@ -624,7 +652,8 @@ fun CalendarScreen(
                                 AnimatedContent(
                                     targetState = state.selectedDate to selectedRow,
                                     transitionSpec = {
-                                        fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+                                        fadeIn(LuzIslaMotion.effectTween(motionEnabled, 180)) togetherWith
+                                            fadeOut(LuzIslaMotion.effectTween(motionEnabled, 140))
                                     },
                                     label = "calendar_day_detail"
                                 ) { (targetDate, dayRow) ->

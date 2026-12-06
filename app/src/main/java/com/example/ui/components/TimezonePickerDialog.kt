@@ -2,11 +2,13 @@ package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -23,14 +25,13 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Public
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,6 +48,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.domain.engine.ScheduleEngine
+import com.example.ui.theme.asTabularNumeric
+import com.example.ui.theme.expressiveHairlineBorder
+import com.example.ui.theme.expressivePressScale
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
@@ -163,393 +167,395 @@ fun TimezonePickerDialog(
         }
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = "Zona horaria",
-                maxLines = 1,
-                softWrap = false
+    ExpressiveDialogShell(
+        title = "Zona horaria",
+        subtitle = "Reloj y referencia de cálculos",
+        icon = Icons.Filled.Public,
+        dialogTag = "timezone_picker_dialog",
+        scrollableBody = false,
+        onDismiss = onDismiss,
+        actions = {
+            ExpressiveDialogActionsRow(
+                dismissLabel = "Cancelar",
+                onDismiss = onDismiss,
+                confirmLabel = "Aplicar ($pendingGmtLabel)",
+                confirmTag = "tz_dialog_apply_button",
+                onConfirm = { onSelect(pendingZoneId) }
             )
-        },
-        text = {
+        }
+    ) {
+        // Live detection + selected clock verification card
+        Surface(
+            shape = ExpressiveDialogTokens.SectionCardShape,
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
+            border = expressiveHairlineBorder(color = MaterialTheme.colorScheme.primary, alpha = 0.35f),
+            modifier = Modifier.fillMaxWidth()
+        ) {
             Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth()
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(12.dp)
             ) {
-                // Live detection + selected clock verification card
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.padding(10.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.PhoneAndroid,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "Dispositivo: ${ScheduleEngine.formatReadableZoneTitle(systemZone, nowInstant)}",
+                            style = MaterialTheme.typography.labelSmall.asTabularNumeric(),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (onUseSystemTimezone != null && !isUsingSystemTimezone) {
+                        val autoInteraction = remember { MutableInteractionSource() }
+                        TextButton(
+                            onClick = onUseSystemTimezone,
+                            interactionSource = autoInteraction,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .expressivePressScale(autoInteraction)
+                                .testTag("tz_use_system_button")
+                        ) {
+                            Text(
+                                text = "Usar auto",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = ScheduleEngine.formatZoneSummary(pendingZone, nowInstant),
+                            style = MaterialTheme.typography.labelLarge.asTabularNumeric(),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (!pendingCityHint.isNullOrBlank()) {
+                            Text(
+                                text = pendingCityHint,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surface
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth()
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.PhoneAndroid,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = "Dispositivo: ${ScheduleEngine.formatReadableZoneTitle(systemZone, nowInstant)}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            if (onUseSystemTimezone != null && !isUsingSystemTimezone) {
-                                TextButton(
-                                    onClick = onUseSystemTimezone,
-                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
-                                    modifier = Modifier.testTag("tz_use_system_button")
-                                ) {
-                                    Text(
-                                        text = "Usar auto",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
+                            Icon(
+                                imageVector = Icons.Filled.AccessTime,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = ScheduleEngine.formatTime(nowMillis, use24h, pendingZone),
+                                style = MaterialTheme.typography.labelLarge.asTabularNumeric(),
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
+                    }
+                }
+            }
+        }
 
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = ScheduleEngine.formatZoneSummary(pendingZone, nowInstant),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                if (!pendingCityHint.isNullOrBlank()) {
+        // Mode switch tabs: ordered GMT grid vs searchable real IANA catalog
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            FilterChip(
+                selected = activeTab == 0,
+                onClick = { activeTab = 0 },
+                leadingIcon = {
+                    Icon(Icons.Filled.Public, contentDescription = null, modifier = Modifier.size(16.dp))
+                },
+                label = {
+                    Text("GMT (-12 a +14)", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = 42.dp)
+                    .testTag("tz_tab_gmt")
+            )
+            FilterChip(
+                selected = activeTab == 1,
+                onClick = { activeTab = 1 },
+                leadingIcon = {
+                    Icon(Icons.Filled.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp))
+                },
+                label = {
+                    Text("Zonas IANA", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                },
+                modifier = Modifier
+                    .weight(0.8f)
+                    .defaultMinSize(minHeight = 42.dp)
+                    .testTag("tz_tab_iana")
+            )
+        }
+
+        if (activeTab == 0) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 285.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                allHours.chunked(3).forEach { rowHours ->
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        rowHours.forEach { offsetHour ->
+                            val gmtLabel = ScheduleEngine.formatHourOffsetId(offsetHour)
+                            val preset = remember(offsetHour, nowInstant) {
+                                ScheduleEngine.representativePresetForOffset(offsetHour, nowInstant)
+                            }
+                            val cityShort = remember(preset) {
+                                preset.displayName
+                                    .substringBefore(" (")
+                                    .substringBefore(" /")
+                            }
+                            val isSelected = pendingHourOffset == offsetHour &&
+                                !pendingGmtLabel.contains(':')
+                            val isDeviceOffset = systemHourOffset == offsetHour &&
+                                !systemGmtLabel.contains(':')
+                            val cardInteraction = remember { MutableInteractionSource() }
+
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = when {
+                                    isSelected -> MaterialTheme.colorScheme.primaryContainer
+                                    isDeviceOffset -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
+                                    else -> MaterialTheme.colorScheme.surfaceContainerLow
+                                },
+                                border = BorderStroke(
+                                    width = if (isSelected || isDeviceOffset) 1.5.dp else 1.dp,
+                                    color = when {
+                                        isSelected -> MaterialTheme.colorScheme.primary
+                                        isDeviceOffset -> MaterialTheme.colorScheme.secondary
+                                        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                                    }
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .expressivePressScale(cardInteraction)
+                                    .clickable(
+                                        interactionSource = cardInteraction,
+                                        indication = ripple(bounded = true)
+                                    ) {
+                                        pendingZoneId = ScheduleEngine.representativeZoneIdForOffset(
+                                            offsetHour,
+                                            nowInstant
+                                        )
+                                    }
+                                    .testTag("tz_offset_${gmtLabel.lowercase()}")
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
+                                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = gmtLabel,
+                                            style = MaterialTheme.typography.labelMedium.asTabularNumeric(),
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                            color = if (isSelected) {
+                                                MaterialTheme.colorScheme.onPrimaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            },
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                        if (isDeviceOffset) {
+                                            Icon(
+                                                imageVector = Icons.Filled.PhoneAndroid,
+                                                contentDescription = "Zona del dispositivo",
+                                                tint = MaterialTheme.colorScheme.secondary,
+                                                modifier = Modifier.size(11.dp)
+                                            )
+                                        }
+                                    }
                                     Text(
-                                        text = pendingCityHint,
+                                        text = cityShort,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surface
-                            ) {
+                        }
+                    }
+                }
+            }
+        } else {
+            CompactSearchBar(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                placeholder = "Buscar país, ciudad o GMT…",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("tz_iana_search_input")
+            )
+
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 240.dp)
+            ) {
+                items(ianaEntries, key = { it.zoneId }) { entry ->
+                    val z = remember(entry.zoneId) { ScheduleEngine.parseManualZoneId(entry.zoneId) }
+                    val isSelected = pendingZone.id.equals(entry.zoneId, ignoreCase = true)
+                    val localTime = ScheduleEngine.formatTime(nowMillis, use24h, z)
+                    val rowInteraction = remember { MutableInteractionSource() }
+
+                    Surface(
+                        shape = ExpressiveDialogTokens.FieldShape,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        },
+                        border = BorderStroke(
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                            }
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 52.dp)
+                            .clip(ExpressiveDialogTokens.FieldShape)
+                            .expressivePressScale(rowInteraction, pressedScale = 0.985f)
+                            .clickable(
+                                interactionSource = rowInteraction,
+                                indication = ripple(bounded = true)
+                            ) { pendingZoneId = entry.zoneId }
+                            .testTag("tz_iana_${entry.zoneId}")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.AccessTime,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(14.dp)
-                                    )
                                     Text(
-                                        text = ScheduleEngine.formatTime(nowMillis, use24h, pendingZone),
+                                        text = entry.title,
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
                                         maxLines = 1,
-                                        softWrap = false
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
                                     )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Mode switch tabs: ordered GMT grid vs searchable real IANA catalog
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    FilterChip(
-                        selected = activeTab == 0,
-                        onClick = { activeTab = 0 },
-                        leadingIcon = {
-                            Icon(Icons.Filled.Public, contentDescription = null, modifier = Modifier.size(16.dp))
-                        },
-                        label = {
-                            Text("GMT (-12 a +14)", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("tz_tab_gmt")
-                    )
-                    FilterChip(
-                        selected = activeTab == 1,
-                        onClick = { activeTab = 1 },
-                        leadingIcon = {
-                            Icon(Icons.Filled.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp))
-                        },
-                        label = {
-                            Text("Zonas IANA", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                        },
-                        modifier = Modifier
-                            .weight(0.8f)
-                            .testTag("tz_tab_iana")
-                    )
-                }
-
-                if (activeTab == 0) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 285.dp)
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        allHours.chunked(3).forEach { rowHours ->
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                rowHours.forEach { offsetHour ->
-                                    val gmtLabel = ScheduleEngine.formatHourOffsetId(offsetHour)
-                                    val preset = remember(offsetHour, nowInstant) {
-                                        ScheduleEngine.representativePresetForOffset(offsetHour, nowInstant)
-                                    }
-                                    val cityShort = remember(preset) {
-                                        preset.displayName
-                                            .substringBefore(" (")
-                                            .substringBefore(" /")
-                                    }
-                                    val isSelected = pendingHourOffset == offsetHour &&
-                                        !pendingGmtLabel.contains(':')
-                                    val isDeviceOffset = systemHourOffset == offsetHour &&
-                                        !systemGmtLabel.contains(':')
-
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = when {
-                                            isSelected -> MaterialTheme.colorScheme.primaryContainer
-                                            isDeviceOffset -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
-                                            else -> MaterialTheme.colorScheme.surfaceContainer
-                                        },
-                                        border = BorderStroke(
-                                            width = if (isSelected || isDeviceOffset) 1.5.dp else 1.dp,
-                                            color = when {
-                                                isSelected -> MaterialTheme.colorScheme.primary
-                                                isDeviceOffset -> MaterialTheme.colorScheme.secondary
-                                                else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                                            }
-                                        ),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .clickable {
-                                                pendingZoneId = ScheduleEngine.representativeZoneIdForOffset(
-                                                    offsetHour,
-                                                    nowInstant
-                                                )
-                                            }
-                                            .testTag("tz_offset_${gmtLabel.lowercase()}")
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 7.dp),
-                                            verticalArrangement = Arrangement.spacedBy(1.dp)
+                                    if (entry.isSystemDefault) {
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = MaterialTheme.colorScheme.secondaryContainer
                                         ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                modifier = Modifier.fillMaxWidth()
-                                            ) {
-                                                Text(
-                                                    text = gmtLabel,
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                                    color = if (isSelected) {
-                                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                                    } else {
-                                                        MaterialTheme.colorScheme.onSurface
-                                                    },
-                                                    maxLines = 1,
-                                                    softWrap = false
-                                                )
-                                                if (isDeviceOffset) {
-                                                    Icon(
-                                                        imageVector = Icons.Filled.PhoneAndroid,
-                                                        contentDescription = "Zona del dispositivo",
-                                                        tint = MaterialTheme.colorScheme.secondary,
-                                                        modifier = Modifier.size(11.dp)
-                                                    )
-                                                }
-                                            }
                                             Text(
-                                                text = cityShort,
+                                                text = "Dispositivo",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = if (isSelected) {
-                                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                                },
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                                             )
                                         }
                                     }
                                 }
+                                Text(
+                                    text = entry.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                        }
-                    }
-                } else {
-                    CompactSearchBar(
-                        query = searchQuery,
-                        onQueryChange = { searchQuery = it },
-                        placeholder = "Buscar país, ciudad o GMT…",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("tz_iana_search_input")
-                    )
-
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 240.dp)
-                    ) {
-                        items(ianaEntries, key = { it.zoneId }) { entry ->
-                            val z = remember(entry.zoneId) { ScheduleEngine.parseManualZoneId(entry.zoneId) }
-                            val isSelected = pendingZone.id.equals(entry.zoneId, ignoreCase = true)
-                            val localTime = ScheduleEngine.formatTime(nowMillis, use24h, z)
-
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainer
-                                },
-                                border = BorderStroke(
-                                    width = if (isSelected) 1.5.dp else 1.dp,
-                                    color = if (isSelected) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
-                                    }
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { pendingZoneId = entry.zoneId }
-                                    .testTag("tz_iana_${entry.zoneId}")
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                        ) {
-                                            Text(
-                                                text = entry.title,
-                                                style = MaterialTheme.typography.labelLarge,
-                                                fontWeight = FontWeight.Bold,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f, fill = false)
-                                            )
-                                            if (entry.isSystemDefault) {
-                                                Surface(
-                                                    shape = RoundedCornerShape(6.dp),
-                                                    color = MaterialTheme.colorScheme.secondaryContainer
-                                                ) {
-                                                    Text(
-                                                        text = "Dispositivo",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        Text(
-                                            text = entry.subtitle,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Column(horizontalAlignment = Alignment.End) {
-                                        Text(
-                                            text = localTime,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                        Text(
-                                            text = entry.gmtLabel,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-                                    if (isSelected) {
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Icon(
-                                            imageVector = Icons.Filled.CheckCircle,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = localTime,
+                                    style = MaterialTheme.typography.labelMedium.asTabularNumeric(),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Text(
+                                    text = entry.gmtLabel,
+                                    style = MaterialTheme.typography.labelSmall.asTabularNumeric(),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                            if (isSelected) {
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Icon(
+                                    imageVector = Icons.Filled.CheckCircle,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
                             }
                         }
                     }
                 }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSelect(pendingZoneId) },
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                modifier = Modifier.testTag("tz_dialog_apply_button")
-            ) {
-                Text(
-                    text = "Aplicar ($pendingGmtLabel)",
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancelar", maxLines = 1, softWrap = false)
             }
         }
-    )
+    }
 }

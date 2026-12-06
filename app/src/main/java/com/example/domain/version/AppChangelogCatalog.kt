@@ -36,7 +36,7 @@ object AppCreditsInfo {
     const val PROJECT_NAME = "Luz Isla – Horarios Eléctricos"
     const val GITHUB_URL = "https://github.com/willljp93/Luz-Isla"
     const val TARGET_REGION = "Isla de la Juventud, Cuba"
-    const val TECH_SUMMARY = "Kotlin • Jetpack Compose Material 3 • Room • DataStore • Offline-first"
+    const val TECH_SUMMARY = "Kotlin • Jetpack Compose Material 3 Expressive • Room • DataStore • Offline-first"
 }
 
 object AppChangelogCatalog {
@@ -239,6 +239,35 @@ object AppChangelogCatalog {
 
     @Suppress("UNUSED_PARAMETER")
     fun bundledReleaseHistory(currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME): List<AppReleaseSummary> = listOf(
+        AppReleaseSummary(
+            version = "v2026.12.06.1",
+            dateLabel = "06/12/2026",
+            highlight = "Rediseño integral a Material 3 Expressive, grupos por ciclo y sincronización por URL",
+            categories = listOf(
+                ChangelogCategoryItems(
+                    category = ChangelogCategory.NUEVO,
+                    items = listOf(
+                        "Rediseño integral a Material 3 Expressive con física de resortes, escala táctil, insignias Squircle, tipografía modular y profundidad tonal.",
+                        "Diálogos, pop-ups, selectores, menús desplegables y snackbars unificados bajo componentes Material 3 Expressive con áreas táctiles de 48 dp.",
+                        "Membresía de grupos rotativos por ciclo (Room v7) que permite reutilizar circuitos en distintos ciclos rotativos sin duplicarlos dentro del mismo ciclo.",
+                        "Revisión unificada al sincronizar manualmente por URL con opción para reemplazar nombres y descripciones personalizadas manteniendo favoritos."
+                    )
+                ),
+                ChangelogCategoryItems(
+                    category = ChangelogCategory.MEJORADO,
+                    items = listOf(
+                        "Fuente comunitaria oficial presentada como Dirección predeterminada en Ajustes > Sincronización con restauración rápida en un toque.",
+                        "Actualización de Compose BOM 2026.06.01 y adaptabilidad en pantallas compactas y expandidas."
+                    )
+                ),
+                ChangelogCategoryItems(
+                    category = ChangelogCategory.ARREGLADO,
+                    items = listOf(
+                        "Prevención de recortes y solapamientos en diálogos compactos mediante disposición adaptable FlowRow y encabezados accesibles."
+                    )
+                )
+            )
+        ),
         AppReleaseSummary(
             version = "v2026.12.03.2",
             dateLabel = "03/12/2026",
@@ -488,6 +517,11 @@ object AppChangelogCatalog {
 
     @Suppress("UNUSED_PARAMETER")
     fun bundledLiteHistory(currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME): List<AppReleaseLiteSummary> = listOf(
+        AppReleaseLiteSummary(
+            version = "v2026.12.06.1",
+            dateLabel = "06/12/2026",
+            summary = "Rediseño integral a Material 3 Expressive, grupos rotativos por ciclo y sincronización por URL mejorada."
+        ),
         AppReleaseLiteSummary(
             version = "v2026.12.03.2",
             dateLabel = "03/12/2026",

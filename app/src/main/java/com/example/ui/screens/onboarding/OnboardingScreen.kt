@@ -1,9 +1,19 @@
 package com.example.ui.screens.onboarding
 
 import android.os.Build
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,7 +42,6 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.SettingsBrightness
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -44,6 +53,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,10 +63,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.domain.engine.ScheduleEngine
 import com.example.domain.model.ScheduledState
@@ -64,6 +77,13 @@ import com.example.domain.model.ThemeMode
 import com.example.domain.version.AppVersionConfig
 import com.example.ui.components.IslaEmblemBadge
 import com.example.ui.components.TimezonePickerDialog
+import com.example.ui.theme.LocalAtmosphericBlurSupported
+import com.example.ui.theme.LocalExpressiveMotionEnabled
+import com.example.ui.theme.LuzIslaExpressiveShapes
+import com.example.ui.theme.LuzIslaMotion
+import com.example.ui.theme.asTabularNumeric
+import com.example.ui.theme.expressiveAtmosphericBlur
+import com.example.ui.theme.expressivePressScale
 import java.time.ZoneId
 
 @Composable
@@ -87,6 +107,13 @@ fun OnboardingScreen(
     var showTzPicker by remember { mutableStateOf(false) }
 
     val nowMillis = remember { System.currentTimeMillis() }
+    val motionEnabled = LocalExpressiveMotionEnabled.current
+    val blurSupported = LocalAtmosphericBlurSupported.current
+    val animatedProgress by animateFloatAsState(
+        targetValue = (step + 1) / 3f,
+        animationSpec = LuzIslaMotion.snappySpring(motionEnabled),
+        label = "onboarding_progress"
+    )
 
     Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
         Box(
@@ -108,40 +135,75 @@ fun OnboardingScreen(
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        IslaEmblemBadge(
-                            state = ScheduledState.UNKNOWN,
-                            enableAnimation = false,
-                            size = 56.dp
-                        )
-                        Column {
-                            Text(
-                                text = "Bienvenido a Luz Isla",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        if (blurSupported) {
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .expressiveAtmosphericBlur(radius = 24.dp, enabled = true)
+                                    .background(
+                                        Brush.radialGradient(
+                                            colors = listOf(
+                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                                Color.Transparent
+                                            )
+                                        )
+                                    )
                             )
-                            Text(
-                                text = "Paso ${step + 1} de 3 • Configuración inicial • v${AppVersionConfig.APP_VERSION_NAME}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            IslaEmblemBadge(
+                                state = ScheduledState.UNKNOWN,
+                                enableAnimation = false,
+                                size = 56.dp
                             )
+                            Column {
+                                Text(
+                                    text = "Bienvenido a Luz Isla",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Paso ${step + 1} de 3 • Configuración inicial • v${AppVersionConfig.APP_VERSION_NAME}",
+                                    style = MaterialTheme.typography.bodySmall.asTabularNumeric(),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
 
                     LinearProgressIndicator(
-                        progress = { (step + 1) / 3f },
+                        progress = { animatedProgress },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(6.dp)
+                            .height(7.dp)
                             .clip(RoundedCornerShape(4.dp))
                     )
 
                     Spacer(modifier = Modifier.height(4.dp))
 
-                    when (step) {
+                    AnimatedContent(
+                        targetState = step,
+                        transitionSpec = {
+                            val forward = targetState > initialState
+                            (slideInHorizontally(
+                                LuzIslaMotion.spatialSpring(motionEnabled, visibilityThreshold = IntOffset.VisibilityThreshold)
+                            ) { width -> if (forward) width / 5 else -width / 5 } +
+                                fadeIn(LuzIslaMotion.effectTween(motionEnabled, 200)))
+                                .togetherWith(
+                                    slideOutHorizontally(
+                                        LuzIslaMotion.snappySpring(motionEnabled, visibilityThreshold = IntOffset.VisibilityThreshold)
+                                    ) { width -> if (forward) -width / 6 else width / 6 } +
+                                        fadeOut(LuzIslaMotion.effectTween(motionEnabled, 150))
+                                )
+                        },
+                        label = "onboarding_step_content"
+                    ) { activeStep ->
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            when (activeStep) {
                         0 -> {
                             Text(
                                 text = "1. Apariencia de la aplicación",
@@ -319,6 +381,8 @@ fun OnboardingScreen(
                             }
                         }
                     }
+                    }
+                    }
                 }
 
                 Row(
@@ -347,20 +411,28 @@ fun OnboardingScreen(
                     }
 
                     if (step < 2) {
+                        val nextInteraction = remember { MutableInteractionSource() }
                         Button(
                             onClick = { step++ },
+                            interactionSource = nextInteraction,
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                            modifier = Modifier.testTag("onboarding_next_button")
+                            modifier = Modifier
+                                .expressivePressScale(nextInteraction, pressedScale = 0.96f)
+                                .testTag("onboarding_next_button")
                         ) {
                             Text("Siguiente", maxLines = 1, softWrap = false)
                             Spacer(modifier = Modifier.width(6.dp))
                             Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
                         }
                     } else {
+                        val finishInteraction = remember { MutableInteractionSource() }
                         Button(
                             onClick = { onFinish(useSystemTz, manualTz, use24h) },
+                            interactionSource = finishInteraction,
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                            modifier = Modifier.testTag("onboarding_finish_button")
+                            modifier = Modifier
+                                .expressivePressScale(finishInteraction, pressedScale = 0.96f)
+                                .testTag("onboarding_finish_button")
                         ) {
                             Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
@@ -381,8 +453,8 @@ fun OnboardingScreen(
                 useSystemTz = true
                 showTzPicker = false
             },
-            onSelect = {
-                manualTz = it
+            onSelect = { zoneIdStr ->
+                manualTz = zoneIdStr
                 useSystemTz = false
                 showTzPicker = false
             },
@@ -399,28 +471,53 @@ private fun ThemeChoiceCard(
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val motionEnabled = LocalExpressiveMotionEnabled.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface,
+        animationSpec = LuzIslaMotion.snappySpring(motionEnabled),
+        label = "theme_choice_bg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+        animationSpec = LuzIslaMotion.snappySpring(motionEnabled),
+        label = "theme_choice_border"
+    )
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surface,
+        shape = MaterialTheme.shapes.medium,
+        color = bgColor,
         border = BorderStroke(
             width = if (selected) 2.dp else 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+            color = borderColor
         ),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
+            .expressivePressScale(interactionSource, pressedScale = 0.98f)
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
+                onClick = onClick
+            )
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(14.dp)
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp)
-            )
+            Surface(
+                shape = LuzIslaExpressiveShapes.SquircleShape,
+                color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.size(40.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)

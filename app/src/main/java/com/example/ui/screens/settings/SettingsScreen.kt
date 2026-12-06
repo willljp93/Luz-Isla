@@ -4,7 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,14 +37,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.domain.engine.ScheduleEngine
 import com.example.sync.HttpsSyncManager
 import com.example.sync.SunriseSunsetService
 import com.example.ui.components.AdaptiveScreenHeader
+import com.example.ui.components.ExpressiveSnackbarHost
 import com.example.ui.components.TimezonePickerDialog
 import com.example.ui.theme.LocalBottomOverlayPadding
+import com.example.ui.theme.LocalExpressiveMotionEnabled
+import com.example.ui.theme.LuzIslaMotion
 import kotlinx.coroutines.delay
 
 @Composable
@@ -131,7 +134,7 @@ fun SettingsScreen(
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = {
-            SnackbarHost(
+            ExpressiveSnackbarHost(
                 hostState = snackbarHostState,
                 modifier = Modifier.padding(bottom = bottomOverlayPadding)
             )
@@ -143,18 +146,32 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            val motionEnabled = LocalExpressiveMotionEnabled.current
             AnimatedContent(
                 targetState = selectedDestination,
                 transitionSpec = {
                     val forward = targetState != null && initialState == null
                     if (forward) {
-                        (slideInHorizontally(tween(210)) { it / 6 } + fadeIn(tween(190)))
-                            .togetherWith(slideOutHorizontally(tween(180)) { -it / 8 } + fadeOut(tween(140)))
+                        (slideInHorizontally(
+                            LuzIslaMotion.spatialSpring(motionEnabled, visibilityThreshold = IntOffset.VisibilityThreshold)
+                        ) { it / 6 } + fadeIn(LuzIslaMotion.effectTween(motionEnabled, 200)))
+                            .togetherWith(
+                                slideOutHorizontally(
+                                    LuzIslaMotion.snappySpring(motionEnabled, visibilityThreshold = IntOffset.VisibilityThreshold)
+                                ) { -it / 8 } + fadeOut(LuzIslaMotion.effectTween(motionEnabled, 150))
+                            )
                     } else if (targetState == null && initialState != null) {
-                        (slideInHorizontally(tween(210)) { -it / 6 } + fadeIn(tween(190)))
-                            .togetherWith(slideOutHorizontally(tween(180)) { it / 8 } + fadeOut(tween(140)))
+                        (slideInHorizontally(
+                            LuzIslaMotion.spatialSpring(motionEnabled, visibilityThreshold = IntOffset.VisibilityThreshold)
+                        ) { -it / 6 } + fadeIn(LuzIslaMotion.effectTween(motionEnabled, 200)))
+                            .togetherWith(
+                                slideOutHorizontally(
+                                    LuzIslaMotion.snappySpring(motionEnabled, visibilityThreshold = IntOffset.VisibilityThreshold)
+                                ) { it / 8 } + fadeOut(LuzIslaMotion.effectTween(motionEnabled, 150))
+                            )
                     } else {
-                        fadeIn(tween(180)) togetherWith fadeOut(tween(150))
+                        fadeIn(LuzIslaMotion.effectTween(motionEnabled, 180)) togetherWith
+                            fadeOut(LuzIslaMotion.effectTween(motionEnabled, 150))
                     }
                 },
                 label = "settings_hub_detail_transition",
@@ -264,6 +281,7 @@ fun SettingsScreen(
                                             }
                                             viewModel.saveSyncSettings(effectiveDraft, autoSyncEnabled, hrs)
                                         },
+                                        onReplaceNamesAndDescriptionsChange = viewModel::setReplaceCustomNamesAndDescriptionsOnSync,
                                         onSaveSyncSettings = {
                                             val normalizedDraft = HttpsSyncManager.normalizeSyncUrl(syncUrlInput)
                                                 .ifBlank { HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL }
@@ -375,8 +393,8 @@ fun SettingsScreen(
             review = review,
             use24h = p.use24HourFormat,
             zoneId = activeZone,
-            onConfirm = { mode, includePersonal ->
-                viewModel.confirmPendingImport(mode, includePersonal)
+            onConfirm = { mode, includePersonal, replaceNames ->
+                viewModel.confirmPendingImport(mode, includePersonal, replaceNames)
                 pasteCodeInput = ""
             },
             onDismiss = viewModel::dismissPendingImport

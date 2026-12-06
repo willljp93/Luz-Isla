@@ -1,7 +1,10 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,8 +22,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -29,6 +34,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.ui.theme.LuzIslaExpressiveShapes
+import com.example.ui.theme.expressiveHairlineBorder
+import com.example.ui.theme.expressivePressScale
 
 /**
  * Accessible status pill that always pairs a semantic icon with text and color.
@@ -43,7 +51,7 @@ fun StatusBadgePill(
     borderColor: Color? = null
 ) {
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(11.dp),
         color = containerColor,
         border = borderColor?.let { BorderStroke(1.dp, it) },
         modifier = modifier.semantics(mergeDescendants = true) {}
@@ -84,7 +92,7 @@ fun ScreenLoadingCard(
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = expressiveHairlineBorder(),
         modifier = modifier
             .fillMaxWidth()
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
@@ -94,11 +102,19 @@ fun ScreenLoadingCard(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 22.dp)
         ) {
-            CircularProgressIndicator(
-                strokeWidth = 3.dp,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(28.dp)
-            )
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(LuzIslaExpressiveShapes.SquircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f))
+            ) {
+                CircularProgressIndicator(
+                    strokeWidth = 3.dp,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = title,
@@ -149,12 +165,20 @@ fun StateNoticeCard(
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp, vertical = 24.dp)
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(36.dp)
-                )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(LuzIslaExpressiveShapes.SquircleShape)
+                        .background(iconTint.copy(alpha = 0.14f))
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(30.dp)
+                    )
+                }
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
@@ -168,10 +192,14 @@ fun StateNoticeCard(
                     textAlign = TextAlign.Center
                 )
                 if (actionLabel != null && onAction != null) {
+                    val actionInteraction = remember { MutableInteractionSource() }
                     FilledTonalButton(
                         onClick = onAction,
+                        interactionSource = actionInteraction,
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .expressivePressScale(actionInteraction)
                     ) {
                         Text(
                             text = actionLabel,
@@ -188,12 +216,20 @@ fun StateNoticeCard(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 14.dp)
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(22.dp)
-                )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(LuzIslaExpressiveShapes.SquircleShape)
+                        .background(iconTint.copy(alpha = 0.14f))
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -212,11 +248,15 @@ fun StateNoticeCard(
                     )
                 }
                 if (actionLabel != null && onAction != null) {
+                    val actionInteraction = remember { MutableInteractionSource() }
                     Spacer(modifier = Modifier.width(8.dp))
                     FilledTonalButton(
                         onClick = onAction,
+                        interactionSource = actionInteraction,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .expressivePressScale(actionInteraction)
                     ) {
                         Text(
                             text = actionLabel,

@@ -1,5 +1,6 @@
 package com.example.ui.screens.home
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -9,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -61,6 +63,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -93,14 +96,22 @@ import com.example.ui.components.CircuitDetailBottomSheet
 import com.example.ui.components.CompactSearchBar
 import com.example.ui.components.DayNightAmbientScreenBrush
 import com.example.ui.components.DayNightChip
+import com.example.ui.components.ExpressiveMenuTokens
 import com.example.ui.components.IslaEmblemBadge
 import com.example.ui.components.ScreenLoadingCard
 import com.example.ui.components.StateNoticeCard
 import com.example.ui.components.StatusBadgePill
 import com.example.ui.components.rememberHeroDayNightBrush
 import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.LocalAtmosphericBlurSupported
 import com.example.ui.theme.LocalBottomOverlayPadding
 import com.example.ui.theme.LocalElectricStatusColors
+import com.example.ui.theme.LocalExpressiveMotionEnabled
+import com.example.ui.theme.LuzIslaExpressiveShapes
+import com.example.ui.theme.LuzIslaMotion
+import com.example.ui.theme.asTabularNumeric
+import com.example.ui.theme.expressiveAtmosphericBlur
+import com.example.ui.theme.expressivePressScale
 import java.time.Instant
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -176,58 +187,75 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item(key = "hero_banner") {
+                val blurSupported = LocalAtmosphericBlurSupported.current
+                val isPrimaryService = state.primaryHomeState == ScheduledState.SERVICE_SCHEDULED
                 Surface(
-                    shape = MaterialTheme.shapes.large,
+                    shape = MaterialTheme.shapes.extraLarge,
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
                     modifier = Modifier.fillMaxWidth(),
-                    shadowElevation = 3.dp
+                    shadowElevation = 4.dp
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .background(heroBrush)
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                    Box(modifier = Modifier.background(heroBrush)) {
+                        if (blurSupported && isPrimaryService) {
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .expressiveAtmosphericBlur(radius = 28.dp, enabled = true)
+                                    .background(
+                                        Brush.radialGradient(
+                                            colors = listOf(
+                                                statusColors.service.copy(alpha = 0.18f),
+                                                Color.Transparent
+                                            )
+                                        )
+                                    )
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                IslaEmblemBadge(
-                                    state = state.primaryHomeState,
-                                    enableAnimation = state.enableElectricAnimations,
-                                    size = 44.dp
-                                )
-                                Text(
-                                    text = "Luz Isla",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.semantics { heading() }
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = ScheduleEngine.formatTime(state.nowMillis, state.use24h, state.zoneId),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                                Box {
-                                    IconButton(
-                                        onClick = { shareMenuExpanded = true },
-                                        modifier = Modifier.testTag("home_share_menu_button")
-                                    ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    IslaEmblemBadge(
+                                        state = state.primaryHomeState,
+                                        enableAnimation = state.enableElectricAnimations,
+                                        size = 44.dp
+                                    )
+                                    Text(
+                                        text = "Luz Isla",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.semantics { heading() }
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = ScheduleEngine.formatTime(state.nowMillis, state.use24h, state.zoneId),
+                                        style = MaterialTheme.typography.titleMedium.asTabularNumeric(),
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                    Box {
+                                        IconButton(
+                                            onClick = { shareMenuExpanded = true },
+                                            modifier = Modifier.testTag("home_share_menu_button")
+                                        ) {
                                         Icon(
                                             Icons.Filled.Share,
                                             contentDescription = "Compartir resumen",
@@ -236,43 +264,57 @@ fun HomeScreen(
                                     }
                                     DropdownMenu(
                                         expanded = shareMenuExpanded,
-                                        onDismissRequest = { shareMenuExpanded = false }
+                                        onDismissRequest = { shareMenuExpanded = false },
+                                        shape = ExpressiveMenuTokens.MenuShape,
+                                        containerColor = ExpressiveMenuTokens.containerColor(),
+                                        tonalElevation = ExpressiveMenuTokens.TonalElevation,
+                                        shadowElevation = ExpressiveMenuTokens.ShadowElevation,
+                                        border = ExpressiveMenuTokens.border()
                                     ) {
                                         DropdownMenuItem(
+                                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.ViewList, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                             text = { Text("Compartir todos hoy (texto)") },
                                             onClick = {
                                                 shareMenuExpanded = false
                                                 viewModel.shareSummaryText("ALL")
-                                            }
+                                            },
+                                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                                         )
                                         DropdownMenuItem(
+                                            leadingIcon = { Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                             text = { Text("Compartir favoritos (texto)") },
                                             onClick = {
                                                 shareMenuExpanded = false
                                                 viewModel.shareSummaryText("FAVORITES")
-                                            }
+                                            },
+                                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                                         )
                                         DropdownMenuItem(
+                                            leadingIcon = { Icon(Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                             text = { Text("Compartir con servicio (texto)") },
                                             onClick = {
                                                 shareMenuExpanded = false
                                                 viewModel.shareSummaryText("WITH_SERVICE")
-                                            }
+                                            },
+                                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                                         )
                                         DropdownMenuItem(
+                                            leadingIcon = { Icon(Icons.Filled.Schedule, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                             text = { Text("Compartir próximos horarios") },
                                             onClick = {
                                                 shareMenuExpanded = false
                                                 viewModel.shareSummaryText("UPCOMING")
-                                            }
+                                            },
+                                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                                         )
                                         DropdownMenuItem(
-                                            leadingIcon = { Icon(Icons.Filled.Image, contentDescription = null) },
+                                            leadingIcon = { Icon(Icons.Filled.Image, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                             text = { Text("Generar imagen resumen") },
                                             onClick = {
                                                 shareMenuExpanded = false
                                                 viewModel.shareSummaryImage()
-                                            }
+                                            },
+                                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                                         )
                                     }
                                 }
@@ -387,6 +429,7 @@ fun HomeScreen(
                             }
                         }
                     }
+                    }
                 }
             }
 
@@ -413,14 +456,18 @@ fun HomeScreen(
                                 .fillMaxWidth()
                                 .padding(horizontal = outerPadH, vertical = 6.dp)
                         ) {
+                            val viewModeInteraction = remember { MutableInteractionSource() }
                             Surface(
                                 shape = RoundedCornerShape(controlRadius),
                                 color = MaterialTheme.colorScheme.surfaceContainer,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier.size(controlHeight)
+                                modifier = Modifier
+                                    .size(controlHeight)
+                                    .expressivePressScale(viewModeInteraction, pressedScale = 0.94f)
                             ) {
                                 IconButton(
                                     onClick = viewModel::toggleCompactMode,
+                                    interactionSource = viewModeInteraction,
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .testTag("home_compact_toggle")
@@ -741,12 +788,27 @@ private fun SummaryCountPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val motionEnabled = LocalExpressiveMotionEnabled.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) Color.White.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.15f),
+        animationSpec = LuzIslaMotion.snappySpring(motionEnabled),
+        label = "summary_pill_bg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) Color.White.copy(alpha = 0.88f) else Color.White.copy(alpha = 0.14f),
+        animationSpec = LuzIslaMotion.snappySpring(motionEnabled),
+        label = "summary_pill_border"
+    )
     Surface(
         onClick = onClick,
-        color = if (selected) Color.White.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.15f),
-        border = if (selected) BorderStroke(1.5.dp, Color.White.copy(alpha = 0.85f)) else null,
-        shape = RoundedCornerShape(14.dp),
-        modifier = modifier.defaultMinSize(minHeight = 48.dp)
+        interactionSource = interactionSource,
+        color = bgColor,
+        border = BorderStroke(if (selected) 1.5.dp else 1.dp, borderColor),
+        shape = RoundedCornerShape(16.dp),
+        modifier = modifier
+            .defaultMinSize(minHeight = 48.dp)
+            .expressivePressScale(interactionSource, pressedScale = 0.95f)
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -765,7 +827,7 @@ private fun SummaryCountPill(
                 )
                 Text(
                     text = count.toString(),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLarge.asTabularNumeric(),
                     fontFamily = JetBrainsMonoFontFamily,
                     color = Color.White,
                     fontWeight = FontWeight.Bold
@@ -821,16 +883,20 @@ private fun RichCircuitCard(
         )
     }
 
-    val animatedBorderColor = when {
-        circuit.isPrimaryHome && eval.state == ScheduledState.SERVICE_SCHEDULED && enableAnimations ->
-            statusColors.service.copy(alpha = 0.50f + 0.50f * electricPulse)
-        circuit.isPrimaryHome -> statusColors.favorite
-        circuit.isFavorite && eval.state == ScheduledState.SERVICE_SCHEDULED && enableAnimations ->
-            accent.copy(alpha = 0.35f + 0.45f * electricPulse)
-        circuit.isFavorite -> accent.copy(alpha = 0.48f)
-        eval.state == ScheduledState.UNKNOWN -> MaterialTheme.colorScheme.outlineVariant
-        else -> accent.copy(alpha = 0.28f)
-    }
+    val animatedBorderColor by animateColorAsState(
+        targetValue = when {
+            circuit.isPrimaryHome && eval.state == ScheduledState.SERVICE_SCHEDULED && enableAnimations ->
+                statusColors.service.copy(alpha = 0.50f + 0.50f * electricPulse)
+            circuit.isPrimaryHome -> statusColors.favorite
+            circuit.isFavorite && eval.state == ScheduledState.SERVICE_SCHEDULED && enableAnimations ->
+                accent.copy(alpha = 0.35f + 0.45f * electricPulse)
+            circuit.isFavorite -> accent.copy(alpha = 0.48f)
+            eval.state == ScheduledState.UNKNOWN -> MaterialTheme.colorScheme.outlineVariant
+            else -> accent.copy(alpha = 0.28f)
+        },
+        animationSpec = LuzIslaMotion.effectTween(LocalExpressiveMotionEnabled.current && enableAnimations, 180),
+        label = "rich_card_border"
+    )
 
     val cardContainer = when {
         circuit.isPrimaryHome -> MaterialTheme.colorScheme.surfaceContainerLow
@@ -838,6 +904,7 @@ private fun RichCircuitCard(
         else -> MaterialTheme.colorScheme.surfaceContainerLowest
     }
 
+    val cardInteraction = remember { MutableInteractionSource() }
     Card(
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = cardContainer),
@@ -845,8 +912,14 @@ private fun RichCircuitCard(
         elevation = CardDefaults.cardElevation(defaultElevation = if (circuit.isPrimaryHome) 3.dp else if (isHighlighted) 2.dp else 1.dp),
         modifier = Modifier
             .fillMaxWidth()
+            .expressivePressScale(cardInteraction, pressedScale = 0.985f)
+            .clip(MaterialTheme.shapes.large)
             .testTag("circuit_card_${circuit.code}")
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = cardInteraction,
+                indication = ripple(),
+                onClick = onClick
+            )
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -969,7 +1042,7 @@ private fun RichCircuitCard(
                         )
                         Text(
                             text = "$remainingPrefix ${ScheduleEngine.formatDurationHms(eval.remainingMillis)}",
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelLarge.asTabularNumeric(),
                             fontFamily = JetBrainsMonoFontFamily,
                             color = accent,
                             fontWeight = FontWeight.Bold
@@ -1086,6 +1159,7 @@ private fun CompactCircuitRow(
         )
     }
 
+    val compactInteraction = remember { MutableInteractionSource() }
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = if (circuit.isPrimaryHome) {
@@ -1099,8 +1173,14 @@ private fun CompactCircuitRow(
         ),
         modifier = Modifier
             .fillMaxWidth()
+            .expressivePressScale(compactInteraction, pressedScale = 0.985f)
+            .clip(MaterialTheme.shapes.medium)
             .testTag("circuit_compact_${circuit.code}")
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = compactInteraction,
+                indication = ripple(),
+                onClick = onClick
+            )
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -1182,7 +1262,7 @@ private fun CompactCircuitRow(
                     if (eval.remainingMillis != null && eval.state != ScheduledState.UNKNOWN) {
                         Text(
                             text = ScheduleEngine.formatDurationHms(eval.remainingMillis),
-                            style = MaterialTheme.typography.labelMedium.copy(fontSize = subFontSize),
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = subFontSize).asTabularNumeric(),
                             fontFamily = JetBrainsMonoFontFamily,
                             color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.SemiBold,
@@ -1249,7 +1329,7 @@ private fun StatusEmblemIconBox(
     }
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = LuzIslaExpressiveShapes.SquircleShape,
         color = Color.Transparent,
         border = BorderStroke(if (enableAnimations && isService) 1.6.dp else 1.dp, borderColor),
         modifier = Modifier.size(boxSize)

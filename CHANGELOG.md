@@ -32,6 +32,26 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 
 ---
 
+## [2026.12.06.1] - 2026-12-06 (`Build 26120601`)
+
+### Resumen breve
+- Rediseño integral a Material 3 Expressive, grupos rotativos por ciclo y sincronización por URL mejorada.
+
+### Agregado
+- **Rediseño integral a Material 3 Expressive**: nuevo sistema visual centralizado con movimiento físico por resortes (`LuzIslaMotion`), escala táctil al pulsar (`expressivePressScale`), tipografía modular local (`Space Grotesk`, `Plus Jakarta Sans` y `JetBrains Mono` con numerales tabulares `tnum`), insignias `SquircleShape`, profundidad tonal (`surfaceContainer*`), barra inferior flotante (`ExpressiveFloatingBottomBar`) y desenfoque atmosférico compatible, respetando la escala de animaciones del sistema.
+- **Diálogos, pop-ups, menús y snackbars Material 3 Expressive**: unificación de toda la capa modal (`ExpressiveDialogShell`, `ExpressiveSnackbarHost`, `ExpressiveMenuTokens`) en diálogos de Ajustes, selector de zona horaria, selectores de fecha y hora, hoja de detalles, editores de circuitos/ciclos/grupos/reglas, alertas destructivas de confirmación y menús desplegables de *Inicio*, *Circuitos* y *Ajustes* con áreas táctiles mínimas de `48 dp`.
+- **Membresía de grupos rotativos por ciclo (`Cycle-scoped membership`)**: un mismo circuito puede pertenecer a grupos de **ciclos rotativos distintos** (bloqueando únicamente duplicados dentro del mismo ciclo), con selección directa del ciclo desde *Editar grupo*, evaluación por estado activo/fecha de inicio y migración no destructiva de Room a **versión 7** (`memberCodesCsv`).
+- **Revisión unificada al sincronizar por URL y control de nombres**: la sincronización manual por URL abre el diálogo **Resumen de sincronización** con verificación SHA-256, conteos detallados e interruptor **«Reemplazar nombres y descripciones personalizadas»** para elegir si conservar o restablecer nombres y comentarios sin perder favoritos ni *Mi vivienda*.
+
+### Cambiado
+- **Fuente oficial simplificada como «Dirección predeterminada»**: en *Ajustes → Sincronización*, la fuente comunitaria oficial se presenta como **Dirección predeterminada** sin exponer la URL cruda de GitHub, con botones dedicados para **Personalizar** o restaurar **Usar dirección predeterminada**.
+- **Actualización de base Compose y diseño adaptable**: actualización a Compose BOM `2026.06.01` y `graphics-shapes 1.1.0` con soporte fluido para pantallas compactas, medianas y expandidas.
+
+### Corregido
+- **Prevención de solapamientos y recortes en diálogos compactos**: adaptación automática con `FlowRow` para acciones de texto largo en alertas de integridad SHA-256, semántica de encabezados (`heading`) y contraste M3 Expressive en todos los modales y selectores.
+
+---
+
 ## [2026.12.03.2] - 2026-12-03 (`Build 26120302`)
 
 ### Resumen breve

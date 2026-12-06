@@ -581,4 +581,126 @@ class HttpsSyncManagerTest {
             harness.close()
         }
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `manual url sync opens summary review dialog before applying and honors replace names preference`() = runTest {
+        val testDispatcher = UnconfinedTestDispatcher(testScheduler)
+        Dispatchers.setMain(testDispatcher)
+        val harness = createHarness()
+        val vmStore = ViewModelStore()
+        var collectJob: kotlinx.coroutines.Job? = null
+        try {
+            val remoteSnapshot = ScheduleSnapshot(
+                circuits = listOf(
+                    Circuit(
+                        code = "A210",
+                        customName = "Nombre Predeterminado Remoto",
+                        comment = "Descripción Remota",
+                        groupId = "grp_remote",
+                        scheduleType = ScheduleType.ROTATING
+                    ),
+                    Circuit(
+                        code = "A888",
+                        customName = "Circuito Nuevo",
+                        comment = "Detalle Nuevo",
+                        groupId = "grp_remote",
+                        scheduleType = ScheduleType.ROTATING
+                    )
+                ),
+                groups = listOf(
+                    ScheduleGroup(
+                        id = "grp_remote",
+                        name = "G1 Remoto",
+                        referenceEpochMillis = 1_700_000_000_000L
+                    )
+                ),
+                fixedRules = emptyList(),
+                explicitForecasts = emptyList(),
+                manualExceptions = emptyList(),
+                relations = emptyList(),
+                cycles = emptyList()
+            )
+            val remotePayload = ConfigCodec.snapshotToPayload(
+                snapshot = remoteSnapshot,
+                configVersion = 26120602,
+                configVersionName = "2026.12.6.2",
+                includePersonalData = false,
+                sourceName = "GitHub Oficial",
+                nowIso = "2026-12-06T10:00:00Z"
+            )
+            val remoteJson = ConfigCodec.encodeToJson(remotePayload, pretty = true)
+            val client = buildClient { chain ->
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(remoteJson.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            val offlineChangelogFetcher = object : com.example.sync.ReleaseHttpFetcher {
+                override fun get(url: String): com.example.sync.ReleaseHttpResponse {
+                    throw IOException("Offline")
+                }
+            }
+
+            harness.prefsRepo.setReplaceCustomNamesAndDescriptionsOnSync(true)
+
+            val viewModel = ViewModelProvider(
+                vmStore,
+                object : ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+                        return SettingsViewModel(
+                            appContext = harness.context,
+                            repository = harness.repository,
+                            prefsRepo = harness.prefsRepo,
+                            changelogFetcher = offlineChangelogFetcher,
+                            syncClient = client
+                        ) as T
+                    }
+                }
+            )[SettingsViewModel::class.java]
+            collectJob = backgroundScope.launch(testDispatcher) {
+                viewModel.uiState.collect {}
+            }
+
+            viewModel.triggerManualSync("https://example.com/luz_isla_config.json")
+            val reviewState = viewModel.uiState.first { it.pendingImport != null }
+            val review = reviewState.pendingImport!!
+            assertEquals(com.example.ui.screens.settings.ImportOrigin.URL_SYNC, review.origin)
+            assertTrue(review.initialReplaceNamesAndDescriptions)
+            assertEquals(2, review.summary.circuitCount)
+
+            // No data mutated before confirmation
+            assertLocalDataPreserved(harness)
+
+            // Confirm replacing schedule & custom names/descriptions while preserving favorite + primaryHome
+            viewModel.confirmPendingImport(
+                mode = com.example.data.repository.ImportMergeMode.REPLACE_SCHEDULE_KEEP_PERSONAL,
+                includePersonalFromIncoming = false,
+                replaceNamesAndDescriptions = true
+            )
+            viewModel.uiState.first { it.pendingImport == null }
+
+            val snapAfter = harness.repository.getCurrentSnapshot()
+            assertEquals(setOf("A210", "A888"), snapAfter.circuits.map { it.code }.toSet())
+            val a210 = snapAfter.circuits.first { it.code == "A210" }
+            assertEquals("Nombre Predeterminado Remoto", a210.customName)
+            assertEquals("Descripción Remota", a210.comment)
+            assertTrue(a210.isFavorite)
+            assertTrue(a210.isPrimaryHome)
+
+            val prefsAfter = harness.prefsRepo.getSnapshot()
+            assertEquals(26120602, prefsAfter.lastRemoteConfigVersion)
+            assertEquals("2026.12.6.2", prefsAfter.lastRemoteConfigVersionName)
+            assertTrue(prefsAfter.lastRemoteJsonHash.isNotBlank())
+        } finally {
+            collectJob?.cancel()
+            vmStore.clear()
+            Dispatchers.resetMain()
+            harness.close()
+        }
+    }
 }

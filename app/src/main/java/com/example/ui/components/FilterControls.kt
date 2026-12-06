@@ -2,9 +2,9 @@ package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -24,8 +24,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,10 +42,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.LocalElectricStatusColors
+import com.example.ui.theme.LocalExpressiveMotionEnabled
+import com.example.ui.theme.LuzIslaMotion
+import com.example.ui.theme.expressiveHairlineBorder
+import com.example.ui.theme.expressivePressScale
 
 /**
  * Unified icon-only segmented switch for "Todos" (grid icon) vs "Favoritos" (yellow star icon).
- * Visually sleek while preserving >= 48dp accessible hit targets per segment.
+ * Uses M3 Expressive spring indicator motion while preserving exact visualHeight and >= 48dp hit targets.
  */
 @Composable
 fun AllFavoritesSegmentedSwitch(
@@ -63,12 +69,13 @@ fun AllFavoritesSegmentedSwitch(
     favoritesModifier: Modifier = Modifier
 ) {
     val statusColors = LocalElectricStatusColors.current
+    val motionEnabled = LocalExpressiveMotionEnabled.current
     val starYellow = statusColors.favoriteStar
     val hasActiveSegment = allSelected || favoritesSelected
 
     val thumbOffset by animateDpAsState(
         targetValue = if (favoritesSelected) segmentWidth else 0.dp,
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = LuzIslaMotion.snappySpring(motionEnabled),
         label = "all_fav_thumb_offset"
     )
     val thumbColor by animateColorAsState(
@@ -77,7 +84,7 @@ fun AllFavoritesSegmentedSwitch(
             allSelected -> MaterialTheme.colorScheme.primaryContainer
             else -> Color.Transparent
         },
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = LuzIslaMotion.effectTween(motionEnabled, 180),
         label = "all_fav_thumb_color"
     )
     val thumbBorder by animateColorAsState(
@@ -86,7 +93,7 @@ fun AllFavoritesSegmentedSwitch(
             allSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
             else -> Color.Transparent
         },
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = LuzIslaMotion.effectTween(motionEnabled, 180),
         label = "all_fav_thumb_border"
     )
 
@@ -95,6 +102,8 @@ fun AllFavoritesSegmentedSwitch(
     val touchHeight = visualHeight.coerceAtLeast(48.dp)
     val innerCornerRadius = (cornerRadius - 2.dp).coerceAtLeast(6.dp)
     val iconSize = if (visualHeight >= 44.dp) 18.dp else 16.dp
+    val allInteraction = remember { MutableInteractionSource() }
+    val favInteraction = remember { MutableInteractionSource() }
 
     Box(
         contentAlignment = Alignment.Center,
@@ -103,7 +112,7 @@ fun AllFavoritesSegmentedSwitch(
         Surface(
             shape = RoundedCornerShape(cornerRadius),
             color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            border = expressiveHairlineBorder(alpha = 0.8f),
             modifier = Modifier
                 .width(outerWidth)
                 .height(visualHeight)
@@ -137,7 +146,12 @@ fun AllFavoritesSegmentedSwitch(
                     .width(segmentWidth + 2.dp)
                     .height(touchHeight)
                     .clip(RoundedCornerShape(cornerRadius))
-                    .clickable(onClick = onSelectAll)
+                    .expressivePressScale(allInteraction, pressedScale = 0.93f)
+                    .clickable(
+                        interactionSource = allInteraction,
+                        indication = ripple(bounded = true),
+                        onClick = onSelectAll
+                    )
                     .semantics {
                         role = Role.Tab
                         selected = allSelected
@@ -161,7 +175,12 @@ fun AllFavoritesSegmentedSwitch(
                     .width(segmentWidth + 2.dp)
                     .height(touchHeight)
                     .clip(RoundedCornerShape(cornerRadius))
-                    .clickable(onClick = onSelectFavorites)
+                    .expressivePressScale(favInteraction, pressedScale = 0.93f)
+                    .clickable(
+                        interactionSource = favInteraction,
+                        indication = ripple(bounded = true),
+                        onClick = onSelectFavorites
+                    )
                     .semantics {
                         role = Role.Tab
                         selected = favoritesSelected
@@ -181,7 +200,7 @@ fun AllFavoritesSegmentedSwitch(
 
 /**
  * Shared compact pill button used across Calendar and Circuits filter / mode rows.
- * Renders a sleek visual pill centered inside a 48dp accessible touch box.
+ * Renders a sleek visual pill centered inside a 48dp accessible touch box with spring press feedback.
  */
 @Composable
 fun UnifiedCompactPill(
@@ -194,23 +213,38 @@ fun UnifiedCompactPill(
     selectedAccentColor: Color? = null,
     useBadgeIconCircle: Boolean = false
 ) {
-    val containerColor = if (selected) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainer
-    }
-    val borderColor = when {
-        selected && selectedAccentColor != null -> selectedAccentColor.copy(alpha = 0.7f)
-        selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-        else -> MaterialTheme.colorScheme.outlineVariant
-    }
+    val motionEnabled = LocalExpressiveMotionEnabled.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        animationSpec = LuzIslaMotion.effectTween(motionEnabled, 160),
+        label = "compact_pill_bg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            selected && selectedAccentColor != null -> selectedAccentColor.copy(alpha = 0.7f)
+            selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+            else -> MaterialTheme.colorScheme.outlineVariant
+        },
+        animationSpec = LuzIslaMotion.effectTween(motionEnabled, 160),
+        label = "compact_pill_border"
+    )
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
+            .clip(RoundedCornerShape(12.dp))
+            .expressivePressScale(interactionSource, pressedScale = 0.94f)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true),
+                onClick = onClick
+            )
             .semantics {
                 role = Role.Tab
                 this.selected = selected

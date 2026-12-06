@@ -1,6 +1,7 @@
 package com.example.ui.screens.circuits
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.Autorenew
@@ -35,6 +35,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -61,8 +62,11 @@ import com.example.ui.components.CompactDialogSelectorButton
 import com.example.ui.components.CompactDialogTextField
 import com.example.ui.components.CompactFormDialog
 import com.example.ui.components.DateSelectorField
+import com.example.ui.components.ExpressiveDialogTokens
 import com.example.ui.components.SingleLineScrollableRow
 import com.example.ui.components.TimeSelectorField
+import com.example.ui.theme.expressiveHairlineBorder
+import com.example.ui.theme.expressivePressScale
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -116,6 +120,8 @@ fun CircuitEditorDialog(
 
     CompactFormDialog(
         title = if (existing == null) "Nuevo circuito" else "Editar ${existing.code}",
+        subtitle = if (existing == null) "Alta en catálogo local" else "Propiedades y agrupación",
+        icon = Icons.Filled.Bolt,
         dialogTag = "circuit_editor_dialog",
         onDismiss = onDismiss,
         onConfirm = {
@@ -263,11 +269,14 @@ fun CircuitEditorDialog(
             if (it) isFavorite = true
         }
         if (existing != null && onRequestDelete != null) {
+            val deleteInteraction = remember { MutableInteractionSource() }
             OutlinedButton(
                 onClick = {
                     onDismiss()
                     onRequestDelete()
                 },
+                interactionSource = deleteInteraction,
+                shape = ExpressiveDialogTokens.FieldShape,
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = MaterialTheme.colorScheme.error
                 ),
@@ -276,6 +285,7 @@ fun CircuitEditorDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 48.dp)
+                    .expressivePressScale(deleteInteraction)
                     .testTag("circuit_editor_delete_button")
             ) {
                 Icon(
@@ -327,6 +337,8 @@ fun GroupEditorDialog(
 
     CompactFormDialog(
         title = if (existing == null) "Nuevo grupo de circuitos" else "Editar grupo",
+        subtitle = "Agrupación rotativa por ciclo",
+        icon = Icons.Filled.GroupWork,
         dialogTag = "group_editor_dialog",
         onDismiss = onDismiss,
         onConfirm = {
@@ -379,12 +391,16 @@ fun GroupEditorDialog(
                 }
             }
         }
+        val pickMembersInteraction = remember { MutableInteractionSource() }
         OutlinedButton(
             onClick = { showMemberPicker = true },
+            interactionSource = pickMembersInteraction,
+            shape = ExpressiveDialogTokens.FieldShape,
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 48.dp)
+                .expressivePressScale(pickMembersInteraction)
                 .testTag("group_pick_members_button")
         ) {
             Icon(Icons.Filled.GroupAdd, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -452,6 +468,8 @@ fun FixedRuleEditorDialog(
 
     CompactFormDialog(
         title = "Horario fijo",
+        subtitle = "Franja recurrente por días",
+        icon = Icons.Filled.LockClock,
         dialogTag = "fixed_rule_editor_dialog",
         onDismiss = onDismiss,
         onConfirm = {
@@ -574,6 +592,8 @@ fun ExceptionEditorDialog(
 
     CompactFormDialog(
         title = "Excepción manual",
+        subtitle = "Anulación puntual por fecha",
+        icon = Icons.Filled.DateRange,
         dialogTag = "exception_editor_dialog",
         onDismiss = onDismiss,
         onConfirm = {
@@ -683,6 +703,8 @@ fun RelationEditorDialog(
 
     CompactFormDialog(
         title = "Relación entre circuitos",
+        subtitle = "Vínculo entre circuitos",
+        icon = Icons.Filled.Link,
         dialogTag = "relation_editor_dialog",
         onDismiss = onDismiss,
         onConfirm = {
@@ -753,15 +775,16 @@ fun RelationEditorDialog(
                 "Informativa: muestra la relación en el detalle del circuito sin cambiar su horario actual."
         }
         Surface(
-            shape = RoundedCornerShape(10.dp),
+            shape = ExpressiveDialogTokens.SectionCardShape,
             color = MaterialTheme.colorScheme.surfaceContainer,
+            border = expressiveHairlineBorder(alpha = 0.65f),
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
                 text = typeExplanation,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(10.dp)
+                modifier = Modifier.padding(12.dp)
             )
         }
         if (type != RelationType.INFORMATIVA) {
@@ -806,19 +829,23 @@ private fun DialogSectionLabel(text: String) {
 
 @Composable
 private fun SwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
-            .clip(MaterialTheme.shapes.small)
+            .clip(ExpressiveDialogTokens.FieldShape)
+            .expressivePressScale(interactionSource, pressedScale = 0.99f)
             .toggleable(
                 value = checked,
                 onValueChange = onCheckedChange,
-                role = Role.Switch
+                role = Role.Switch,
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true)
             )
-            .padding(horizontal = 4.dp, vertical = 4.dp)
+            .padding(horizontal = 6.dp, vertical = 4.dp)
     ) {
         Text(text = label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = null)

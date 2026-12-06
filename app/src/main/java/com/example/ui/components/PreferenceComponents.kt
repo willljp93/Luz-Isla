@@ -1,8 +1,11 @@
 package com.example.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +31,10 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,9 +48,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.ui.theme.LocalExpressiveMotionEnabled
+import com.example.ui.theme.LuzIslaExpressiveShapes
+import com.example.ui.theme.LuzIslaMotion
+import com.example.ui.theme.expressiveHairlineBorder
+import com.example.ui.theme.expressivePressScale
 
 /**
- * Consistent M3 top header shared across top-level screens and Settings detail sub-screens.
+ * Consistent M3 Expressive top header shared across top-level screens and Settings detail sub-screens.
  */
 @Composable
 fun AdaptiveScreenHeader(
@@ -56,7 +67,7 @@ fun AdaptiveScreenHeader(
     trailingContent: (@Composable () -> Unit)? = null
 ) {
     Column(
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = modifier.fillMaxWidth()
     ) {
         if (onNavigateBack != null) {
@@ -65,13 +76,16 @@ fun AdaptiveScreenHeader(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth()
             ) {
+                val backInteraction = remember { MutableInteractionSource() }
                 Surface(
                     onClick = onNavigateBack,
-                    shape = CircleShape,
+                    interactionSource = backInteraction,
+                    shape = LuzIslaExpressiveShapes.SquircleShape,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    border = expressiveHairlineBorder(alpha = 0.8f),
                     modifier = Modifier
                         .size(48.dp)
+                        .expressivePressScale(backInteraction, pressedScale = 0.92f)
                         .testTag(backTestTag)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -162,7 +176,7 @@ fun PreferenceGroupCard(
     Surface(
         shape = MaterialTheme.shapes.large,
         color = containerColor,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)),
+        border = expressiveHairlineBorder(alpha = 0.72f),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth(), content = content)
@@ -191,19 +205,25 @@ fun PreferenceNavigationRow(
     newIndicatorTestTag: String? = null,
     newIndicatorContentDescription: String? = null
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 68.dp)
-            .clickable(onClick = onClick)
+            .expressivePressScale(interactionSource, pressedScale = 0.985f)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true),
+                onClick = onClick
+            )
             .semantics(mergeDescendants = true) {}
             .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
         Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-            modifier = Modifier.size(40.dp)
+            shape = LuzIslaExpressiveShapes.SquircleShape,
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f),
+            modifier = Modifier.size(42.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
@@ -283,7 +303,7 @@ private fun PreferenceNavigationBadge(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(9.dp),
         color = if (highlighted) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
@@ -316,19 +336,23 @@ fun PreferenceSwitchRow(
     subtitle: String? = null,
     icon: ImageVector? = null
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 56.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .clip(MaterialTheme.shapes.small)
+            .expressivePressScale(interactionSource, pressedScale = 0.988f)
             .toggleable(
                 value = checked,
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true),
                 onValueChange = onCheckedChange,
                 role = Role.Switch
             )
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
         Row(
             verticalAlignment = Alignment.Top,
@@ -375,44 +399,62 @@ fun PreferenceRadioCard(
     subtitle: String? = null,
     icon: ImageVector? = null
 ) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = if (selected) {
+    val motionEnabled = LocalExpressiveMotionEnabled.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
         } else {
             MaterialTheme.colorScheme.surfaceContainerLow
         },
-        border = BorderStroke(
-            width = if (selected) 1.6.dp else 1.dp,
-            color = if (selected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
-            }
-        ),
+        animationSpec = LuzIslaMotion.effectTween(motionEnabled, 180),
+        label = "pref_radio_bg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
+        },
+        animationSpec = LuzIslaMotion.effectTween(motionEnabled, 180),
+        label = "pref_radio_border"
+    )
+    val borderWidth by animateDpAsState(
+        targetValue = if (selected) 1.6.dp else 1.dp,
+        animationSpec = LuzIslaMotion.snappySpring(motionEnabled),
+        label = "pref_radio_border_w"
+    )
+
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = bgColor,
+        border = BorderStroke(width = borderWidth, color = borderColor),
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 56.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .clip(MaterialTheme.shapes.medium)
+            .expressivePressScale(interactionSource, pressedScale = 0.985f)
             .selectable(
                 selected = selected,
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true),
                 role = Role.RadioButton,
                 onClick = onClick
             )
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
             if (icon != null) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = LuzIslaExpressiveShapes.SquircleShape,
                     color = if (selected) {
                         MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
                     } else {
                         MaterialTheme.colorScheme.surfaceContainer
                     },
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(32.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(

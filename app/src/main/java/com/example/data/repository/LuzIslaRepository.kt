@@ -665,7 +665,8 @@ class LuzIslaRepository(
     suspend fun applyImportedSnapshot(
         incoming: ScheduleSnapshot,
         mode: ImportMergeMode,
-        includePersonalFromIncoming: Boolean
+        includePersonalFromIncoming: Boolean,
+        replaceNamesAndDescriptions: Boolean = false
     ) {
         val now = System.currentTimeMillis()
         val removedWidgetCodes = mutableListOf<String>()
@@ -683,6 +684,7 @@ class LuzIslaRepository(
                         incomingCircuits = incoming.circuits,
                         existingByCode = existingCircuitsByCode,
                         includePersonalFromIncoming = includePersonalFromIncoming,
+                        replaceNamesAndDescriptions = replaceNamesAndDescriptions,
                         nowMillis = now
                     )
                     anyDataMutated = circuitOutcome.changed || anyDataMutated
@@ -698,6 +700,7 @@ class LuzIslaRepository(
                 ImportMergeMode.REPLACE_SCHEDULE_KEEP_PERSONAL,
                 ImportMergeMode.REPLACE_ALL_INCLUDING_PERSONAL -> {
                     val keepPersonal = mode == ImportMergeMode.REPLACE_SCHEDULE_KEEP_PERSONAL && !includePersonalFromIncoming
+                    val keepCustomNamesAndComments = keepPersonal && !replaceNamesAndDescriptions
                     val replacedOrigin = if (mode == ImportMergeMode.REPLACE_ALL_INCLUDING_PERSONAL) {
                         RecordOrigin.LOCAL
                     } else {
@@ -728,8 +731,16 @@ class LuzIslaRepository(
                         val resolvedFav = if (keepPersonal) (local?.isFavorite ?: false) else inc.isFavorite
                         CircuitEntity(
                             code = code,
-                            customName = if (keepPersonal && local != null && local.customName.isNotBlank()) local.customName else inc.customName,
-                            comment = if (keepPersonal && local != null && local.comment.isNotBlank()) local.comment else inc.comment,
+                            customName = if (keepCustomNamesAndComments && local != null && local.customName.isNotBlank()) {
+                                local.customName
+                            } else {
+                                inc.customName
+                            },
+                            comment = if (keepCustomNamesAndComments && local != null && local.comment.isNotBlank()) {
+                                local.comment
+                            } else {
+                                inc.comment
+                            },
                             groupId = inc.groupId,
                             scheduleType = inc.scheduleType.name,
                             isActive = inc.isActive,
@@ -845,6 +856,7 @@ class LuzIslaRepository(
         incomingCircuits: List<Circuit>,
         existingByCode: Map<String, CircuitEntity>,
         includePersonalFromIncoming: Boolean,
+        replaceNamesAndDescriptions: Boolean,
         nowMillis: Long
     ): CircuitReconcileOutcome {
         val incomingByCode = incomingCircuits
@@ -907,15 +919,15 @@ class LuzIslaRepository(
                 changed = true
             } else {
                 val localOrigin = RecordOrigin.fromStored(local.dataOrigin)
-                val resolvedCustomName = if (includePersonalFromIncoming && inc.customName.isNotBlank()) {
-                    inc.customName
-                } else {
-                    local.customName.ifBlank { inc.customName }
+                val resolvedCustomName = when {
+                    replaceNamesAndDescriptions -> inc.customName
+                    includePersonalFromIncoming && inc.customName.isNotBlank() -> inc.customName
+                    else -> local.customName.ifBlank { inc.customName }
                 }
-                val resolvedComment = if (includePersonalFromIncoming && inc.comment.isNotBlank()) {
-                    inc.comment
-                } else {
-                    local.comment.ifBlank { inc.comment }
+                val resolvedComment = when {
+                    replaceNamesAndDescriptions -> inc.comment
+                    includePersonalFromIncoming && inc.comment.isNotBlank() -> inc.comment
+                    else -> local.comment.ifBlank { inc.comment }
                 }
                 val resolvedFavorite = if (includePersonalFromIncoming) inc.isFavorite else local.isFavorite
                 val resolvedPrimaryHome = if (includePersonalFromIncoming) inc.isPrimaryHome else local.isPrimaryHome

@@ -62,6 +62,7 @@ data class UserPreferences(
     val lastRemoteConfigVersionName: String = "",
     val lastRemoteJsonHash: String = "",
     val lastSyncStatus: String = "Sincronización GitHub lista",
+    val replaceCustomNamesAndDescriptionsOnSync: Boolean = false,
     val notifyServiceStart: Boolean = true,
     val notifyServiceEnd: Boolean = true,
     val notifyNextRestore: Boolean = false,
@@ -137,6 +138,7 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         val LAST_REMOTE_VERSION_NAME = stringPreferencesKey("last_remote_version_name")
         val LAST_REMOTE_JSON_HASH = stringPreferencesKey("last_remote_json_hash")
         val LAST_SYNC_STATUS = stringPreferencesKey("last_sync_status")
+        val REPLACE_CUSTOM_NAMES_DESCRIPTIONS_ON_SYNC = booleanPreferencesKey("replace_custom_names_descriptions_on_sync")
         val NOTIFY_SERVICE_START = booleanPreferencesKey("notify_service_start")
         val NOTIFY_SERVICE_END = booleanPreferencesKey("notify_service_end")
         val NOTIFY_NEXT_RESTORE = booleanPreferencesKey("notify_next_restore")
@@ -245,6 +247,7 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
             lastRemoteConfigVersionName = prefs[Keys.LAST_REMOTE_VERSION_NAME].orEmpty(),
             lastRemoteJsonHash = prefs[Keys.LAST_REMOTE_JSON_HASH].orEmpty(),
             lastSyncStatus = prefs[Keys.LAST_SYNC_STATUS] ?: "Sincronización GitHub lista",
+            replaceCustomNamesAndDescriptionsOnSync = prefs[Keys.REPLACE_CUSTOM_NAMES_DESCRIPTIONS_ON_SYNC] ?: false,
             notifyServiceStart = prefs[Keys.NOTIFY_SERVICE_START] ?: true,
             notifyServiceEnd = prefs[Keys.NOTIFY_SERVICE_END] ?: true,
             notifyNextRestore = prefs[Keys.NOTIFY_NEXT_RESTORE] ?: false,
@@ -553,6 +556,12 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun recordSyncStatus(statusMessage: String) {
         dataStore.edit {
             it[Keys.LAST_SYNC_STATUS] = statusMessage
+        }
+    }
+
+    suspend fun setReplaceCustomNamesAndDescriptionsOnSync(enabled: Boolean) {
+        dataStore.edit {
+            it[Keys.REPLACE_CUSTOM_NAMES_DESCRIPTIONS_ON_SYNC] = enabled
         }
     }
 

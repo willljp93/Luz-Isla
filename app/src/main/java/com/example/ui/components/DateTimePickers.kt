@@ -1,9 +1,10 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -11,13 +12,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -29,6 +30,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +43,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.domain.engine.ScheduleEngine
+import com.example.ui.theme.asTabularNumeric
+import com.example.ui.theme.expressiveHairlineBorder
+import com.example.ui.theme.expressivePressScale
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -55,15 +60,20 @@ fun DateSelectorField(
     modifier: Modifier = Modifier
 ) {
     var showPicker by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = ExpressiveDialogTokens.FieldShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = expressiveHairlineBorder(alpha = 0.72f),
         modifier = modifier
             .defaultMinSize(minHeight = 48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable { showPicker = true }
+            .clip(ExpressiveDialogTokens.FieldShape)
+            .expressivePressScale(interactionSource, pressedScale = 0.985f)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true)
+            ) { showPicker = true }
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -86,7 +96,7 @@ fun DateSelectorField(
                 )
                 Text(
                     text = date?.let { ScheduleEngine.formatShortDate(it) } ?: placeholder,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.asTabularNumeric(),
                     fontWeight = if (date != null) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (date != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -129,6 +139,7 @@ fun TimeSelectorField(
     modifier: Modifier = Modifier
 ) {
     var showPicker by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
 
     val displayText = if (minuteOfDay == 1440) {
         if (use24h) "24:00" else "12:00 a. m. (fin)"
@@ -137,13 +148,17 @@ fun TimeSelectorField(
     }
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = ExpressiveDialogTokens.FieldShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = expressiveHairlineBorder(alpha = 0.72f),
         modifier = modifier
             .defaultMinSize(minHeight = 48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable { showPicker = true }
+            .clip(ExpressiveDialogTokens.FieldShape)
+            .expressivePressScale(interactionSource, pressedScale = 0.985f)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true)
+            ) { showPicker = true }
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -166,7 +181,7 @@ fun TimeSelectorField(
                 )
                 Text(
                     text = displayText,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.asTabularNumeric(),
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -206,8 +221,13 @@ fun MaterialDatePickerModal(
 
     DatePickerDialog(
         onDismissRequest = onDismiss,
+        shape = ExpressiveDialogTokens.ContainerShape,
+        colors = DatePickerDefaults.colors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        ),
         confirmButton = {
-            TextButton(
+            val confirmInteraction = remember { MutableInteractionSource() }
+            Button(
                 onClick = {
                     val pickedMillis = datePickerState.selectedDateMillis
                     if (pickedMillis != null) {
@@ -218,14 +238,27 @@ fun MaterialDatePickerModal(
                     } else {
                         onDismiss()
                     }
-                }
+                },
+                interactionSource = confirmInteraction,
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .expressivePressScale(confirmInteraction)
             ) {
-                Text("Aceptar")
+                Text("Aceptar", maxLines = 1, softWrap = false)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancelar")
+            val dismissInteraction = remember { MutableInteractionSource() }
+            TextButton(
+                onClick = onDismiss,
+                interactionSource = dismissInteraction,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .expressivePressScale(dismissInteraction)
+            ) {
+                Text("Cancelar", maxLines = 1, softWrap = false)
             }
         }
     ) {
@@ -249,29 +282,29 @@ fun MaterialTimePickerModal(
         is24Hour = use24h
     )
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
-        text = {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                TimePicker(state = timePickerState)
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                onConfirm(timePickerState.hour, timePickerState.minute)
-            }) {
-                Text("Aceptar")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancelar")
-            }
+    ExpressiveDialogShell(
+        title = title,
+        subtitle = if (use24h) "Formato 24 horas" else "Formato 12 horas (AM/PM)",
+        icon = Icons.Filled.AccessTime,
+        dialogTag = "time_picker_dialog",
+        onDismiss = onDismiss,
+        actions = {
+            ExpressiveDialogActionsRow(
+                dismissLabel = "Cancelar",
+                onDismiss = onDismiss,
+                confirmLabel = "Aceptar",
+                onConfirm = {
+                    onConfirm(timePickerState.hour, timePickerState.minute)
+                }
+            )
         }
-    )
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            TimePicker(state = timePickerState)
+        }
+    }
 }
