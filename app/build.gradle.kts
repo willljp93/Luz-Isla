@@ -88,6 +88,30 @@ val resolvedVersionCode = if (overrideVersionCodeRaw != null) {
   expectedOverrideCode ?: defaultVersionCode
 }
 
+val robolectricSdk by configurations.creating {
+  isCanBeConsumed = false
+  isCanBeResolved = true
+  isTransitive = false
+}
+
+val prepareRobolectricSdk by tasks.registering(Sync::class) {
+  from(robolectricSdk)
+  into(layout.buildDirectory.dir("robolectric-sdk"))
+}
+
+abstract class RobolectricOfflineArgumentProvider : CommandLineArgumentProvider {
+  @get:InputDirectory
+  @get:PathSensitive(PathSensitivity.NAME_ONLY)
+  abstract val sdkDir: DirectoryProperty
+
+  override fun asArguments(): Iterable<String> = listOf(
+    "-Drobolectric.offline=true",
+    "-Drobolectric.dependency.dir=${sdkDir.get().asFile.absolutePath}",
+  )
+}
+
+val gradleObjects = objects
+
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
@@ -173,6 +197,10 @@ android {
       isIncludeAndroidResources = true
       all {
         it.maxHeapSize = "2048m"
+        val sdkArgProvider = gradleObjects.newInstance(RobolectricOfflineArgumentProvider::class.java).apply {
+          sdkDir.fileProvider(prepareRobolectricSdk.map { syncTask -> syncTask.destinationDir })
+        }
+        it.jvmArgumentProviders.add(sdkArgProvider)
         val failedTests = mutableListOf<String>()
         it.addTestListener(object : org.gradle.api.tasks.testing.TestListener {
           override fun beforeSuite(suite: org.gradle.api.tasks.testing.TestDescriptor) {}
@@ -234,6 +262,7 @@ googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.W
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
 dependencies {
+  robolectricSdk("org.robolectric:android-all-instrumented:16-robolectric-13921718-i7")
   coreLibraryDesugaring(libs.desugar.jdk.libs)
   implementation(platform(libs.androidx.compose.bom))
   // implementation(platform(libs.firebase.bom))
