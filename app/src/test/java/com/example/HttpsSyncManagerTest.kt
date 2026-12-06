@@ -625,7 +625,7 @@ class HttpsSyncManagerTest {
                 snapshot = remoteSnapshot,
                 configVersion = 26120602,
                 configVersionName = "2026.12.6.2",
-                includePersonalData = false,
+                includePersonalData = true,
                 sourceName = "GitHub Oficial",
                 nowIso = "2026-12-06T10:00:00Z"
             )

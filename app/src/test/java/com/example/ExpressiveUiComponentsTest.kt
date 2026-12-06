@@ -282,7 +282,7 @@ class ExpressiveUiComponentsTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("timezone_picker_dialog").assertIsDisplayed()
         composeRule.onNodeWithTag("tz_use_system_button").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
-        composeRule.onNodeWithTag("tz_confirm_button").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        composeRule.onNodeWithTag("tz_dialog_apply_button").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         composeRule.onNodeWithTag("tz_cancel_button").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
 
         composeRule.runOnIdle { mode = "time" }
@@ -384,7 +384,7 @@ class ExpressiveUiComponentsTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Elegir circuito").assertIsDisplayed()
         composeRule.onNodeWithText("Cerrar").assertHeightIsAtLeast(48.dp)
-        composeRule.onNodeWithText("A220 — Sierra Caballos").performClick()
+        composeRule.onNodeWithText("A220 – Sierra Caballos").performClick()
         assertEquals("A220", pickedCode)
     }
 }

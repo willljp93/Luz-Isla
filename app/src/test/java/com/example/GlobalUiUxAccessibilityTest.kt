@@ -850,7 +850,10 @@ class GlobalUiUxAccessibilityTest {
         composeRule.onNodeWithTag("settings_detail_list")
             .performScrollToNode(hasTestTag("settings_timeline_hour_step_slider"))
         composeRule.onNodeWithTag("settings_timeline_hour_step_slider").assertIsDisplayed()
-        composeRule.onNodeWithTag("settings_timeline_hour_step_2").performClick()
+        composeRule.onNodeWithTag("settings_timeline_hour_step_2")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
         composeRule.waitUntil(3_000) {
             viewModel.uiState.value.prefs.timelineHourStepHours == 2
         }

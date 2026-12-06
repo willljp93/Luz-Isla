@@ -177,6 +177,7 @@ fun TimezonePickerDialog(
         actions = {
             ExpressiveDialogActionsRow(
                 dismissLabel = "Cancelar",
+                dismissTag = "tz_cancel_button",
                 onDismiss = onDismiss,
                 confirmLabel = "Aplicar ($pendingGmtLabel)",
                 confirmTag = "tz_dialog_apply_button",

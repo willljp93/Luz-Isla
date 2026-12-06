@@ -59,7 +59,7 @@ class ForecastSyncWorker(
         private const val WORK_NAME = "luz_isla_periodic_forecast_sync"
 
         fun schedule(context: Context, enabled: Boolean, intervalHours: Int) {
-            val wm = WorkManager.getInstance(context)
+            val wm = runCatching { WorkManager.getInstance(context) }.getOrNull() ?: return
             if (!enabled || intervalHours <= 0) {
                 wm.cancelUniqueWork(WORK_NAME)
                 return

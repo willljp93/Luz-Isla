@@ -780,12 +780,23 @@ class SettingsTabsUiTest {
         composeRule.onNodeWithTag("sync_customize_url_button").performClick()
         composeRule.waitForIdle()
         val customUrl = "https://mi-servidor.example.com/horarios.json"
-        composeRule.onNodeWithTag("sync_url_input").performTextReplacement(customUrl)
-        composeRule.onNodeWithTag("sync_save_url_button").performClick()
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("sync_url_input"))
+        composeRule.onNodeWithTag("sync_url_input")
+            .performScrollTo()
+            .performTextReplacement(customUrl)
+        composeRule.onNodeWithTag("sync_save_url_button")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
         composeRule.waitUntil(3_000) { viewModel.uiState.value.prefs.syncUrl == customUrl }
 
+        composeRule.onNodeWithTag("settings_detail_list").performScrollToIndex(0)
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("sync_url_mode_badge").assertTextContains("URL personalizada")
-        composeRule.onNodeWithTag("sync_reset_default_url_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("sync_reset_default_url_button")
+            .performScrollTo()
+            .assertIsDisplayed()
         composeRule.onNodeWithText(customUrl).assertExists()
 
         // Tap 1-tap restore -> restores default URL internally and returns UI to Dirección predeterminada

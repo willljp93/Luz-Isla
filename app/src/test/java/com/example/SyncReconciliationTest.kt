@@ -103,13 +103,14 @@ class SyncReconciliationTest {
     private fun encodeSnapshot(
         snapshot: ScheduleSnapshot,
         version: Int,
-        versionName: String
+        versionName: String,
+        includePersonalData: Boolean = false
     ): String {
         val payload = ConfigCodec.snapshotToPayload(
             snapshot = snapshot,
             configVersion = version,
             configVersionName = versionName,
-            includePersonalData = false,
+            includePersonalData = includePersonalData,
             sourceName = "GitHub Comunitario",
             nowIso = "2026-11-27T12:00:00Z"
         )
@@ -671,7 +672,8 @@ class SyncReconciliationTest {
                     )
                 ),
                 version = 26120601,
-                versionName = "2026.12.6.1"
+                versionName = "2026.12.6.1",
+                includePersonalData = true
             )
             val outcome = HttpsSyncManager(harness.repository, harness.prefsRepo, clientReturning({ remoteJson }))
                 .syncFromUrl(syncUrl, forceApply = true)
