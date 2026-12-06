@@ -165,11 +165,10 @@ class MainActivity : ComponentActivity() {
         val database = AppDatabase.getInstance(applicationContext)
         val prefsRepo = UserPreferencesRepository(applicationContext)
         val repository = LuzIslaRepository(database, prefsRepo)
+        val prefsFlow = prefsRepo.preferencesFlow.map<UserPreferences, UserPreferences?> { it }
 
         setContent {
-            val prefsOrNull by prefsRepo.preferencesFlow
-                .map<UserPreferences, UserPreferences?> { it }
-                .collectAsStateWithLifecycle(initialValue = null)
+            val prefsOrNull by prefsFlow.collectAsStateWithLifecycle(initialValue = null)
             val scope = rememberCoroutineScope()
             val currentPrefs = prefsOrNull
 

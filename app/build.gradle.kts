@@ -88,13 +88,13 @@ val resolvedVersionCode = if (overrideVersionCodeRaw != null) {
   expectedOverrideCode ?: defaultVersionCode
 }
 
-val robolectricSdk by configurations.creating {
+val robolectricSdk = configurations.create("robolectricSdk") {
   isCanBeConsumed = false
   isCanBeResolved = true
   isTransitive = false
 }
 
-val prepareRobolectricSdk by tasks.registering(Sync::class) {
+val prepareRobolectricSdk = tasks.register<Sync>("prepareRobolectricSdk") {
   from(robolectricSdk)
   into(layout.buildDirectory.dir("robolectric-sdk"))
 }
