@@ -240,6 +240,31 @@ object AppChangelogCatalog {
     @Suppress("UNUSED_PARAMETER")
     fun bundledReleaseHistory(currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME): List<AppReleaseSummary> = listOf(
         AppReleaseSummary(
+            version = "v2026.12.07.2",
+            dateLabel = "07/12/2026",
+            highlight = "Grupos por ciclo vigente en Rotativos e indicador de ciclo en fecha",
+            categories = listOf(
+                ChangelogCategoryItems(
+                    category = ChangelogCategory.NUEVO,
+                    items = listOf(
+                        "Indicador permanente del ciclo vigente en la barra superior de fecha, destacando con insignia los días y semanas de activación de un nuevo ciclo."
+                    )
+                ),
+                ChangelogCategoryItems(
+                    category = ChangelogCategory.MEJORADO,
+                    items = listOf(
+                        "Eliminada la etiqueta redundante «Modo de vista» en Calendario y mejorados los mensajes de estado vacío en Rotativos."
+                    )
+                ),
+                ChangelogCategoryItems(
+                    category = ChangelogCategory.ARREGLADO,
+                    items = listOf(
+                        "Calendario / Rotativos filtra únicamente los grupos del ciclo activo vigente en la fecha seleccionada (solo el ciclo nuevo en el día de cambio)."
+                    )
+                )
+            )
+        ),
+        AppReleaseSummary(
             version = "v2026.12.07.1",
             dateLabel = "07/12/2026",
             highlight = "Semanas reales configurables, Modo Lite y canal oficial en Apklis",
@@ -571,6 +596,11 @@ object AppChangelogCatalog {
 
     @Suppress("UNUSED_PARAMETER")
     fun bundledLiteHistory(currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME): List<AppReleaseLiteSummary> = listOf(
+        AppReleaseLiteSummary(
+            version = "v2026.12.07.2",
+            dateLabel = "07/12/2026",
+            summary = "Grupos filtrados por ciclo vigente en Rotativos, indicador de ciclo en fecha y barra de vistas más limpia."
+        ),
         AppReleaseLiteSummary(
             version = "v2026.12.07.1",
             dateLabel = "07/12/2026",

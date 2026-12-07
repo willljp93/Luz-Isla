@@ -67,7 +67,7 @@ Al tocar un circuito (o pulsar **Detalles**) se abre su vista extendida:
 
 La pestaña **Calendario** permite planificar por fecha o por circuito:
 
-- **Selector superior de fecha** (con botones rápidos a días cercanos y selector de calendario) y filtros con íconos:
+- **Selector superior de fecha** (con botones rápidos a días cercanos, indicador permanente del ciclo activo vigente —destacando el día o semana en que inicia un ciclo nuevo—) y filtros con íconos:
   - *Todos*
   - *Favoritos*
   - *Con servicio*
@@ -77,7 +77,8 @@ La pestaña **Calendario** permite planificar por fecha o por circuito:
   - **Diario**: estado y línea de tiempo de cada circuito filtrado para la fecha elegida.
   - **Semanal**: muestra la semana natural completa correspondiente a la fecha elegida (con número de semana del año e inicio configurable entre *Automático de Android*, *Domingo* o *Lunes ISO 8601*), navegación semanal y resumen visual por circuito.
   - **Detallado**: foco en un circuito específico con botón **Hoy**, rueda cilíndrica 3D sincronizada, resumen total de horas **Con servicio** / **Sin servicio** e intervalos completos del día (`00:00` – `24:00`).
-  - **Rotativos** y **Fijos**: tarjetas ordenadas por grupo o regla fija con los circuitos representados destacados en etiquetas compactas de color pulsables para abrir su detalle.
+  - **Rotativos**: tarjetas ordenadas según el ciclo activo vigente en la fecha seleccionada (mostrando solo el nuevo ciclo en días de cambio), con etiquetas compactas de circuito pulsables para abrir su detalle.
+  - **Fijos**: tarjetas agrupadas por horario fijo con los circuitos representados destacados en etiquetas compactas de color pulsables para abrir su detalle.
 
 ---
 

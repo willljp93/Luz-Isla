@@ -40,6 +40,7 @@ Luz Isla es una aplicación Android *offline-first* para consultar, organizar y 
 ### Explorar horarios y calendarios
 - Consultar la programación en las vistas **Diario**, **Semanal**, **Detallado**, **Rotativos** y **Fijos**.
 - Ver semanas naturales completas en **Semanal** con número anual de semana e inicio configurable (**Automático según Android**, **Domingo** o **Lunes ISO 8601**).
+- Ver el **indicador del ciclo vigente** en la barra superior de fechas (destacando el día o semana de activación de un nuevo ciclo) y consultar en **Rotativos** únicamente los grupos del ciclo activo en esa fecha.
 - Explorar líneas de tiempo y segmentos de servicio durante el día completo (`00:00` – `24:00`).
 - Navegar entre fechas (incluyendo rueda cilíndrica 3D y botón **Hoy**) y consultar grupos y ciclos de rotación.
 
@@ -142,7 +143,7 @@ También puedes consultar nuevas versiones desde **Ajustes → Actualizaciones y
 - Gradle Wrapper incluido en el repositorio (`Gradle 9.9.3`).
 
 ### Versionado y Package ID
-La fuente única de verdad es [`version.properties`](version.properties) con formato `YYYY.MM.DD.N` y `versionCode` compacto `YYMMDDNN` (por ejemplo, `2026.12.07.1` → `26120701`). `app/build.gradle.kts` valida calendario y rango `1..99` directamente desde `version.properties`, usa `com.aistudio.luzisla.ijvapp` como `applicationId` predeterminado de desarrollo local y acepta `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId` (`com.threeare.luzisla` en Releases oficiales).
+La fuente única de verdad es [`version.properties`](version.properties) con formato `YYYY.MM.DD.N` y `versionCode` compacto `YYMMDDNN` (por ejemplo, `2026.12.07.2` → `26120702`). `app/build.gradle.kts` valida calendario y rango `1..99` directamente desde `version.properties`, usa `com.aistudio.luzisla.ijvapp` como `applicationId` predeterminado de desarrollo local y acepta `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId` (`com.threeare.luzisla` en Releases oficiales).
 
 ### Comandos
 

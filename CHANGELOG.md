@@ -32,6 +32,22 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 
 ---
 
+## [2026.12.07.2] - 2026-12-07 (`Build 26120702`)
+
+### Resumen breve
+- Grupos filtrados por ciclo vigente en Rotativos, indicador de ciclo en fecha y barra de vistas más limpia.
+
+### Agregado
+- **Indicador de ciclo vigente y de activación en la barra superior de fecha (`ActiveCycleBannerUi`)**: la cabecera selectora de fecha (en vistas diarias y semanal) muestra siempre el ciclo activo que rige la fecha o semana seleccionada y resalta con una insignia diferenciada (*Nuevo ciclo: …*) el día o semana en que entra en vigor un ciclo nuevo.
+
+### Cambiado
+- **Controles del Calendario simplificados**: eliminada la etiqueta redundante *«Modo de vista»* sobre las píldoras selectoras y mejorados los avisos vacíos de *Rotativos* para distinguir fechas sin ciclo vigente o catálogos sin ciclos activos.
+
+### Corregido
+- **Filtrado estricto por ciclo vigente en Calendario / Rotativos (`ScheduleEngine.resolveEffectiveGroupsForDay`)**: la vista *Rotativos* muestra únicamente los grupos activos del ciclo activo vigente en la fecha seleccionada (mostrando solo el ciclo nuevo en el día de cambio), evitando mostrar grupos heredados de ciclos anteriores, ciclos inactivos o grupos sueltos sin ciclo asignado.
+
+---
+
 ## [2026.12.07.1] - 2026-12-07 (`Build 26120701`)
 
 ### Resumen breve

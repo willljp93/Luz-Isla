@@ -2,6 +2,9 @@
 
 <!-- Archivo generado automáticamente desde CHANGELOG.md. No editar manualmente. -->
 
+## [2026.12.07.2] - 2026-12-07
+Grupos filtrados por ciclo vigente en Rotativos, indicador de ciclo en fecha y barra de vistas más limpia.
+
 ## [2026.12.07.1] - 2026-12-07
 Semanas reales configurables en Calendario, Modo Lite de rendimiento y canal oficial en Apklis.
 

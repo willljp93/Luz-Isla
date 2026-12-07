@@ -57,6 +57,7 @@ Para determinar el estado de un circuito en un instante dado, el motor aplica el
   - **Ticks mayores con etiqueta** cada **2 h**, **3 h** o **4 h** según `timelineHourStepHours`, escalando automáticamente el tamaño tipográfico cuando hay mayor densidad para evitar solapamientos. En modo centrado ±12 h se alinean a horas exactas en punto sin minutos.
   - **Cambio de día**: identifica los cruces de medianoche (`12am` / `00h`) para alternar el tono de las etiquetas del día contiguo.
 - `ScheduleEngine.centeredWindowBounds(...)` alinea el inicio y el fin de la ventana centrada `±12 h` al minuto exacto (`24 h = 1440 min`) para la representación visual centrada en **Ahora**, mientras que `ScheduleEngine.summarizeTimelineDurations(...)`, los intervalos diarios en *Calendario → Detallado* (`fullDaySegments`) y `TimelineDailyHoursSummaryCard` calculan y muestran siempre el día completo de **24 h** (`00:00` – `24:00`).
+- `ScheduleEngine.resolveGoverningActiveCycleForDay(...)` y `resolveEffectiveGroupsForDay(...)` determinan el único ciclo activo vigente para la fecha seleccionada en *Calendario → Rotativos* (mostrando únicamente el ciclo nuevo el día de transición) y exponen la metadata de activación (`ActiveCycleBannerUi`) en la barra superior de fecha.
 - `CalendarWeekUtils` centraliza el cálculo de semanas naturales de 7 días y su numeración anual usando `LocalePreferences` / `WeekFields.of(locale)` (Automático Android), `WeekFields.of(DayOfWeek.SUNDAY, 1)` (Domingo) o `WeekFields.ISO` (Lunes ISO 8601).
 - `LocalLiteMode` propaga el modo de bajo consumo gráfico desactivando resortes de animación, escala táctil, desenfoques, elevaciones y pulsos eléctricos cuando está activo.
 - `Continuous3DTickerTimeline` adapta toda su paleta de tambor, texto, retícula y degradados automáticamente al tema **Claro** u **Oscuro** activo.
@@ -198,7 +199,7 @@ La carpeta pública [`ConfCircuitos/`](../ConfCircuitos/) contiene la configurac
 
 ### Versionado único (`version.properties`)
 `version.properties` centraliza el versionado diario `YYYY.MM.DD.N`:
-- Formato compacto `versionCode = (YY * 1_000_000) + (MM * 10_000) + (DD * 100) + N` (por ejemplo `2026.12.07.1` → `26120701`).
+- Formato compacto `versionCode = (YY * 1_000_000) + (MM * 10_000) + (DD * 100) + N` (por ejemplo `2026.12.07.2` → `26120702`).
 
 `app/build.gradle.kts` lee directamente `version.properties` como fuente predeterminada (con validación estricta de fecha real de calendario `LocalDate` y `APP_VERSION_BUILD` en `1..99`, fallando si falta o es inválido) y acepta sobrescritura validada mediante `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId` (manteniendo `com.aistudio.luzisla.ijvapp` como predeterminado de desarrollo local y exigiendo `com.threeare.luzisla` en Releases oficiales).
 
