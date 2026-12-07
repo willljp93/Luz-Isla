@@ -728,6 +728,62 @@ object ScheduleEngine {
         }
     }
 
+    data class GoverningCycleInfo(
+        val cycle: RotationCycle,
+        val activationDate: LocalDate,
+        val isActivationDay: Boolean
+    )
+
+    fun resolveGoverningActiveCycleForDay(
+        snapshot: ScheduleSnapshot,
+        date: LocalDate,
+        zoneId: ZoneId = HAVANA_ZONE
+    ): GoverningCycleInfo? {
+        val activeCycles = snapshot.cycles.filter { it.isActive }
+        if (activeCycles.isEmpty()) return null
+
+        val dayEndMillis = date.plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
+        val startedByDayEnd = activeCycles.filter { it.referenceEpochMillis < dayEndMillis }
+        val governing = startedByDayEnd.maxWithOrNull(
+            compareBy<RotationCycle> { it.referenceEpochMillis }.thenBy { it.id }
+        ) ?: return null
+
+        val activationDate = Instant.ofEpochMilli(governing.referenceEpochMillis)
+            .atZone(zoneId)
+            .toLocalDate()
+
+        return GoverningCycleInfo(
+            cycle = governing,
+            activationDate = activationDate,
+            isActivationDay = activationDate == date
+        )
+    }
+
+    fun resolveEffectiveGroupsForDay(
+        snapshot: ScheduleSnapshot,
+        date: LocalDate,
+        zoneId: ZoneId = HAVANA_ZONE
+    ): List<Pair<ScheduleGroup, RotationCycle?>> {
+        val activeCycles = snapshot.cycles.filter { it.isActive }
+        if (activeCycles.isNotEmpty()) {
+            val governing = resolveGoverningActiveCycleForDay(snapshot, date, zoneId)?.cycle
+                ?: return emptyList()
+            val activeGroupById = snapshot.groups
+                .filter { it.isActive }
+                .associateBy { it.id }
+            return governing.orderedGroupIds
+                .distinct()
+                .mapNotNull { gid -> activeGroupById[gid]?.let { it to governing } }
+        }
+
+        if (snapshot.cycles.isNotEmpty()) {
+            return emptyList()
+        }
+        return snapshot.groups
+            .filter { it.isActive }
+            .map { it to null }
+    }
+
     private fun mapRelationState(targetState: ScheduledState, type: RelationType): ScheduledState {
         return when (type) {
             RelationType.MISMO_HORARIO, RelationType.DEPENDIENTE, RelationType.PERSONALIZADA -> targetState

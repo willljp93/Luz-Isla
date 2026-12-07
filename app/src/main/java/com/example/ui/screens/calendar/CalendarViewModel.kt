@@ -64,6 +64,15 @@ data class FixedScheduleGroupRow(
     val segments: List<TimelineSegment>
 )
 
+data class ActiveCycleBannerUi(
+    val cycleId: String,
+    val cycleName: String,
+    val activationDate: LocalDate,
+    val isActivationDay: Boolean,
+    val weekActivationCycleName: String? = null,
+    val weekActivationDate: LocalDate? = null
+)
+
 data class CalendarUiState(
     val isLoading: Boolean = true,
     val selectedDate: LocalDate = LocalDate.now(ScheduleEngine.HAVANA_ZONE),
@@ -92,6 +101,7 @@ data class CalendarUiState(
     val weekYear: Int = 2026,
     val weekRangeText: String = "",
     val isCurrentWeek: Boolean = false,
+    val activeCycleBanner: ActiveCycleBannerUi? = null,
     val hasAnyForecastOnSelectedDate: Boolean = false,
     val use24h: Boolean = false,
     val zoneId: ZoneId = ScheduleEngine.HAVANA_ZONE,
@@ -228,34 +238,22 @@ class CalendarViewModel(
             )
         }
 
-        val selectedDayStartMillis = date.atStartOfDay(zoneId).toInstant().toEpochMilli()
-        val selectedDayEndMillis = date.plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
         val activeCodeSet = activeCircuits.map { it.code.trim().uppercase() }.toSet()
 
-        val groupRows = snapshot.groups
-            .filter { group ->
-                ScheduleEngine.isGroupEffectiveInRange(
-                    group = group,
-                    snapshot = snapshot,
-                    rangeStartMillis = selectedDayStartMillis,
-                    rangeEndMillis = selectedDayEndMillis
-                )
-            }
-            .map { group ->
+        val governingCycleInfo = ScheduleEngine.resolveGoverningActiveCycleForDay(snapshot, date, zoneId)
+        val groupRows = ScheduleEngine.resolveEffectiveGroupsForDay(snapshot, date, zoneId)
+            .map { (group, governingCycle) ->
                 val members = snapshot.membersOfGroup(group.id).filter { it in activeCodeSet }
                 val segs = if (windowStart != null && windowEnd != null) {
                     ScheduleEngine.getGroupTimelineForRange(group, windowStart, windowEnd)
                 } else {
                     ScheduleEngine.getGroupTimelineForDay(group, date, zoneId)
                 }
-                val parentCycleName = snapshot.parentCyclesForGroup(group.id)
-                    .firstOrNull { it.isActive }?.name
-                    ?: snapshot.parentCyclesForGroup(group.id).firstOrNull()?.name
                 GroupTimelineRow(
                     group = group,
                     memberCodes = members,
                     segments = segs,
-                    cycleName = parentCycleName
+                    cycleName = governingCycle?.name
                 )
             }
 
@@ -332,6 +330,33 @@ class CalendarViewModel(
         val currentWeekStart = CalendarWeekUtils.startOfWeek(today, weekDef)
         val isCurrentWeek = weekStart == currentWeekStart
 
+        val activeCycleBanner = run {
+            val activeCycles = snapshot.cycles.filter { it.isActive }
+            val weekActivated = activeCycles
+                .map { cyc ->
+                    cyc to Instant.ofEpochMilli(cyc.referenceEpochMillis).atZone(zoneId).toLocalDate()
+                }
+                .filter { (_, actDate) -> !actDate.isBefore(weekStart) && !actDate.isAfter(weekEnd) }
+                .maxWithOrNull(
+                    compareBy<Pair<com.example.domain.model.RotationCycle, LocalDate>> { it.first.referenceEpochMillis }
+                        .thenBy { it.first.id }
+                )
+
+            val primaryInfo = governingCycleInfo
+                ?: ScheduleEngine.resolveGoverningActiveCycleForDay(snapshot, weekEnd, zoneId)
+
+            primaryInfo?.let { info ->
+                ActiveCycleBannerUi(
+                    cycleId = info.cycle.id,
+                    cycleName = info.cycle.name,
+                    activationDate = info.activationDate,
+                    isActivationDay = info.isActivationDay,
+                    weekActivationCycleName = weekActivated?.first?.name,
+                    weekActivationDate = weekActivated?.second
+                )
+            }
+        }
+
         val weekly = if (effectiveCode != null) {
             ScheduleEngine.getTimelineForNextDays(effectiveCode, snapshot, weekStart, 7, zoneId)
         } else {
@@ -368,6 +393,7 @@ class CalendarViewModel(
             weekYear = weekYear,
             weekRangeText = weekRangeText,
             isCurrentWeek = isCurrentWeek,
+            activeCycleBanner = activeCycleBanner,
             hasAnyForecastOnSelectedDate = hasData,
             use24h = prefs.use24HourFormat,
             zoneId = zoneId,

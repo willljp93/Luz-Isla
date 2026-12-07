@@ -36,6 +36,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.DateRange
@@ -247,14 +248,14 @@ fun CalendarScreen(
 
                                     if (isWeeklyMode) {
                                         AnimatedContent(
-                                            targetState = Triple(state.weekStart, state.weekEnd, state.weekNumber),
+                                            targetState = Triple(state.weekStart, state.weekEnd, state.activeCycleBanner),
                                             transitionSpec = {
                                                 fadeIn(LuzIslaMotion.effectTween(motionEnabled, 180)) togetherWith
                                                     fadeOut(LuzIslaMotion.effectTween(motionEnabled, 140))
                                             },
                                             label = "calendar_week_title",
                                             modifier = Modifier.weight(1f)
-                                        ) { (_, _, _) ->
+                                        ) { (_, _, cycleBanner) ->
                                             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                                                 val fontScale = LocalDensity.current.fontScale
                                                 val badgeText = if (maxWidth < 115.dp || fontScale >= 1.35f) {
@@ -309,22 +310,40 @@ fun CalendarScreen(
                                                         overflow = TextOverflow.Ellipsis,
                                                         modifier = Modifier.testTag("calendar_week_range")
                                                     )
+                                                    if (cycleBanner != null) {
+                                                        val weekActivationName = cycleBanner.weekActivationCycleName
+                                                        val weekActivationDate = cycleBanner.weekActivationDate
+                                                        val hasWeekActivation = weekActivationName != null && weekActivationDate != null
+                                                        val label = if (hasWeekActivation) {
+                                                            val shortDay = ScheduleEngine.formatShortDate(weekActivationDate)
+                                                            "${formatCycleIndicatorText(weekActivationName, isActivation = true)} ($shortDay)"
+                                                        } else {
+                                                            formatCycleIndicatorText(cycleBanner.cycleName, isActivation = false)
+                                                        }
+                                                        CalendarCycleIndicator(
+                                                            text = label,
+                                                            isActivationHighlighted = hasWeekActivation
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
                                     } else {
                                         AnimatedContent(
-                                            targetState = state.selectedDate,
+                                            targetState = state.selectedDate to state.activeCycleBanner,
                                             transitionSpec = {
                                                 fadeIn(LuzIslaMotion.effectTween(motionEnabled, 180)) togetherWith
                                                     fadeOut(LuzIslaMotion.effectTween(motionEnabled, 140))
                                             },
                                             label = "calendar_date_title",
                                             modifier = Modifier.weight(1f)
-                                        ) { targetDate ->
+                                        ) { (targetDate, cycleBanner) ->
                                             Column(
                                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                                modifier = Modifier.fillMaxWidth()
+                                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(vertical = 2.dp)
                                             ) {
                                                 Text(
                                                     text = ScheduleEngine.formatDateEs(targetDate),
@@ -333,7 +352,15 @@ fun CalendarScreen(
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
-                                                if (targetDate == LocalDate.of(2026, 11, 19) ||
+                                                if (cycleBanner != null) {
+                                                    CalendarCycleIndicator(
+                                                        text = formatCycleIndicatorText(
+                                                            cycleName = cycleBanner.cycleName,
+                                                            isActivation = cycleBanner.isActivationDay
+                                                        ),
+                                                        isActivationHighlighted = cycleBanner.isActivationDay
+                                                    )
+                                                } else if (targetDate == LocalDate.of(2026, 11, 19) ||
                                                     targetDate == LocalDate.of(2026, 11, 20)
                                                 ) {
                                                     Text(
@@ -420,38 +447,30 @@ fun CalendarScreen(
                 ) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(0.dp),
-                        modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 0.dp)
+                        modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 0.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            Text(
-                                text = "Modo de vista",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            SingleLineScrollableRow(
-                                spacing = 6.dp,
-                                selectedKey = state.viewMode
-                            ) {
-                                CalendarViewMode.entries.forEach { mode ->
-                                    val selected = state.viewMode == mode
-                                    val modeIcon = when (mode) {
-                                        CalendarViewMode.DAILY_COMPARATIVE -> Icons.AutoMirrored.Filled.ViewList
-                                        CalendarViewMode.WEEKLY_7_DAYS -> Icons.Filled.DateRange
-                                        CalendarViewMode.BY_CIRCUIT -> Icons.Filled.Timeline
-                                        CalendarViewMode.GROUPS -> Icons.Filled.Groups
-                                        CalendarViewMode.FIXED -> Icons.Filled.Schedule
-                                    }
-                                    UnifiedCompactPill(
-                                        selected = selected,
-                                        icon = modeIcon,
-                                        label = mode.label,
-                                        onClick = { viewModel.selectViewMode(mode) },
-                                        modifier = Modifier
-                                            .scrollableItemKey(mode)
-                                            .testTag("calendar_mode_${mode.name.lowercase()}")
-                                    )
+                        SingleLineScrollableRow(
+                            spacing = 6.dp,
+                            selectedKey = state.viewMode
+                        ) {
+                            CalendarViewMode.entries.forEach { mode ->
+                                val selected = state.viewMode == mode
+                                val modeIcon = when (mode) {
+                                    CalendarViewMode.DAILY_COMPARATIVE -> Icons.AutoMirrored.Filled.ViewList
+                                    CalendarViewMode.WEEKLY_7_DAYS -> Icons.Filled.DateRange
+                                    CalendarViewMode.BY_CIRCUIT -> Icons.Filled.Timeline
+                                    CalendarViewMode.GROUPS -> Icons.Filled.Groups
+                                    CalendarViewMode.FIXED -> Icons.Filled.Schedule
                                 }
+                                UnifiedCompactPill(
+                                    selected = selected,
+                                    icon = modeIcon,
+                                    label = mode.label,
+                                    onClick = { viewModel.selectViewMode(mode) },
+                                    modifier = Modifier
+                                        .scrollableItemKey(mode)
+                                        .testTag("calendar_mode_${mode.name.lowercase()}")
+                                )
                             }
                         }
 
@@ -940,10 +959,24 @@ fun CalendarScreen(
                     CalendarViewMode.GROUPS -> {
                         if (state.groupTimelines.isEmpty()) {
                             item(key = "no_groups") {
+                                val hasActiveCycles = state.snapshot.cycles.any { it.isActive }
+                                val hasAnyCycles = state.snapshot.cycles.isNotEmpty()
+                                val (emptyTitle, emptySubtitle) = when {
+                                    hasActiveCycles ->
+                                        "Sin ciclo vigente para esta fecha" to
+                                            "Los grupos rotativos solo se muestran en fechas dentro de un ciclo activo."
+                                    hasAnyCycles ->
+                                        "No hay ciclos rotativos activos" to
+                                            "Activa un ciclo en Circuitos > Programación para visualizar sus grupos aquí."
+                                    else ->
+                                        "No hay grupos rotativos" to
+                                            "Crea grupos en la pestaña Circuitos para visualizar sus turnos rotativos aquí."
+                                }
                                 StateNoticeCard(
                                     icon = Icons.Filled.Groups,
-                                    title = "No hay grupos rotativos",
-                                    subtitle = "Crea grupos en la pestaña Circuitos para visualizar sus turnos rotativos aquí."
+                                    title = emptyTitle,
+                                    subtitle = emptySubtitle,
+                                    testTag = "calendar_no_groups_notice"
                                 )
                             }
                         } else {
@@ -1390,4 +1423,85 @@ private fun NoForecastNoticeCard(date: LocalDate) {
         centered = false,
         testTag = "calendar_no_forecast_notice"
     )
+}
+
+private fun formatCycleIndicatorText(cycleName: String, isActivation: Boolean): String {
+    val trimmed = cycleName.trim()
+    if (trimmed.isEmpty()) return ""
+    return when {
+        isActivation -> "Nuevo ciclo: $trimmed"
+        trimmed.startsWith("ciclo", ignoreCase = true) -> trimmed
+        else -> "Ciclo: $trimmed"
+    }
+}
+
+@Composable
+private fun CalendarCycleIndicator(
+    text: String,
+    isActivationHighlighted: Boolean,
+    modifier: Modifier = Modifier
+) {
+    if (text.isBlank()) return
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier.testTag("calendar_active_cycle_indicator")
+    ) {
+        if (isActivationHighlighted) {
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = MaterialTheme.colorScheme.tertiaryContainer,
+                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)),
+                modifier = Modifier.testTag("calendar_cycle_activation_badge")
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Autorenew,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.size(11.dp)
+                    )
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            lineHeight = 12.sp,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false)
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Autorenew,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(11.dp)
+                )
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.5.sp,
+                        lineHeight = 12.sp,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    ),
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
 }
