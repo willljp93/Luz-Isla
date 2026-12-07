@@ -2,12 +2,12 @@
 
 ## 1. Versiones con soporte
 
-Las correcciones de seguridad y estabilidad se publican sobre la versión oficial más reciente en `main` y en **[GitHub Releases](https://github.com/willljp93/Luz-Isla/releases)**:
+Las correcciones de seguridad y estabilidad se publican sobre la versión oficial más reciente en `main`, **[GitHub Releases](https://github.com/willljp93/Luz-Isla/releases)** y **[Apklis](https://www.apklis.cu/application/com.threeare.luzisla)**:
 
 | Versión | Estado |
 |---|---|
-| `2026.12.01.1` y posteriores | Soportada |
-| Anteriores a `2026.12.01.1` | Sin soporte activo (actualizar al último Release) |
+| `2026.12.06.1` y posteriores (`2026.12.07.1` actual) | Soportada |
+| Anteriores a `2026.12.06.1` | Sin soporte activo (actualizar al último Release) |
 
 ---
 
@@ -24,7 +24,7 @@ Incluye pasos de reproducción, versión afectada (`BuildConfig.VERSION_NAME` / 
 
 ## 3. Verificación criptográfica de APK oficiales
 
-Todos los APK oficiales de **Luz Isla** se publican exclusivamente desde el workflow automático `.github/workflows/release.yml` en **[GitHub Releases](https://github.com/willljp93/Luz-Isla/releases)** bajo:
+Todos los APK oficiales de **Luz Isla** se compilan exclusivamente desde el workflow automático `.github/workflows/release.yml` para su publicación en **[GitHub Releases](https://github.com/willljp93/Luz-Isla/releases)** y distribución oficial en **[Apklis](https://www.apklis.cu/application/com.threeare.luzisla)**, **Telegram** (`t.me/Luz_Isla`) y **WhatsApp** bajo:
 
 - **ID de paquete oficial (`applicationId`):** `com.threeare.luzisla`
 - **Firmante oficial:** `CN=Luz Isla, O=3are, C=CU`

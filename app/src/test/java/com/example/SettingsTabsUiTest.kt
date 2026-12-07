@@ -543,6 +543,12 @@ class SettingsTabsUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("settings_updates_status_badge").assertTextContains("Sin conexión")
         composeRule.onNodeWithTag("settings_updates_available_panel").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("update_channel_apklis"))
+        composeRule.onNodeWithTag("update_channel_apklis").assertIsDisplayed()
+        composeRule.onNodeWithTag("update_channel_apklis").assertTextContains("Apklis")
+        composeRule.onNodeWithTag("update_channel_apklis").assertTextContains("Abrir")
     }
 
     @Test

@@ -8,7 +8,11 @@ Luz Isla es una aplicación Android *offline-first* para consultar, organizar y 
 
 <p align="left">
   <a href="https://github.com/willljp93/Luz-Isla/releases/latest">
-    <strong>⬇ Descargar la última versión</strong>
+    <strong>⬇ Descargar última versión (GitHub)</strong>
+  </a>
+  &nbsp;•&nbsp;
+  <a href="https://www.apklis.cu/application/com.threeare.luzisla">
+    <strong>📱 Descargar en Apklis</strong>
   </a>
 </p>
 
@@ -35,9 +39,9 @@ Luz Isla es una aplicación Android *offline-first* para consultar, organizar y 
 
 ### Explorar horarios y calendarios
 - Consultar la programación en las vistas **Diario**, **Semanal**, **Detallado**, **Rotativos** y **Fijos**.
-- Explorar líneas de tiempo y segmentos de servicio durante el día.
-- Navegar entre fechas y consultar la programación de cada circuito.
-- Visualizar grupos y ciclos de rotación.
+- Ver semanas naturales completas en **Semanal** con número anual de semana e inicio configurable (**Automático según Android**, **Domingo** o **Lunes ISO 8601**).
+- Explorar líneas de tiempo y segmentos de servicio durante el día completo (`00:00` – `24:00`).
+- Navegar entre fechas (incluyendo rueda cilíndrica 3D y botón **Hoy**) y consultar grupos y ciclos de rotación.
 
 ### Administrar la programación
 - Crear y editar circuitos, nombres, comentarios y favoritos, con ordenamiento predeterminado por **Código oficial (`A–Z`)**, además de **Orden manual**, **Nombre** o **Modalidad**.
@@ -62,21 +66,27 @@ Luz Isla es una aplicación Android *offline-first* para consultar, organizar y 
 
 ### Personalizar la experiencia
 - Interfaz basada en **Material Design 3 Expressive** con movimiento físico por resortes, escala táctil al pulsar, tipografía modular (`Space Grotesk`, `Plus Jakarta Sans`, `JetBrains Mono`), tema claro, oscuro o del sistema y colores dinámicos en Android 12+.
+- **Modo Lite (rendimiento)** para dispositivos de bajos recursos que desactiva animaciones, rebotes, desenfoques, elevaciones y pulsos eléctricos.
 - Diálogos, hojas de detalles, selectores de fecha/hora/zona horaria, menús desplegables y snackbars unificados bajo componentes M3 Expressive.
-- Preferencias de zona horaria, formato de 12 o 24 horas, ventana centrada **±12 h** en Hoy y paso configurable de etiquetas horarias (**2 h**, **3 h** o **4 h**) en la línea de tiempo.
+- Preferencias de zona horaria, formato de 12 o 24 horas, inicio de semana del calendario, ventana centrada **±12 h** en Hoy y paso configurable de etiquetas horarias (**2 h**, **3 h** o **4 h**) en la línea de tiempo.
 - Pantallas adaptables a diferentes tamaños y resoluciones (`NavigationBar` flotante / `NavigationRail`).
 
 ---
 
 ## Descargar e instalar
 
-<a href="https://github.com/willljp93/Luz-Isla/releases/latest">
-  <img src="https://img.shields.io/badge/Descargar_última_versión-2ea44f?style=for-the-badge&logo=android&logoColor=white" alt="Descargar última versión">
-</a>
+<p align="left">
+  <a href="https://github.com/willljp93/Luz-Isla/releases/latest">
+    <img src="https://img.shields.io/badge/Descargar_en_GitHub-2ea44f?style=for-the-badge&logo=android&logoColor=white" alt="Descargar última versión en GitHub">
+  </a>
+  <a href="https://www.apklis.cu/application/com.threeare.luzisla">
+    <img src="https://img.shields.io/badge/Descargar_en_Apklis-0077CC?style=for-the-badge&logo=googleplay&logoColor=white" alt="Descargar en Apklis">
+  </a>
+</p>
 
-Todas las compilaciones publicadas están en **[GitHub Releases](https://github.com/willljp93/Luz-Isla/releases)**.
+Todas las compilaciones oficiales se publican en **[GitHub Releases](https://github.com/willljp93/Luz-Isla/releases)** y en **[Apklis (`com.threeare.luzisla`)](https://www.apklis.cu/application/com.threeare.luzisla)**.
 
-En cada versión encontrarás, cuando estén disponibles, estas variantes:
+En cada versión de GitHub Releases encontrarás, cuando estén disponibles, estas variantes:
 
 | Archivo | Dispositivo recomendado |
 |---|---|
@@ -85,10 +95,12 @@ En cada versión encontrarás, cuando estén disponibles, estas variantes:
 | `LuzIsla-v<versión>-universal.apk` | Instalador universal para las arquitecturas compatibles. |
 | `LuzIsla-v<versión>-sha256.txt` | Checksums para verificar la integridad de los APK. |
 
-**Recomendación:** descarga `arm64-v8a` si tu teléfono es de 64 bits. Si no conoces la arquitectura, utiliza el APK universal. Los instaladores oficiales usan el paquete `com.threeare.luzisla` y su firma puede verificarse con `sha256sum` y `apksigner` según se detalla en [Seguridad](SECURITY.md).
+**Recomendación:** descarga `arm64-v8a` si tu teléfono es de 64 bits (o instala directamente desde **[Apklis](https://www.apklis.cu/application/com.threeare.luzisla)** en Cuba). Si no conoces la arquitectura, utiliza el APK universal. Los instaladores oficiales usan el paquete `com.threeare.luzisla` y su firma puede verificarse con `sha256sum` y `apksigner` según se detalla en [Seguridad](SECURITY.md).
 
 También puedes consultar nuevas versiones desde **Ajustes → Actualizaciones y descargas** dentro de la aplicación (con descarga directa opcional del APK compatible) o seguir los canales oficiales de difusión y descargas:
 
+- **Apklis:** [Luz Isla en Apklis](https://www.apklis.cu/application/com.threeare.luzisla) (`com.threeare.luzisla`)
+- **GitHub Releases:** [Últimas versiones oficiales](https://github.com/willljp93/Luz-Isla/releases)
 - **Telegram:** [Canal oficial de Luz Isla](https://t.me/Luz_Isla) (`https://t.me/Luz_Isla`)
 - **WhatsApp:** [Canal oficial de Luz Isla](https://whatsapp.com/channel/0029VbDi6cMIyPtYsb8FeR3a)
 
@@ -130,7 +142,7 @@ También puedes consultar nuevas versiones desde **Ajustes → Actualizaciones y
 - Gradle Wrapper incluido en el repositorio (`Gradle 9.9.3`).
 
 ### Versionado y Package ID
-La fuente única de verdad es [`version.properties`](version.properties) con formato `YYYY.MM.DD.N` y `versionCode` compacto `YYMMDDNN` (por ejemplo, `2026.12.06.1` → `26120601`). `app/build.gradle.kts` valida calendario y rango `1..99` directamente desde `version.properties`, usa `com.aistudio.luzisla.ijvapp` como `applicationId` predeterminado de desarrollo local y acepta `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId` (`com.threeare.luzisla` en Releases oficiales).
+La fuente única de verdad es [`version.properties`](version.properties) con formato `YYYY.MM.DD.N` y `versionCode` compacto `YYMMDDNN` (por ejemplo, `2026.12.07.1` → `26120701`). `app/build.gradle.kts` valida calendario y rango `1..99` directamente desde `version.properties`, usa `com.aistudio.luzisla.ijvapp` como `applicationId` predeterminado de desarrollo local y acepta `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId` (`com.threeare.luzisla` en Releases oficiales).
 
 ### Comandos
 

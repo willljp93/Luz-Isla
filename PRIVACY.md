@@ -9,7 +9,7 @@
 Toda tu configuración operativa se guarda exclusivamente en el almacenamiento privado de la aplicación mediante **Room** (`luz_isla.db`) y **DataStore Preferences** (`luz_isla_prefs`):
 
 - Catálogo de circuitos, grupos rotativos, ciclos, horarios fijos, excepciones manuales, relaciones y copias de respaldo previas a importaciones/sincronizaciones.
-- Preferencias personales: circuitos marcados como **Favoritos**, circuito seleccionado como **Mi vivienda**, nombres personalizados, comentarios, tema, zona horaria, paso horario de la línea de tiempo, preferencias de notificaciones, widgets e ícono dinámico.
+- Preferencias personales: circuitos marcados como **Favoritos**, circuito seleccionado como **Mi vivienda**, nombres personalizados, comentarios, tema, **Modo Lite**, zona horaria, inicio de semana del calendario, paso horario de la línea de tiempo, preferencias de notificaciones, widgets e ícono dinámico.
 - Cachés locales opcionales para uso sin conexión: última respuesta solar, copia local de `CHANGELOG_LITE.md` y último estado conocido de GitHub Releases.
 
 > **Respaldo del sistema (`allowBackup`):** el manifiesto de Android tiene habilitado `android:allowBackup="true"` con reglas predeterminadas del sistema operativo, por lo que el usuario puede tener activa la copia de seguridad estándar de Android según la configuración de su dispositivo.
@@ -30,9 +30,9 @@ La aplicación **no envía datos personales, identificadores de dispositivo, ubi
    - **Cuándo ocurre:** en segundo plano con caché de 6 horas o manualmente desde *Acerca de Luz Isla*.
 4. **Comprobación de actualizaciones y descargas (`api.github.com/repos/willljp93/Luz-Isla/releases`)**
    - **Cuándo ocurre:** según la frecuencia configurada (`12 h`, `24 h`, `48 h` o *Solo manual*).
-   - **Qué se envía:** cabecera estándar `User-Agent` con la versión instalada de la app (p. ej. `Luz-Isla-Android/2026.12.03.2`) para consultar la última versión publicada. Si activas la descarga directa del APK, Android `DownloadManager` descarga el instalador oficial en tu carpeta de Descargas.
+   - **Qué se envía:** cabecera estándar `User-Agent` con la versión instalada de la app (p. ej. `Luz-Isla-Android/2026.12.07.1`) para consultar la última versión publicada. Si activas la descarga directa del APK, Android `DownloadManager` descarga el instalador oficial en tu carpeta de Descargas.
 
-*(Como en cualquier conexión HTTPS estándar, los proveedores de alojamiento externos como GitHub o SunriseSunset.io pueden registrar temporalmente la dirección IP técnica de la petición conforme a sus propias políticas de privacidad).*
+*(Los enlaces externos en Ajustes hacia Apklis, Telegram o WhatsApp solo se abren cuando los pulsas explícitamente en tu navegador. Como en cualquier conexión HTTPS estándar, los proveedores de alojamiento externos como GitHub o SunriseSunset.io pueden registrar temporalmente la dirección IP técnica de la petición conforme a sus propias políticas de privacidad).*
 
 ---
 

@@ -32,6 +32,27 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 
 ---
 
+## [2026.12.07.1] - 2026-12-07 (`Build 26120701`)
+
+### Resumen breve
+- Semanas reales configurables en Calendario, Modo Lite de rendimiento y canal oficial en Apklis.
+
+### Agregado
+- **Calendario semanal por semanas naturales configurables (`CalendarWeekUtils`)**: la vista **Semanal** muestra siempre la semana completa correspondiente a la fecha seleccionada con número de semana en formato compacto, e incorpora selector en *Ajustes → Zona horaria y formato → Calendario • Inicio de semana* entre **Automático (Android)** (preferencia regional real del sistema), **Domingo** y **Lunes (ISO 8601)**.
+- **Modo Lite (rendimiento)** en *Ajustes → Apariencia e interfaz*: opción dedicada (`LocalLiteMode`) para dispositivos de bajos recursos que desactiva animaciones, física de resortes, desenfoques, elevaciones y pulsos eléctricos, inhibiendo automáticamente *Animar los estados eléctricos* mientras esté activo.
+- **Canal oficial de descargas en Apklis**: habilitado el acceso directo a **Apklis** (`https://www.apklis.cu/application/com.threeare.luzisla`) en *Ajustes → Actualizaciones y descargas* y en la documentación oficial.
+
+### Cambiado
+- **Reorganización y limpieza visual en Ajustes y Calendario**: traslado de *Calendario • Inicio de semana* a *Zona horaria y formato*, eliminación de la etiqueta redundante de versión en la cabecera de Ajustes, ajuste de márgenes en el selector de *Modo de vista*, eliminación de la etiqueta redundante de fecha y selección individual en las tarjetas semanales, e indicador compacto de número de semana.
+- **Etiquetas responsivas de estado eléctrico**: los indicadores *Con servicio* y *Sin servicio* se muestran en una sola línea por defecto y solo pasan a dos líneas en escalas de texto grandes para evitar recortes.
+- **Documentación y preparación para release oficial**: actualización de `README.md`, `SECURITY.md`, `PRIVACY.md`, `docs/GUIA_DE_USO.md`, `docs/FUNCIONES_Y_ARQUITECTURA.md` e historial integrado para el lanzamiento oficial `2026.12.07.1`.
+
+### Corregido
+- **Botón «Hoy» y rueda 3D en Calendario / Detallado**: sincronización exacta entre la fecha seleccionada y el desplazamiento de la rueda cilíndrica 3D para navegar al día actual sin desfases de días anteriores.
+- **Intervalos diarios bajo «Centrar la vista en la hora actual»**: en *Calendario → Detallado*, la lista de horarios inferior muestra siempre los intervalos completos del día (`00:00` – `24:00`) sin alterarse por el desplazamiento visual `±12 h` de la línea de tiempo.
+
+---
+
 ## [2026.12.06.2] - 2026-12-06 (`Build 26120602`)
 
 ### Resumen breve

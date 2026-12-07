@@ -240,6 +240,60 @@ object AppChangelogCatalog {
     @Suppress("UNUSED_PARAMETER")
     fun bundledReleaseHistory(currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME): List<AppReleaseSummary> = listOf(
         AppReleaseSummary(
+            version = "v2026.12.07.1",
+            dateLabel = "07/12/2026",
+            highlight = "Semanas reales configurables, Modo Lite y canal oficial en Apklis",
+            categories = listOf(
+                ChangelogCategoryItems(
+                    category = ChangelogCategory.NUEVO,
+                    items = listOf(
+                        "Calendario semanal por semanas naturales configurables (Automático de Android, Domingo o Lunes ISO 8601) con numeración anual.",
+                        "Modo Lite (rendimiento) en Ajustes > Apariencia e interfaz para desactivar animaciones, rebotes y desenfoques en dispositivos de bajos recursos.",
+                        "Canal oficial de descargas en Apklis activo desde Ajustes > Actualizaciones y descargas."
+                    )
+                ),
+                ChangelogCategoryItems(
+                    category = ChangelogCategory.MEJORADO,
+                    items = listOf(
+                        "Inicio de semana ubicado en Zona horaria y formato, cabecera de Ajustes limpia y vista Semanal más compacta y legible.",
+                        "Etiquetas Con servicio y Sin servicio optimizadas en una sola línea con adaptación automática en fuentes grandes."
+                    )
+                ),
+                ChangelogCategoryItems(
+                    category = ChangelogCategory.ARREGLADO,
+                    items = listOf(
+                        "Botón Hoy sincronizado exactamente con la rueda 3D en Calendario Detallado.",
+                        "Horarios diarios completos en Detallado sin alterarse por la vista centrada ±12 h."
+                    )
+                )
+            )
+        ),
+        AppReleaseSummary(
+            version = "v2026.12.06.2",
+            dateLabel = "06/12/2026",
+            highlight = "Separación visual de la línea de tiempo y auditoría de textos UX",
+            categories = listOf(
+                ChangelogCategoryItems(
+                    category = ChangelogCategory.NUEVO,
+                    items = listOf(
+                        "Auditoría y mejora integral de textos UX Writing (Microcopy) en pantallas, menús y Ajustes."
+                    )
+                ),
+                ChangelogCategoryItems(
+                    category = ChangelogCategory.MEJORADO,
+                    items = listOf(
+                        "Independencia de la vista centrada ±12 h frente a los totales diarios y cálculo de intervalos."
+                    )
+                ),
+                ChangelogCategoryItems(
+                    category = ChangelogCategory.ARREGLADO,
+                    items = listOf(
+                        "Estabilidad offline de pruebas Robolectric en GitHub Actions."
+                    )
+                )
+            )
+        ),
+        AppReleaseSummary(
             version = "v2026.12.06.1",
             dateLabel = "06/12/2026",
             highlight = "Rediseño integral a Material 3 Expressive, grupos por ciclo y sincronización por URL",
@@ -517,6 +571,11 @@ object AppChangelogCatalog {
 
     @Suppress("UNUSED_PARAMETER")
     fun bundledLiteHistory(currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME): List<AppReleaseLiteSummary> = listOf(
+        AppReleaseLiteSummary(
+            version = "v2026.12.07.1",
+            dateLabel = "07/12/2026",
+            summary = "Semanas reales configurables en Calendario, Modo Lite de rendimiento y canal oficial en Apklis."
+        ),
         AppReleaseLiteSummary(
             version = "v2026.12.06.2",
             dateLabel = "06/12/2026",

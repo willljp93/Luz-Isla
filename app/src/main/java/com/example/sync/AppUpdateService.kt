@@ -303,6 +303,7 @@ class AppUpdateService(
         const val GITHUB_RELEASES_API_URL = "https://api.github.com/repos/willljp93/Luz-Isla/releases?per_page=10"
         const val TELEGRAM_CHANNEL_URL = "https://t.me/Luz_Isla"
         const val WHATSAPP_CHANNEL_URL = "https://whatsapp.com/channel/0029VbDi6cMIyPtYsb8FeR3a"
+        const val APKLIS_CHANNEL_URL = "https://www.apklis.cu/application/com.threeare.luzisla"
 
         private val json = Json { ignoreUnknownKeys = true }
         private val BUILD_REGEX = Regex("""(?:[-+]b|build[\s#:_-]*|versionCode[:\s=]+)([0-9]+)""", RegexOption.IGNORE_CASE)
@@ -333,9 +334,9 @@ class AppUpdateService(
             DistributionChannel(
                 id = "apklis",
                 name = "Apklis",
-                subtitle = "Centro de aplicaciones Android en Cuba",
-                url = null,
-                status = UpdateChannelStatus.COMING_SOON
+                subtitle = "apklis.cu • Tienda oficial de aplicaciones en Cuba",
+                url = APKLIS_CHANNEL_URL,
+                status = UpdateChannelStatus.ACTIVE
             )
         )
 

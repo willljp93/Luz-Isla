@@ -2,6 +2,9 @@
 
 <!-- Archivo generado automáticamente desde CHANGELOG.md. No editar manualmente. -->
 
+## [2026.12.07.1] - 2026-12-07
+Semanas reales configurables en Calendario, Modo Lite de rendimiento y canal oficial en Apklis.
+
 ## [2026.12.06.2] - 2026-12-06
 Separación visual de la línea de tiempo, estabilidad offline en CI de Robolectric y auditoría integral de textos UX.
 

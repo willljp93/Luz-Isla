@@ -12,18 +12,18 @@ La aplicación sigue una arquitectura **MVVM + capas de dominio limpias** sin de
 app/src/main/java/com/example/
 ├── domain/
 │   ├── model/         # Modelos inmutables (Circuit, ScheduleGroup, RotationCycle, ManualException, etc.)
-│   ├── engine/        # ScheduleEngine puro en Kotlin (intervalos [inicio, fin) y resumen diario de horas)
+│   ├── engine/        # ScheduleEngine puro en Kotlin y CalendarWeekUtils (semanas naturales y numeración regional/ISO)
 │   └── version/       # AppVersionConfig (YYYY.MM.DD.N / YYMMDDNN) y AppChangelogCatalog (créditos e historial)
 ├── data/
 │   ├── local/         # Room AppDatabase (v7), DAOs, Entities, RecordOrigin y SeedDataProvider
-│   ├── preferences/   # DataStore Preferences (apariencia, zona, ciclo solar, sync HTTPS, actualizaciones, widgets)
+│   ├── preferences/   # DataStore Preferences (apariencia, Modo Lite, zona, inicio de semana, ciclo solar, sync HTTPS, actualizaciones, widgets)
 │   └── repository/    # LuzIslaRepository (transacciones atómicas, fusión segura, respaldos y ciclos por membresía)
 ├── transfer/          # ConfigCodec (JSON + firma SHA-256) y CrockfordBase32 (códigos LUZ1-)
 ├── sync/              # HttpsSyncManager, StartupRefreshCoordinator, ForecastSyncWorker, SunriseSunsetService, AppUpdateService, ChangelogSyncService
 ├── notifications/     # ScheduleNotificationManager (alertas de horario y avisos de nueva versión) y BroadcastReceivers
 ├── widget/            # PrimaryFavoriteWidgetProvider, ConfigurableCircuitWidgetProvider, FavoritesSummaryWidgetProvider, FavoritesWidgetRenderer, LauncherIconManager
 └── ui/
-    ├── theme/         # Tema Material 3 Expressive, LuzIslaMotion, fuentes locales (Space Grotesk, Plus Jakarta Sans, JetBrains Mono) y tokens
+    ├── theme/         # Tema Material 3 Expressive, LuzIslaMotion, LocalLiteMode, fuentes locales (Space Grotesk, Plus Jakarta Sans, JetBrains Mono) y tokens
     ├── components/    # ExpressiveDialogs, ExpressiveMenuTokens, ExpressiveSnackbarHost, Timeline24hBar, Continuous3DTickerTimeline, DayNightBackdrop, IslaEmblemBadge
     └── screens/       # Onboarding, Home, Calendar, Circuits y Settings (hub + subpantallas)
 ```
@@ -56,7 +56,9 @@ Para determinar el estado de un circuito en un instante dado, el motor aplica el
   - **Ticks menores** cada **1 hora**.
   - **Ticks mayores con etiqueta** cada **2 h**, **3 h** o **4 h** según `timelineHourStepHours`, escalando automáticamente el tamaño tipográfico cuando hay mayor densidad para evitar solapamientos. En modo centrado ±12 h se alinean a horas exactas en punto sin minutos.
   - **Cambio de día**: identifica los cruces de medianoche (`12am` / `00h`) para alternar el tono de las etiquetas del día contiguo.
-- `ScheduleEngine.centeredWindowBounds(...)` alinea el inicio y el fin de la ventana centrada `±12 h` al minuto exacto (`24 h = 1440 min`) para la representación visual centrada en **Ahora**, mientras que `ScheduleEngine.summarizeTimelineDurations(...)` y `TimelineDailyHoursSummaryCard` calculan siempre los totales **Con servicio** y **Sin servicio** del día completo de **24 h** (`00:00` – `24:00`).
+- `ScheduleEngine.centeredWindowBounds(...)` alinea el inicio y el fin de la ventana centrada `±12 h` al minuto exacto (`24 h = 1440 min`) para la representación visual centrada en **Ahora**, mientras que `ScheduleEngine.summarizeTimelineDurations(...)`, los intervalos diarios en *Calendario → Detallado* (`fullDaySegments`) y `TimelineDailyHoursSummaryCard` calculan y muestran siempre el día completo de **24 h** (`00:00` – `24:00`).
+- `CalendarWeekUtils` centraliza el cálculo de semanas naturales de 7 días y su numeración anual usando `LocalePreferences` / `WeekFields.of(locale)` (Automático Android), `WeekFields.of(DayOfWeek.SUNDAY, 1)` (Domingo) o `WeekFields.ISO` (Lunes ISO 8601).
+- `LocalLiteMode` propaga el modo de bajo consumo gráfico desactivando resortes de animación, escala táctil, desenfoques, elevaciones y pulsos eléctricos cuando está activo.
 - `Continuous3DTickerTimeline` adapta toda su paleta de tambor, texto, retícula y degradados automáticamente al tema **Claro** u **Oscuro** activo.
 
 ### Persistencia local (`AppDatabase` v7) y migraciones
@@ -187,7 +189,7 @@ La carpeta pública [`ConfCircuitos/`](../ConfCircuitos/) contiene la configurac
 | :--- | :--- | :--- |
 | **GitHub Raw (`ConfCircuitos/luz_isla_config.json`)** | `Al abrir la app` (arranque) o periódico por `WorkManager` (`Cada 1 h` / `Cada 24 h`). | Conserva programación local sin sobrescribir nada y muestra aviso compacto en Inicio si falla. |
 | **GitHub Raw (`CHANGELOG_LITE.md`)** | Caché local aislada en DataStore válida por `6 h` + refresco manual desde *Acerca de Luz Isla* (`scripts/generate_changelog_lite.py` lo sincroniza desde `CHANGELOG.md`). | Muestra la última copia cacheada (*GitHub • Sincronizado*) o el historial resumido incluido en `AppChangelogCatalog` (*Incluido en la app*). |
-| **GitHub Releases API** (`willljp93/Luz-Isla`) | Frecuencia propia (`12 h`, `24 h`, `48 h` o `Solo manual`) + interruptor `notifyAppUpdates` para alertas. | Devuelve el último estado cacheado sin bloquear la app. |
+| **GitHub Releases API** (`willljp93/Luz-Isla`) | Frecuencia propia (`12 h`, `24 h`, `48 h` o `Solo manual`) + interruptor `notifyAppUpdates` para alertas y enlaces a canales oficiales (**GitHub**, **Apklis**, **Telegram** y **WhatsApp**). | Devuelve el último estado cacheado sin bloquear la app. |
 | **SunriseSunset.io** | Caché diaria para Nueva Gerona (`21.8867, -82.8056`) si `autoSolarSyncEnabled = true`. | Usa la caché más reciente o los valores locales configurados (`06:30`–`18:30` por defecto). |
 
 ---
@@ -196,7 +198,7 @@ La carpeta pública [`ConfCircuitos/`](../ConfCircuitos/) contiene la configurac
 
 ### Versionado único (`version.properties`)
 `version.properties` centraliza el versionado diario `YYYY.MM.DD.N`:
-- Formato compacto `versionCode = (YY * 1_000_000) + (MM * 10_000) + (DD * 100) + N` (por ejemplo `2026.12.06.1` → `26120601`).
+- Formato compacto `versionCode = (YY * 1_000_000) + (MM * 10_000) + (DD * 100) + N` (por ejemplo `2026.12.07.1` → `26120701`).
 
 `app/build.gradle.kts` lee directamente `version.properties` como fuente predeterminada (con validación estricta de fecha real de calendario `LocalDate` y `APP_VERSION_BUILD` en `1..99`, fallando si falta o es inválido) y acepta sobrescritura validada mediante `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId` (manteniendo `com.aistudio.luzisla.ijvapp` como predeterminado de desarrollo local y exigiendo `com.threeare.luzisla` en Releases oficiales).
 

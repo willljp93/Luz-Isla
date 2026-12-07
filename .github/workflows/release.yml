@@ -594,6 +594,7 @@ jobs:
               f"- **Commit:** `{commit_short}`",
               f"- **APK recomendado para teléfonos modernos (64 bits):** `LuzIsla-v{vname}-arm64-v8a.apk`",
               f"- **APK compatible con 32 bits / universal:** `LuzIsla-v{vname}-armeabi-v7a.apk` / `LuzIsla-v{vname}-universal.apk`",
+              "- **Apklis (Cuba):** https://www.apklis.cu/application/com.threeare.luzisla",
               "",
               f"### Novedades de v{vname}",
               "",
