@@ -518,6 +518,11 @@ object AppChangelogCatalog {
     @Suppress("UNUSED_PARAMETER")
     fun bundledLiteHistory(currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME): List<AppReleaseLiteSummary> = listOf(
         AppReleaseLiteSummary(
+            version = "v2026.12.06.2",
+            dateLabel = "06/12/2026",
+            summary = "Separación visual de la línea de tiempo, estabilidad offline en CI de Robolectric y auditoría integral de textos UX."
+        ),
+        AppReleaseLiteSummary(
             version = "v2026.12.06.1",
             dateLabel = "06/12/2026",
             summary = "Rediseño integral a Material 3 Expressive, grupos rotativos por ciclo y sincronización por URL mejorada."

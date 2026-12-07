@@ -1,0 +1,1452 @@
+﻿2026-12-07T04:15:55.6546228Z Current runner version: '2.338.2'
+2026-12-07T04:15:55.6570052Z ##[group]Runner Image Provisioner
+2026-12-07T04:15:55.6570930Z Hosted Compute Agent
+2026-12-07T04:15:55.6571501Z Version: 20261111.635
+2026-12-07T04:15:55.6572121Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-07T04:15:55.6572825Z Build Date: 2026-11-11T01:49:01Z
+2026-12-07T04:15:55.6573458Z Worker ID: {49b749a4-cb23-4933-9438-90db084d94a3}
+2026-12-07T04:15:55.6574091Z Region: westus3
+2026-12-07T04:15:55.6574630Z Cloud: Azure
+2026-12-07T04:15:55.6575155Z ##[endgroup]
+2026-12-07T04:15:55.6576523Z ##[group]Operating System
+2026-12-07T04:15:55.6577112Z Ubuntu
+2026-12-07T04:15:55.6577606Z 26.04.1
+2026-12-07T04:15:55.6578144Z LTS
+2026-12-07T04:15:55.6578879Z ##[endgroup]
+2026-12-07T04:15:55.6579408Z ##[group]Runner Image
+2026-12-07T04:15:55.6579989Z Image: ubuntu-26.04
+2026-12-07T04:15:55.6580530Z Version: 20261129.15.1
+2026-12-07T04:15:55.6581701Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
+2026-12-07T04:15:55.6583147Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
+2026-12-07T04:15:55.6584021Z ##[endgroup]
+2026-12-07T04:15:55.6585068Z ##[group]GITHUB_TOKEN Permissions
+2026-12-07T04:15:55.6587183Z Contents: read
+2026-12-07T04:15:55.6587744Z Metadata: read
+2026-12-07T04:15:55.6588480Z ##[endgroup]
+2026-12-07T04:15:55.6590467Z Secret source: Actions
+2026-12-07T04:15:55.6591408Z Cache mode: write
+2026-12-07T04:15:55.6592079Z Prepare workflow directory
+2026-12-07T04:15:55.6955011Z Prepare all required actions
+2026-12-07T04:15:55.7023152Z Getting action download info
+2026-12-07T04:15:56.0498078Z Download action repository 'actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09' (SHA:fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09)
+2026-12-07T04:15:56.1201903Z Download action repository 'actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961' (SHA:b6effb05e454b25005698d916606bdc6ffcbf961)
+2026-12-07T04:15:56.8415482Z Download action repository 'gradle/actions@8da46b539cd8fe6ab27ca75128919a18d757604c' (SHA:8da46b539cd8fe6ab27ca75128919a18d757604c)
+2026-12-07T04:15:57.9791323Z Download action repository 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' (SHA:cf430e030ddbb5b0abf93d22962f4752f3646cd9)
+2026-12-07T04:15:58.1569386Z Complete job name: Compilación y pruebas automáticas (sin Release)
+2026-12-07T04:15:58.2344429Z ##[group]Run actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+2026-12-07T04:15:58.2345191Z with:
+2026-12-07T04:15:58.2345468Z   fetch-depth: 0
+2026-12-07T04:15:58.2345758Z   repository: willljp93/Luz-Isla
+2026-12-07T04:15:58.2348607Z   token: ***
+2026-12-07T04:15:58.2348879Z   ssh-strict: true
+2026-12-07T04:15:58.2349141Z   ssh-user: git
+2026-12-07T04:15:58.2349424Z   persist-credentials: true
+2026-12-07T04:15:58.2349715Z   clean: true
+2026-12-07T04:15:58.2349997Z   sparse-checkout-cone-mode: true
+2026-12-07T04:15:58.2350332Z   fetch-tags: false
+2026-12-07T04:15:58.2350606Z   show-progress: true
+2026-12-07T04:15:58.2350907Z   lfs: false
+2026-12-07T04:15:58.2351156Z   submodules: false
+2026-12-07T04:15:58.2351435Z   set-safe-directory: true
+2026-12-07T04:15:58.2351757Z   allow-unsafe-pr-checkout: false
+2026-12-07T04:15:58.2352313Z ##[endgroup]
+2026-12-07T04:15:58.4793453Z Syncing repository: willljp93/Luz-Isla
+2026-12-07T04:15:58.4795892Z ##[group]Getting Git version info
+2026-12-07T04:15:58.4796827Z Working directory is '/home/runner/work/Luz-Isla/Luz-Isla'
+2026-12-07T04:15:58.4798009Z [command]/usr/bin/git version
+2026-12-07T04:15:58.4798997Z git version 2.56.1
+2026-12-07T04:15:58.4812933Z ##[endgroup]
+2026-12-07T04:15:58.4834641Z Temporarily overriding HOME='/home/runner/work/_temp/96f4e70f-97a1-4a42-bef8-e5151e1da9b0' before making global git config changes
+2026-12-07T04:15:58.4836142Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-07T04:15:58.4841109Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Luz-Isla/Luz-Isla
+2026-12-07T04:15:58.4910903Z Deleting the contents of '/home/runner/work/Luz-Isla/Luz-Isla'
+2026-12-07T04:15:58.4923181Z ##[group]Initializing the repository
+2026-12-07T04:15:58.4927630Z [command]/usr/bin/git init /home/runner/work/Luz-Isla/Luz-Isla
+2026-12-07T04:15:58.5019285Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-07T04:15:58.5020593Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-07T04:15:58.5021677Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-07T04:15:58.5022533Z hint: call:
+2026-12-07T04:15:58.5023000Z hint:
+2026-12-07T04:15:58.5023621Z hint: 	git config --global init.defaultBranch <name>
+2026-12-07T04:15:58.5024384Z hint:
+2026-12-07T04:15:58.5025053Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-07T04:15:58.5026136Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-07T04:15:58.5026987Z hint:
+2026-12-07T04:15:58.5027490Z hint: 	git branch -m <name>
+2026-12-07T04:15:58.5028017Z hint:
+2026-12-07T04:15:58.5028893Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-07T04:15:58.5030092Z Initialized empty Git repository in /home/runner/work/Luz-Isla/Luz-Isla/.git/
+2026-12-07T04:15:58.5040786Z [command]/usr/bin/git remote add origin https://github.com/willljp93/Luz-Isla
+2026-12-07T04:15:58.5084143Z ##[endgroup]
+2026-12-07T04:15:58.5085172Z ##[group]Disabling automatic garbage collection
+2026-12-07T04:15:58.5087824Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-07T04:15:58.5117042Z ##[endgroup]
+2026-12-07T04:15:58.5118124Z ##[group]Setting up auth
+2026-12-07T04:15:58.5124424Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-07T04:15:58.5166807Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-07T04:15:58.5596167Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-07T04:15:58.5641525Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-07T04:15:58.5866257Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-07T04:15:58.5895161Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-07T04:15:58.6105289Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-07T04:15:58.6141844Z ##[endgroup]
+2026-12-07T04:15:58.6143237Z ##[group]Fetching the repository
+2026-12-07T04:15:58.6152236Z [command]/usr/bin/git -c protocol.version=2 fetch --prune --no-recurse-submodules origin +refs/heads/*:refs/remotes/origin/* +refs/tags/*:refs/tags/*
+2026-12-07T04:15:59.8770419Z From https://github.com/willljp93/Luz-Isla
+2026-12-07T04:15:59.8771779Z  * [new branch]      automation/bump-version-after-2026.12.01.2 -> origin/automation/bump-version-after-2026.12.01.2
+2026-12-07T04:15:59.8773271Z  * [new branch]      automation/bump-version-after-2026.12.01.3 -> origin/automation/bump-version-after-2026.12.01.3
+2026-12-07T04:15:59.8774588Z  * [new branch]      automation/bump-version-after-2026.12.03.2 -> origin/automation/bump-version-after-2026.12.03.2
+2026-12-07T04:15:59.8775834Z  * [new branch]      automation/bump-version-after-2026.12.05.1 -> origin/automation/bump-version-after-2026.12.05.1
+2026-12-07T04:15:59.8777034Z  * [new branch]      automation/bump-version-after-2026.12.06.1 -> origin/automation/bump-version-after-2026.12.06.1
+2026-12-07T04:15:59.8778616Z  * [new branch]      dependabot/github_actions/actions/checkout-7.0.1 -> origin/dependabot/github_actions/actions/checkout-7.0.1
+2026-12-07T04:15:59.8780176Z  * [new branch]      dependabot/github_actions/actions/setup-java-6.3.0 -> origin/dependabot/github_actions/actions/setup-java-6.3.0
+2026-12-07T04:15:59.8782012Z  * [new branch]      dependabot/gradle/androidx.camera-camera-lifecycle-1.7.0 -> origin/dependabot/gradle/androidx.camera-camera-lifecycle-1.7.0
+2026-12-07T04:15:59.8783854Z  * [new branch]      dependabot/gradle/com.google.android.libraries.identity.googleid-googleid-1.2.1 -> origin/dependabot/gradle/com.google.android.libraries.identity.googleid-googleid-1.2.1
+2026-12-07T04:15:59.8785024Z  * [new branch]      main                     -> origin/main
+2026-12-07T04:15:59.8785798Z  * [new tag]         v2.0-b2                  -> v2.0-b2
+2026-12-07T04:15:59.8786583Z  * [new tag]         v2026.11.23.1-b26112301  -> v2026.11.23.1-b26112301
+2026-12-07T04:15:59.8787498Z  * [new tag]         v2026.11.24.3-b26112403  -> v2026.11.24.3-b26112403
+2026-12-07T04:15:59.8788793Z  * [new tag]         v2026.11.25.1-b26112501  -> v2026.11.25.1-b26112501
+2026-12-07T04:15:59.8790039Z  * [new tag]         v2026.11.25.2-b26112502  -> v2026.11.25.2-b26112502
+2026-12-07T04:15:59.8790748Z  * [new tag]         v2026.11.26.1-b26112601  -> v2026.11.26.1-b26112601
+2026-12-07T04:15:59.8791492Z  * [new tag]         v2026.11.27.1-b26112701  -> v2026.11.27.1-b26112701
+2026-12-07T04:15:59.8792155Z  * [new tag]         v2026.11.27.2-b26112702  -> v2026.11.27.2-b26112702
+2026-12-07T04:15:59.8792938Z  * [new tag]         v2026.11.27.3-b26112703  -> v2026.11.27.3-b26112703
+2026-12-07T04:15:59.8793677Z  * [new tag]         v2026.11.27.4-b26112704  -> v2026.11.27.4-b26112704
+2026-12-07T04:15:59.8794288Z  * [new tag]         v2026.11.27.5-b26112705  -> v2026.11.27.5-b26112705
+2026-12-07T04:15:59.8794918Z  * [new tag]         v2026.11.28.1-b26112801  -> v2026.11.28.1-b26112801
+2026-12-07T04:15:59.8795545Z  * [new tag]         v2026.11.28.2-b26112802  -> v2026.11.28.2-b26112802
+2026-12-07T04:15:59.8796343Z  * [new tag]         v2026.11.29.1-b26112901  -> v2026.11.29.1-b26112901
+2026-12-07T04:15:59.8797369Z  * [new tag]         v2026.11.29.10-b26112910 -> v2026.11.29.10-b26112910
+2026-12-07T04:15:59.8798943Z  * [new tag]         v2026.11.29.2-b26112902  -> v2026.11.29.2-b26112902
+2026-12-07T04:15:59.8799787Z  * [new tag]         v2026.11.29.3-b26112903  -> v2026.11.29.3-b26112903
+2026-12-07T04:15:59.8800581Z  * [new tag]         v2026.11.29.4-b26112904  -> v2026.11.29.4-b26112904
+2026-12-07T04:15:59.8801879Z  * [new tag]         v2026.11.29.5-b26112905  -> v2026.11.29.5-b26112905
+2026-12-07T04:15:59.8802805Z  * [new tag]         v2026.11.29.6-b26112906  -> v2026.11.29.6-b26112906
+2026-12-07T04:15:59.8803493Z  * [new tag]         v2026.11.29.7-b26112907  -> v2026.11.29.7-b26112907
+2026-12-07T04:15:59.8804176Z  * [new tag]         v2026.11.29.8-b26112908  -> v2026.11.29.8-b26112908
+2026-12-07T04:15:59.8804904Z  * [new tag]         v2026.11.29.9-b26112909  -> v2026.11.29.9-b26112909
+2026-12-07T04:15:59.8805607Z  * [new tag]         v2026.12.01.1-b26120101  -> v2026.12.01.1-b26120101
+2026-12-07T04:15:59.8806256Z  * [new tag]         v2026.12.01.2-b26120102  -> v2026.12.01.2-b26120102
+2026-12-07T04:15:59.8806876Z  * [new tag]         v2026.12.01.3-b26120103  -> v2026.12.01.3-b26120103
+2026-12-07T04:15:59.8807495Z  * [new tag]         v2026.12.03.1-b26120301  -> v2026.12.03.1-b26120301
+2026-12-07T04:15:59.8808423Z  * [new tag]         v2026.12.03.2-b26120302  -> v2026.12.03.2-b26120302
+2026-12-07T04:15:59.8809182Z  * [new tag]         v2026.12.05.1-b26120501  -> v2026.12.05.1-b26120501
+2026-12-07T04:15:59.8809929Z  * [new tag]         v2026.12.06.1-b26120601  -> v2026.12.06.1-b26120601
+2026-12-07T04:15:59.8811675Z [command]/usr/bin/git branch --list --remote origin/main
+2026-12-07T04:15:59.8815182Z   origin/main
+2026-12-07T04:15:59.8825158Z [command]/usr/bin/git rev-parse refs/remotes/origin/main
+2026-12-07T04:15:59.8849413Z 6db3f981cb6975112e8dbbe080fdc7ca8d4f8b29
+2026-12-07T04:15:59.8850915Z ##[endgroup]
+2026-12-07T04:15:59.8851590Z ##[group]Determining the checkout info
+2026-12-07T04:15:59.8852365Z ##[endgroup]
+2026-12-07T04:15:59.8857567Z [command]/usr/bin/git sparse-checkout disable
+2026-12-07T04:15:59.8905348Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-07T04:15:59.8928554Z ##[group]Checking out the ref
+2026-12-07T04:15:59.8932620Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+2026-12-07T04:15:59.9419318Z Switched to a new branch 'main'
+2026-12-07T04:15:59.9423160Z branch 'main' set up to track 'origin/main'.
+2026-12-07T04:15:59.9430313Z ##[endgroup]
+2026-12-07T04:15:59.9474550Z [command]/usr/bin/git log -1 --format=%H
+2026-12-07T04:15:59.9496198Z 6db3f981cb6975112e8dbbe080fdc7ca8d4f8b29
+2026-12-07T04:15:59.9709190Z ##[group]Run if [ "push" = "pull_request" ]; then
+2026-12-07T04:15:59.9709699Z [36;1mif [ "push" = "pull_request" ]; then[0m
+2026-12-07T04:15:59.9710036Z [36;1m  BASE_SHA=""[0m
+2026-12-07T04:15:59.9710289Z [36;1m  HEAD_SHA=""[0m
+2026-12-07T04:15:59.9710669Z [36;1m  CHANGED=$(git diff --name-only "$BASE_SHA...$HEAD_SHA" || true)[0m
+2026-12-07T04:15:59.9711263Z [36;1m  if [ -n "$CHANGED" ] && ! echo "$CHANGED" | grep -qvE '^ConfCircuitos/'; then[0m
+2026-12-07T04:15:59.9711751Z [36;1m    echo "skip_build=true" >> "$GITHUB_OUTPUT"[0m
+2026-12-07T04:15:59.9712280Z [36;1m    echo "Solo se modificaron archivos en ConfCircuitos/; se omite la compilación y pruebas de la app."[0m
+2026-12-07T04:15:59.9712750Z [36;1m    exit 0[0m
+2026-12-07T04:15:59.9712955Z [36;1m  fi[0m
+2026-12-07T04:15:59.9713141Z [36;1mfi[0m
+2026-12-07T04:15:59.9713372Z [36;1mecho "skip_build=false" >> "$GITHUB_OUTPUT"[0m
+2026-12-07T04:15:59.9736217Z shell: /usr/bin/bash -e {0}
+2026-12-07T04:15:59.9736555Z ##[endgroup]
+2026-12-07T04:15:59.9871669Z ##[group]Run python3 scripts/generate_changelog_lite.py --check
+2026-12-07T04:15:59.9872257Z [36;1mpython3 scripts/generate_changelog_lite.py --check[0m
+2026-12-07T04:15:59.9891123Z shell: /usr/bin/bash -e {0}
+2026-12-07T04:15:59.9891379Z ##[endgroup]
+2026-12-07T04:16:00.0326831Z OK: CHANGELOG_LITE.md está sincronizado con CHANGELOG.md (16 versiones).
+2026-12-07T04:16:00.0421910Z ##[group]Run chmod +x gradlew
+2026-12-07T04:16:00.0422201Z [36;1mchmod +x gradlew[0m
+2026-12-07T04:16:00.0441070Z shell: /usr/bin/bash -e {0}
+2026-12-07T04:16:00.0441338Z ##[endgroup]
+2026-12-07T04:16:00.0619376Z ##[group]Run actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+2026-12-07T04:16:00.0619756Z with:
+2026-12-07T04:16:00.0619960Z   java-version: 21
+2026-12-07T04:16:00.0620173Z   distribution: temurin
+2026-12-07T04:16:00.0620397Z   java-package: jdk
+2026-12-07T04:16:00.0620608Z   check-latest: false
+2026-12-07T04:16:00.0620819Z   set-default: true
+2026-12-07T04:16:00.0621030Z   verify-signature: false
+2026-12-07T04:16:00.0621255Z   server-id: github
+2026-12-07T04:16:00.0621467Z   server-username: GITHUB_ACTOR
+2026-12-07T04:16:00.0621731Z   server-password: GITHUB_TOKEN
+2026-12-07T04:16:00.0621981Z   overwrite-settings: true
+2026-12-07T04:16:00.0622208Z   job-status: success
+2026-12-07T04:16:00.0624627Z   token: ***
+2026-12-07T04:16:00.0624874Z   show-download-progress: false
+2026-12-07T04:16:00.0625125Z ##[endgroup]
+2026-12-07T04:16:00.2268611Z ##[group]Installed distributions
+2026-12-07T04:16:00.2327124Z Resolved Java 21.0.13+2 from tool-cache
+2026-12-07T04:16:00.2327734Z Setting Java 21.0.13+2 as the default
+2026-12-07T04:16:00.2337337Z Creating toolchains.xml for JDK version 21 from temurin
+2026-12-07T04:16:00.2406411Z Writing to /home/runner/.m2/toolchains.xml
+2026-12-07T04:16:00.2407121Z 
+2026-12-07T04:16:00.2407644Z Java configuration:
+2026-12-07T04:16:00.2408052Z   Distribution: temurin
+2026-12-07T04:16:00.2408686Z   Version: 21.0.13+2
+2026-12-07T04:16:00.2409233Z   Path: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-07T04:16:00.2409728Z 
+2026-12-07T04:16:00.2410296Z ##[endgroup]
+2026-12-07T04:16:00.2450910Z Creating settings.xml with server-id: github
+2026-12-07T04:16:00.2451521Z Writing to /home/runner/.m2/settings.xml
+2026-12-07T04:16:00.2452780Z Configured MAVEN_ARGS to include -ntp to suppress Maven transfer progress logs. Set 'show-download-progress: true' to keep the download progress output.
+2026-12-07T04:16:00.2769383Z ##[group]Run gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+2026-12-07T04:16:00.2770049Z with:
+2026-12-07T04:16:00.2770366Z   gradle-version: 9.9.3
+2026-12-07T04:16:00.2770751Z   cache-provider: enhanced
+2026-12-07T04:16:00.2771136Z   cache-disabled: false
+2026-12-07T04:16:00.2771493Z   cache-read-only: false
+2026-12-07T04:16:00.2771882Z   cache-write-only: false
+2026-12-07T04:16:00.2772276Z   cache-overwrite-existing: false
+2026-12-07T04:16:00.2772706Z   cache-cleanup: on-success
+2026-12-07T04:16:00.2773167Z   gradle-home-cache-includes: caches
+notifications
+
+2026-12-07T04:16:00.2773690Z   add-job-summary: always
+2026-12-07T04:16:00.2774096Z   add-job-summary-as-pr-comment: never
+2026-12-07T04:16:00.2774558Z   dependency-graph: disabled
+2026-12-07T04:16:00.2775062Z   dependency-graph-report-dir: dependency-graph-reports
+2026-12-07T04:16:00.2775659Z   dependency-graph-continue-on-failure: true
+2026-12-07T04:16:00.2776194Z   build-scan-publish: false
+2026-12-07T04:16:00.2776640Z   validate-wrappers: true
+2026-12-07T04:16:00.2777041Z   allow-snapshot-wrappers: false
+2026-12-07T04:16:00.2777495Z   gradle-home-cache-strict-match: false
+2026-12-07T04:16:00.2777957Z   workflow-job-context: null
+2026-12-07T04:16:00.2782581Z   github-token: ***
+2026-12-07T04:16:00.2782922Z env:
+2026-12-07T04:16:00.2783394Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-07T04:16:00.2784211Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-07T04:16:00.2784855Z   MAVEN_ARGS: -ntp
+2026-12-07T04:16:00.2785190Z ##[endgroup]
+2026-12-07T04:16:00.7549743Z Merged default JDK locations into /home/runner/.m2/toolchains.xml
+2026-12-07T04:16:00.7570405Z Enhanced Caching: This build is using the proprietary 'gradle-actions-caching' provider for optimized caching support. See https://github.com/gradle/actions/blob/main/DISTRIBUTION.md for terms of use and opt-out instructions.
+2026-12-07T04:16:00.8414789Z ##[group]Restore Gradle state from cache
+2026-12-07T04:16:01.0854152Z Cache hit for restore-key: gradle-home-v2|Linux-X64|build-and-test[be30620a84fb306ec428287efdfee9fc]-ea5fe41b5d5b6b0637b0a2b0afec99b16490e493
+2026-12-07T04:16:02.3547025Z Received 421459 of 8810067 (4.8%), 0.4 MBs/sec
+2026-12-07T04:16:02.3928283Z Received 8810067 of 8810067 (100.0%), 8.1 MBs/sec
+2026-12-07T04:16:02.3929162Z Cache Size: ~8 MB (8810067 B)
+2026-12-07T04:16:02.3959111Z [command]/usr/bin/tar -xf /home/runner/work/_temp/c7ccf086-e171-4874-b271-8a455928d208/cache.tzst -P -C /home/runner/work/Luz-Isla/Luz-Isla --use-compress-program unzstd
+2026-12-07T04:16:02.5510735Z Cache restored successfully
+2026-12-07T04:16:02.5518007Z Restored cache entry with key gradle-home-v2|Linux-X64|build-and-test[be30620a84fb306ec428287efdfee9fc]-6db3f981cb6975112e8dbbe080fdc7ca8d4f8b29 in 1709ms
+2026-12-07T04:16:02.7900603Z Cache hit for: gradle-instrumented-jars-v2-45029a4f7db764cd5e32ea10e45d6822
+2026-12-07T04:16:02.8017733Z Cache hit for: gradle-wrapper-zips-v2-60584a27cbff8f66edfb8e7fdfa4dd4f
+2026-12-07T04:16:02.8054060Z Cache hit for: gradle-dependencies-v2-c274d118b911312859026c09b6bd5cf5
+2026-12-07T04:16:02.8063716Z Cache hit for: gradle-build-cache-v2-14a6aeb33e6407f4bfa3956602d10225
+2026-12-07T04:16:02.8069697Z Cache hit for: gradle-transforms-v2-262d5aad92973d3dd7ac1e2ca9e57a53
+2026-12-07T04:16:02.8128581Z Cache hit for: gradle-kotlin-dsl-v2-e260b201c32061cd5f2c212b403475e5
+2026-12-07T04:16:02.8133773Z Cache hit for: gradle-groovy-dsl-v2-b6d350ce9d406f11fe40c0c9c47c2245
+2026-12-07T04:16:03.4260792Z Received 103778 of 103778 (100.0%), 0.3 MBs/sec
+2026-12-07T04:16:03.4261409Z Cache Size: ~0 MB (103778 B)
+2026-12-07T04:16:03.4264385Z Received 60001 of 60001 (100.0%), 0.2 MBs/sec
+2026-12-07T04:16:03.4265099Z Cache Size: ~0 MB (60001 B)
+2026-12-07T04:16:03.4290995Z [command]/usr/bin/tar -xf /home/runner/work/_temp/6553ed4f-535a-45a9-89b5-292d3d0dd8de/cache.tzst -P -C /home/runner/work/Luz-Isla/Luz-Isla --use-compress-program unzstd
+2026-12-07T04:16:03.4320715Z [command]/usr/bin/tar -xf /home/runner/work/_temp/237dba91-8101-4775-8b67-9877ef950b78/cache.tzst -P -C /home/runner/work/Luz-Isla/Luz-Isla --use-compress-program unzstd
+2026-12-07T04:16:03.4411999Z Cache restored successfully
+2026-12-07T04:16:03.4419413Z Restored cache entry with key gradle-instrumented-jars-v2-45029a4f7db764cd5e32ea10e45d6822 in 888ms
+2026-12-07T04:16:03.4421897Z Cache restored successfully
+2026-12-07T04:16:03.4423525Z Restored cache entry with key gradle-kotlin-dsl-v2-e260b201c32061cd5f2c212b403475e5 in 888ms
+2026-12-07T04:16:03.6129481Z Received 90111 of 90111 (100.0%), 0.2 MBs/sec
+2026-12-07T04:16:03.6130128Z Cache Size: ~0 MB (90111 B)
+2026-12-07T04:16:03.6175943Z [command]/usr/bin/tar -xf /home/runner/work/_temp/a875be24-aa9a-4b95-85d6-f660b23cdf39/cache.tzst -P -C /home/runner/work/Luz-Isla/Luz-Isla --use-compress-program unzstd
+2026-12-07T04:16:03.6314062Z Cache restored successfully
+2026-12-07T04:16:03.6315826Z Restored cache entry with key gradle-groovy-dsl-v2-b6d350ce9d406f11fe40c0c9c47c2245 in 1077ms
+2026-12-07T04:16:04.0356012Z Received 29360128 of 134242408 (21.9%), 28.0 MBs/sec
+2026-12-07T04:16:04.0696886Z Received 12582912 of 861551554 (1.5%), 11.9 MBs/sec
+2026-12-07T04:16:04.0764407Z Received 12582912 of 214368982 (5.9%), 11.9 MBs/sec
+2026-12-07T04:16:04.0863720Z Received 16777216 of 47807148 (35.1%), 16.0 MBs/sec
+2026-12-07T04:16:04.4107244Z Received 47807148 of 47807148 (100.0%), 34.4 MBs/sec
+2026-12-07T04:16:04.4107873Z Cache Size: ~46 MB (47807148 B)
+2026-12-07T04:16:04.4505305Z [command]/usr/bin/tar -xf /home/runner/work/_temp/b42a9382-3ddb-4a82-b27c-43b61cb4429a/cache.tzst -P -C /home/runner/work/Luz-Isla/Luz-Isla --use-compress-program unzstd
+2026-12-07T04:16:04.5441267Z Cache restored successfully
+2026-12-07T04:16:04.5460626Z Restored cache entry with key gradle-build-cache-v2-14a6aeb33e6407f4bfa3956602d10225 in 1992ms
+2026-12-07T04:16:04.9835362Z Received 134242408 of 134242408 (100.0%), 65.7 MBs/sec
+2026-12-07T04:16:04.9836346Z Cache Size: ~128 MB (134242408 B)
+2026-12-07T04:16:04.9861613Z [command]/usr/bin/tar -xf /home/runner/work/_temp/503d40d0-63b7-4254-9286-8268812dd858/cache.tzst -P -C /home/runner/work/Luz-Isla/Luz-Isla --use-compress-program unzstd
+2026-12-07T04:16:05.0892623Z Received 125829120 of 861551554 (14.6%), 59.1 MBs/sec
+2026-12-07T04:16:05.0893675Z Received 134217728 of 214368982 (62.6%), 63.4 MBs/sec
+2026-12-07T04:16:05.1928333Z Cache restored successfully
+2026-12-07T04:16:05.2509760Z Restored cache entry with key gradle-wrapper-zips-v2-60584a27cbff8f66edfb8e7fdfa4dd4f in 2695ms
+2026-12-07T04:16:05.7536496Z Received 214368982 of 214368982 (100.0%), 76.2 MBs/sec
+2026-12-07T04:16:05.7540260Z Cache Size: ~204 MB (214368982 B)
+2026-12-07T04:16:05.7861328Z [command]/usr/bin/tar -xf /home/runner/work/_temp/7a8d9018-c535-4096-a817-545d707aafd1/cache.tzst -P -C /home/runner/work/Luz-Isla/Luz-Isla --use-compress-program unzstd
+2026-12-07T04:16:06.0896180Z Received 234881024 of 861551554 (27.3%), 74.0 MBs/sec
+2026-12-07T04:16:07.0199617Z Cache restored successfully
+2026-12-07T04:16:07.0287039Z Restored cache entry with key gradle-transforms-v2-262d5aad92973d3dd7ac1e2ca9e57a53 in 4474ms
+2026-12-07T04:16:07.0900610Z Received 348127232 of 861551554 (40.4%), 82.4 MBs/sec
+2026-12-07T04:16:08.0913160Z Received 452984832 of 861551554 (52.6%), 85.9 MBs/sec
+2026-12-07T04:16:09.0924067Z Received 570425344 of 861551554 (66.2%), 90.2 MBs/sec
+2026-12-07T04:16:10.0955937Z Received 679477248 of 861551554 (78.9%), 92.1 MBs/sec
+2026-12-07T04:16:11.0993013Z Received 805306368 of 861551554 (93.5%), 95.6 MBs/sec
+2026-12-07T04:16:11.5741783Z Received 861551554 of 861551554 (100.0%), 96.5 MBs/sec
+2026-12-07T04:16:11.5742798Z Cache Size: ~822 MB (861551554 B)
+2026-12-07T04:16:11.5771988Z [command]/usr/bin/tar -xf /home/runner/work/_temp/987c0a09-fb8f-4cbf-81d1-498534bb2a01/cache.tzst -P -C /home/runner/work/Luz-Isla/Luz-Isla --use-compress-program unzstd
+2026-12-07T04:16:12.5539654Z Cache restored successfully
+2026-12-07T04:16:12.5810893Z Restored cache entry with key gradle-dependencies-v2-c274d118b911312859026c09b6bd5cf5 in 10027ms
+2026-12-07T04:16:12.5823060Z ##[endgroup]
+2026-12-07T04:16:12.5928929Z ##[group]All Gradle Wrapper jars are valid
+2026-12-07T04:16:12.5930207Z ✓ Found known Gradle Wrapper JAR files:
+2026-12-07T04:16:12.5931124Z   b3a875ddc1f044746e1b1a55f645584505f4a10438c1afea9f15e92a7c42ec13 gradle/wrapper/gradle-wrapper.jar
+2026-12-07T04:16:12.5932333Z ##[endgroup]
+2026-12-07T04:16:12.7207867Z ##[group]Provision Gradle 9.9.3
+2026-12-07T04:16:15.4816161Z Gradle version 9.9.3 is already available on PATH. Not installing.
+2026-12-07T04:16:15.4816898Z ##[endgroup]
+2026-12-07T04:16:15.4947422Z ##[group]Run if [ -d "$ANDROID_HOME/cmdline-tools/latest/bin" ]; then
+2026-12-07T04:16:15.4947962Z [36;1mif [ -d "$ANDROID_HOME/cmdline-tools/latest/bin" ]; then[0m
+2026-12-07T04:16:15.4948729Z [36;1m  yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true[0m
+2026-12-07T04:16:15.4949242Z [36;1mfi[0m
+2026-12-07T04:16:15.4960411Z shell: /usr/bin/bash -e {0}
+2026-12-07T04:16:15.4960734Z env:
+2026-12-07T04:16:15.4961093Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-07T04:16:15.4961626Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-07T04:16:15.4962043Z   MAVEN_ARGS: -ntp
+2026-12-07T04:16:15.4962340Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-12-07T04:16:15.4962698Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-12-07T04:16:15.4963028Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-07T04:16:15.4963557Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-12-07T04:16:15.4964085Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-12-07T04:16:15.4964457Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-12-07T04:16:15.4964773Z ##[endgroup]
+2026-12-07T04:16:20.8166184Z yes: standard output: Broken pipe
+2026-12-07T04:16:20.8221286Z ##[group]Run python3 - <<'PY'
+2026-12-07T04:16:20.8221954Z [36;1mpython3 - <<'PY'[0m
+2026-12-07T04:16:20.8222437Z [36;1mimport datetime[0m
+2026-12-07T04:16:20.8222842Z [36;1mimport os[0m
+2026-12-07T04:16:20.8223228Z [36;1m[0m
+2026-12-07T04:16:20.8223695Z [36;1mif not os.path.exists("version.properties"):[0m
+2026-12-07T04:16:20.8224450Z [36;1m    raise SystemExit("Missing version.properties in repository root.")[0m
+2026-12-07T04:16:20.8225139Z [36;1m[0m
+2026-12-07T04:16:20.8225493Z [36;1mprops = {}[0m
+2026-12-07T04:16:20.8226162Z [36;1mwith open("version.properties", "r", encoding="utf-8") as f:[0m
+2026-12-07T04:16:20.8226826Z [36;1m    for line in f:[0m
+2026-12-07T04:16:20.8227311Z [36;1m        line = line.strip()[0m
+2026-12-07T04:16:20.8227929Z [36;1m        if not line or line.startswith("#") or "=" not in line:[0m
+2026-12-07T04:16:20.8228762Z [36;1m            continue[0m
+2026-12-07T04:16:20.8229282Z [36;1m        k, v = line.split("=", 1)[0m
+2026-12-07T04:16:20.8229934Z [36;1m        props[k.strip()] = v.strip()[0m
+2026-12-07T04:16:20.8230492Z [36;1m[0m
+2026-12-07T04:16:20.8231205Z [36;1mrequired = ("APP_VERSION_YEAR", "APP_VERSION_MONTH", "APP_VERSION_DAY", "APP_VERSION_BUILD")[0m
+2026-12-07T04:16:20.8232068Z [36;1mfor key in required:[0m
+2026-12-07T04:16:20.8232638Z [36;1m    if key not in props or not props[key]:[0m
+2026-12-07T04:16:20.8233528Z [36;1m        raise SystemExit(f"Missing required property '{key}' in version.properties.")[0m
+2026-12-07T04:16:20.8234310Z [36;1m[0m
+2026-12-07T04:16:20.8234745Z [36;1my = int(props["APP_VERSION_YEAR"])[0m
+2026-12-07T04:16:20.8235346Z [36;1mm = int(props["APP_VERSION_MONTH"])[0m
+2026-12-07T04:16:20.8235925Z [36;1md = int(props["APP_VERSION_DAY"])[0m
+2026-12-07T04:16:20.8236498Z [36;1mb = int(props["APP_VERSION_BUILD"])[0m
+2026-12-07T04:16:20.8237044Z [36;1m[0m
+2026-12-07T04:16:20.8237445Z [36;1mif not (2024 <= y <= 2099):[0m
+2026-12-07T04:16:20.8238362Z [36;1m    raise SystemExit(f"APP_VERSION_YEAR out of range: {y}")[0m
+2026-12-07T04:16:20.8239349Z [36;1mif not (1 <= b <= 99):[0m
+2026-12-07T04:16:20.8240052Z [36;1m    raise SystemExit(f"APP_VERSION_BUILD must be in 1..99, got: {b}")[0m
+2026-12-07T04:16:20.8240824Z [36;1mdatetime.date(y, m, d)[0m
+2026-12-07T04:16:20.8241324Z [36;1m[0m
+2026-12-07T04:16:20.8241881Z [36;1mversion_code = ((y % 100) * 1000000) + (m * 10000) + (d * 100) + b[0m
+2026-12-07T04:16:20.8242622Z [36;1mversion_name = f"{y}.{m:02d}.{d:02d}.{b}"[0m
+2026-12-07T04:16:20.8243198Z [36;1m[0m
+2026-12-07T04:16:20.8243804Z [36;1mwith open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:[0m
+2026-12-07T04:16:20.8244662Z [36;1m    out.write(f"version_name={version_name}\n")[0m
+2026-12-07T04:16:20.8245355Z [36;1m    out.write(f"version_code={version_code}\n")[0m
+2026-12-07T04:16:20.8245946Z [36;1m[0m
+2026-12-07T04:16:20.8246721Z [36;1mprint(f"CI build using versionName={version_name}, versionCode={version_code}")[0m
+2026-12-07T04:16:20.8247605Z [36;1mPY[0m
+2026-12-07T04:16:20.8266802Z shell: /usr/bin/bash -e {0}
+2026-12-07T04:16:20.8267356Z env:
+2026-12-07T04:16:20.8267986Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-07T04:16:20.8269202Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-07T04:16:20.8270000Z   MAVEN_ARGS: -ntp
+2026-12-07T04:16:20.8270523Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-12-07T04:16:20.8271157Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-12-07T04:16:20.8271769Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-07T04:16:20.8272688Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-12-07T04:16:20.8273691Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-12-07T04:16:20.8274397Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-12-07T04:16:20.8275002Z ##[endgroup]
+2026-12-07T04:16:20.8415824Z CI build using versionName=2026.12.06.2, versionCode=26120602
+2026-12-07T04:16:20.8470279Z ##[group]Run if [ ! -f debug.keystore ]; then
+2026-12-07T04:16:20.8470717Z [36;1mif [ ! -f debug.keystore ]; then[0m
+2026-12-07T04:16:20.8471057Z [36;1m  keytool -genkeypair -v \[0m
+2026-12-07T04:16:20.8471397Z [36;1m    -keystore debug.keystore \[0m
+2026-12-07T04:16:20.8471728Z [36;1m    -storepass android \[0m
+2026-12-07T04:16:20.8472048Z [36;1m    -alias androiddebugkey \[0m
+2026-12-07T04:16:20.8472368Z [36;1m    -keypass android \[0m
+2026-12-07T04:16:20.8472677Z [36;1m    -keyalg RSA \[0m
+2026-12-07T04:16:20.8472968Z [36;1m    -keysize 2048 \[0m
+2026-12-07T04:16:20.8473360Z [36;1m    -validity 10000 \[0m
+2026-12-07T04:16:20.8473750Z [36;1m    -dname "CN=Android Debug,O=Android,C=US"[0m
+2026-12-07T04:16:20.8474107Z [36;1mfi[0m
+2026-12-07T04:16:20.8485285Z shell: /usr/bin/bash -e {0}
+2026-12-07T04:16:20.8485593Z env:
+2026-12-07T04:16:20.8485951Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-07T04:16:20.8486530Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-07T04:16:20.8486959Z   MAVEN_ARGS: -ntp
+2026-12-07T04:16:20.8511243Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-12-07T04:16:20.8511651Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-12-07T04:16:20.8512029Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-07T04:16:20.8512526Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-12-07T04:16:20.8513044Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-12-07T04:16:20.8513414Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-12-07T04:16:20.8513732Z ##[endgroup]
+2026-12-07T04:16:21.7054205Z Generating 2048-bit RSA key pair and self-signed certificate (SHA384withRSA) with a validity of 10,000 days
+2026-12-07T04:16:21.7055594Z 	for: CN=Android Debug, O=Android, C=US
+2026-12-07T04:16:21.8109154Z [Storing debug.keystore]
+2026-12-07T04:16:21.9252060Z ##[group]Run if [ -n "$CUSTOM_APP_ID" ]; then
+2026-12-07T04:16:21.9252484Z [36;1mif [ -n "$CUSTOM_APP_ID" ]; then[0m
+2026-12-07T04:16:21.9253015Z [36;1m  if ! echo "$CUSTOM_APP_ID" | grep -Eq '^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$'; then[0m
+2026-12-07T04:16:21.9253803Z [36;1m    echo "::error::CUSTOM_APP_ID ('$CUSTOM_APP_ID') no es un ID de paquete Android válido."[0m
+2026-12-07T04:16:21.9254275Z [36;1m    exit 1[0m
+2026-12-07T04:16:21.9254542Z [36;1m  fi[0m
+2026-12-07T04:16:21.9254868Z [36;1m  echo "app_id=${CUSTOM_APP_ID}" >> "$GITHUB_OUTPUT"[0m
+2026-12-07T04:16:21.9255233Z [36;1melse[0m
+2026-12-07T04:16:21.9255584Z [36;1m  echo "app_id=com.aistudio.luzisla.ijvapp" >> "$GITHUB_OUTPUT"[0m
+2026-12-07T04:16:21.9255973Z [36;1mfi[0m
+2026-12-07T04:16:21.9267164Z shell: /usr/bin/bash -e {0}
+2026-12-07T04:16:21.9267468Z env:
+2026-12-07T04:16:21.9267821Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-07T04:16:21.9268567Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-07T04:16:21.9269002Z   MAVEN_ARGS: -ntp
+2026-12-07T04:16:21.9269293Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-12-07T04:16:21.9269677Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-12-07T04:16:21.9270011Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-07T04:16:21.9270491Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-12-07T04:16:21.9271003Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-12-07T04:16:21.9271369Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-12-07T04:16:21.9271699Z   CUSTOM_APP_ID: com.threeare.luzisla
+2026-12-07T04:16:21.9272002Z ##[endgroup]
+2026-12-07T04:16:21.9348108Z ##[group]Run ./gradlew :app:testDebugUnitTest \
+2026-12-07T04:16:21.9348745Z [36;1m./gradlew :app:testDebugUnitTest \[0m
+2026-12-07T04:16:21.9349125Z [36;1m  -PoverrideVersionName="2026.12.06.2" \[0m
+2026-12-07T04:16:21.9349502Z [36;1m  -PoverrideVersionCode="26120602" \[0m
+2026-12-07T04:16:21.9349913Z [36;1m  -PoverrideApplicationId="com.threeare.luzisla"[0m
+2026-12-07T04:16:21.9360410Z shell: /usr/bin/bash -e {0}
+2026-12-07T04:16:21.9360722Z env:
+2026-12-07T04:16:21.9361099Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-07T04:16:21.9361632Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-07T04:16:21.9362057Z   MAVEN_ARGS: -ntp
+2026-12-07T04:16:21.9362350Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-12-07T04:16:21.9362696Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-12-07T04:16:21.9363032Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-07T04:16:21.9363555Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-12-07T04:16:21.9364077Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-12-07T04:16:21.9364449Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-12-07T04:16:21.9364766Z ##[endgroup]
+2026-12-07T04:16:22.5717131Z Starting a Gradle Daemon (subsequent builds will be faster)
+2026-12-07T04:16:25.1720272Z Calculating task graph as no cached configuration is available for tasks: :app:testDebugUnitTest
+2026-12-07T04:16:34.1734638Z > Task :app:preBuild UP-TO-DATE
+2026-12-07T04:16:34.1735367Z > Task :app:generateDebugAssets UP-TO-DATE
+2026-12-07T04:16:34.1735985Z > Task :app:preDebugBuild UP-TO-DATE
+2026-12-07T04:16:34.1736441Z > Task :app:preDebugUnitTestBuild UP-TO-DATE
+2026-12-07T04:16:34.2759668Z > Task :app:generateDebugResources FROM-CACHE
+2026-12-07T04:16:34.2774723Z > Task :app:processDebugGoogleServices FROM-CACHE
+2026-12-07T04:16:34.2809526Z > Task :app:generateDebugBuildConfig FROM-CACHE
+2026-12-07T04:16:34.4741106Z > Task :app:packageDebugResources FROM-CACHE
+2026-12-07T04:16:34.5709232Z > Task :app:javaPreCompileDebug FROM-CACHE
+2026-12-07T04:16:34.8709351Z > Task :app:prepareRobolectricSdk
+2026-12-07T04:16:37.4729846Z > Task :app:mapDebugSourceSetPaths
+2026-12-07T04:16:37.7719090Z > Task :app:processDebugNavigationResources FROM-CACHE
+2026-12-07T04:16:37.8739478Z > Task :app:checkDebugAarMetadata
+2026-12-07T04:16:37.8769344Z > Task :app:compileDebugNavigationResources FROM-CACHE
+2026-12-07T04:16:37.8779148Z > Task :app:createDebugCompatibleScreenManifests
+2026-12-07T04:16:37.8823264Z > Task :app:extractDeepLinksDebug FROM-CACHE
+2026-12-07T04:16:37.9719250Z > Task :app:mergeDebugResources FROM-CACHE
+2026-12-07T04:16:37.9746584Z > Task :app:javaPreCompileDebugUnitTest FROM-CACHE
+2026-12-07T04:16:38.1713175Z > Task :app:processDebugMainManifest FROM-CACHE
+2026-12-07T04:16:38.1749068Z > Task :app:processDebugManifest FROM-CACHE
+2026-12-07T04:16:38.1776893Z > Task :app:processDebugManifestForPackage FROM-CACHE
+2026-12-07T04:16:38.3759500Z > Task :app:mergeDebugAssets
+2026-12-07T04:16:38.4732431Z > Task :app:parseDebugLocalResources FROM-CACHE
+2026-12-07T04:16:38.4759221Z > Task :app:generateDebugRFile FROM-CACHE
+2026-12-07T04:16:38.7729563Z > Task :app:processDebugResources FROM-CACHE
+2026-12-07T04:16:38.8719557Z > Task :app:processDebugUnitTestManifest
+2026-12-07T04:16:38.9709486Z > Task :app:packageDebugUnitTestForUnitTest
+2026-12-07T04:16:38.9729387Z > Task :app:generateDebugUnitTestConfig
+2026-12-07T04:16:49.0708853Z > Task :app:kspDebugKotlin
+2026-12-07T04:17:19.0718365Z > Task :app:compileDebugKotlin
+2026-12-07T04:17:38.8740895Z w: file:///home/runner/work/Luz-Isla/Luz-Isla/app/src/main/java/com/example/ui/screens/settings/SettingsDataAndAppScreens.kt:409:45 'typealias MenuAnchorType = ExposedDropdownMenuAnchorType' is deprecated. Renamed to ExposedDropdownMenuAnchorType.
+2026-12-07T04:17:38.8773138Z w: file:///home/runner/work/Luz-Isla/Luz-Isla/app/src/main/java/com/example/ui/screens/settings/SettingsDataAndAppScreens.kt:982:45 'typealias MenuAnchorType = ExposedDropdownMenuAnchorType' is deprecated. Renamed to ExposedDropdownMenuAnchorType.
+2026-12-07T04:17:38.8810705Z w: file:///home/runner/work/Luz-Isla/Luz-Isla/app/src/main/java/com/example/ui/screens/settings/SettingsDataAndAppScreens.kt:1245:49 'typealias MenuAnchorType = ExposedDropdownMenuAnchorType' is deprecated. Renamed to ExposedDropdownMenuAnchorType.
+2026-12-07T04:17:38.8814502Z w: file:///home/runner/work/Luz-Isla/Luz-Isla/app/src/main/java/com/example/ui/screens/settings/SettingsScreen.kt:63:21 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+2026-12-07T04:17:40.5728842Z 
+2026-12-07T04:17:40.5759337Z > Task :app:processDebugJavaRes
+2026-12-07T04:17:42.1723292Z > Task :app:compileDebugJavaWithJavac
+2026-12-07T04:17:42.3708577Z > Task :app:bundleDebugClassesToRuntimeJar
+2026-12-07T04:17:42.3729346Z > Task :app:bundleDebugClassesToCompileJar
+2026-12-07T04:17:44.8725214Z > Task :app:kspDebugUnitTestKotlin
+2026-12-07T04:17:55.5718904Z 
+2026-12-07T04:17:55.5739427Z > Task :app:compileDebugUnitTestKotlin
+2026-12-07T04:17:55.5767555Z w: file:///home/runner/work/Luz-Isla/Luz-Isla/app/src/test/java/com/example/CenteredTimelineDayTotalsTest.kt:59:23 'fun createComposeRule(effectContext: CoroutineContext = ...): ComposeContentTestRule' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+2026-12-07T04:17:55.5776216Z w: file:///home/runner/work/Luz-Isla/Luz-Isla/app/src/test/java/com/example/CycleScopedMembershipTest.kt:48:23 'fun createComposeRule(effectContext: CoroutineContext = ...): ComposeContentTestRule' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+2026-12-07T04:17:55.5784415Z w: file:///home/runner/work/Luz-Isla/Luz-Isla/app/src/test/java/com/example/ExpressiveUiComponentsTest.kt:64:23 'fun createComposeRule(effectContext: CoroutineContext = ...): ComposeContentTestRule' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+2026-12-07T04:17:55.5793004Z w: file:///home/runner/work/Luz-Isla/Luz-Isla/app/src/test/java/com/example/GlobalUiUxAccessibilityTest.kt:83:23 'fun createComposeRule(effectContext: CoroutineContext = ...): ComposeContentTestRule' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+2026-12-07T04:17:55.5798437Z w: file:///home/runner/work/Luz-Isla/Luz-Isla/app/src/test/java/com/example/NotificationContinuityTest.kt:123:58 'field operation: PendingIntent?' is deprecated. Deprecated in Java.
+2026-12-07T04:17:55.5801027Z w: file:///home/runner/work/Luz-Isla/Luz-Isla/app/src/test/java/com/example/NotificationContinuityTest.kt:124:23 'field triggerAtTime: Long' is deprecated. Deprecated in Java.
+2026-12-07T04:17:55.5809917Z w: file:///home/runner/work/Luz-Isla/Luz-Isla/app/src/test/java/com/example/SettingsTabsUiTest.kt:71:23 'fun createComposeRule(effectContext: CoroutineContext = ...): ComposeContentTestRule' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+2026-12-07T04:17:55.8731336Z 
+2026-12-07T04:17:55.8739293Z > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+2026-12-07T04:17:55.8740153Z > Task :app:processDebugUnitTestJavaRes
+2026-12-07T04:17:57.8709511Z 
+2026-12-07T04:17:57.8746261Z > Task :app:testDebugUnitTest
+2026-12-07T04:17:57.8768554Z 
+2026-12-07T04:17:57.8789412Z AppUpdateServiceTest > verify BuildConfig version metadata is present and valid STARTED
+2026-12-07T04:18:04.1738846Z 
+2026-12-07T04:18:04.1749727Z AppUpdateServiceTest > verify BuildConfig version metadata is present and valid PASSED
+2026-12-07T04:18:04.1818504Z 
+2026-12-07T04:18:04.1849545Z AppUpdateServiceTest > checkForUpdates respects configurable 12h 24h 48h and manual-only intervals STARTED
+2026-12-07T04:18:04.4718803Z 
+2026-12-07T04:18:04.4769951Z AppUpdateServiceTest > checkForUpdates respects configurable 12h 24h 48h and manual-only intervals PASSED
+2026-12-07T04:18:04.4794668Z 
+2026-12-07T04:18:04.4869670Z AppUpdateServiceTest > strict version parsing rejects impossible calendar dates and out-of-range builds STARTED
+2026-12-07T04:18:04.4878992Z 
+2026-12-07T04:18:04.4899487Z AppUpdateServiceTest > strict version parsing rejects impossible calendar dates and out-of-range builds PASSED
+2026-12-07T04:18:04.4908522Z 
+2026-12-07T04:18:04.4934809Z AppUpdateServiceTest > formatReleaseNotesForDisplay strips raw markdown tokens cleanly STARTED
+2026-12-07T04:18:04.5758816Z 
+2026-12-07T04:18:04.5769690Z AppUpdateServiceTest > formatReleaseNotesForDisplay strips raw markdown tokens cleanly PASSED
+2026-12-07T04:18:04.5798510Z 
+2026-12-07T04:18:04.5819578Z AppUpdateServiceTest > checkForUpdates detects newer GitHub release, caches result, and handles offline fallback STARTED
+2026-12-07T04:18:04.7728869Z 
+2026-12-07T04:18:04.7749827Z AppUpdateServiceTest > checkForUpdates detects newer GitHub release, caches result, and handles offline fallback PASSED
+2026-12-07T04:18:04.7798514Z 
+2026-12-07T04:18:04.7859410Z AppUpdateServiceTest > pickPreferredApkAsset selects device ABI or falls back to universal STARTED
+2026-12-07T04:18:04.7903020Z 
+2026-12-07T04:18:04.7962174Z AppUpdateServiceTest > pickPreferredApkAsset selects device ABI or falls back to universal PASSED
+2026-12-07T04:18:04.8039123Z 
+2026-12-07T04:18:04.8063612Z AppUpdateServiceTest > checkForUpdates handles empty releases cleanly and exposes upcoming channels STARTED
+2026-12-07T04:18:04.8758864Z 
+2026-12-07T04:18:04.8789915Z AppUpdateServiceTest > checkForUpdates handles empty releases cleanly and exposes upcoming channels PASSED
+2026-12-07T04:18:04.8818606Z 
+2026-12-07T04:18:04.8849621Z AppUpdateServiceTest > version comparison handles semver tags and build numbers accurately STARTED
+2026-12-07T04:18:04.8850615Z 
+2026-12-07T04:18:04.8851354Z AppUpdateServiceTest > version comparison handles semver tags and build numbers accurately PASSED
+2026-12-07T04:18:04.8878542Z 
+2026-12-07T04:18:04.8879519Z AppUpdateServiceTest > detectDeviceAbiTag and status formatting deduplicate versions and recommend device ABI STARTED
+2026-12-07T04:18:04.9738588Z 
+2026-12-07T04:18:04.9799716Z AppUpdateServiceTest > detectDeviceAbiTag and status formatting deduplicate versions and recommend device ABI PASSED
+2026-12-07T04:18:04.9858569Z 
+2026-12-07T04:18:04.9911050Z AppUpdateServiceTest > verify identical lower and higher remote version behavior STARTED
+2026-12-07T04:18:05.0718889Z 
+2026-12-07T04:18:05.0769709Z AppUpdateServiceTest > verify identical lower and higher remote version behavior PASSED
+2026-12-07T04:18:05.0799378Z 
+2026-12-07T04:18:05.0808118Z CenteredTimelineDayTotalsTest > calendar screen uses full 24h day segments for totals when center timeline on now is enabled STARTED
+2026-12-07T04:18:09.0755954Z 
+2026-12-07T04:18:09.0780304Z CenteredTimelineDayTotalsTest > calendar screen uses full 24h day segments for totals when center timeline on now is enabled PASSED
+2026-12-07T04:18:09.0808543Z 
+2026-12-07T04:18:09.0839644Z CenteredTimelineDayTotalsTest > circuit detail sheet keeps 24h day totals when center timeline on now is enabled STARTED
+2026-12-07T04:18:09.7707407Z 
+2026-12-07T04:18:09.7709768Z CenteredTimelineDayTotalsTest > circuit detail sheet keeps 24h day totals when center timeline on now is enabled PASSED
+2026-12-07T04:18:09.7710634Z 
+2026-12-07T04:18:09.7711518Z ChangelogSyncTest > ChangelogSyncService fetches remote markdown, persists cache, and falls back offline STARTED
+2026-12-07T04:18:09.8710807Z 
+2026-12-07T04:18:09.8738546Z ChangelogSyncTest > ChangelogSyncService fetches remote markdown, persists cache, and falls back offline PASSED
+2026-12-07T04:18:09.8739655Z 
+2026-12-07T04:18:09.8740839Z ChangelogSyncTest > parseChangelogMarkdown skips unreleased, ignores comments, and maps categories cleanly STARTED
+2026-12-07T04:18:09.8741942Z 
+2026-12-07T04:18:09.8742790Z ChangelogSyncTest > parseChangelogMarkdown skips unreleased, ignores comments, and maps categories cleanly PASSED
+2026-12-07T04:18:09.8743855Z 
+2026-12-07T04:18:09.8746499Z ChangelogSyncTest > ChangelogSyncService lite fetches CHANGELOG_LITE_md, isolates cache, and distinguishes live vs cache vs bundled STARTED
+2026-12-07T04:18:09.9713118Z 
+2026-12-07T04:18:09.9720339Z ChangelogSyncTest > ChangelogSyncService lite fetches CHANGELOG_LITE_md, isolates cache, and distinguishes live vs cache vs bundled PASSED
+2026-12-07T04:18:09.9748853Z 
+2026-12-07T04:18:09.9750185Z ChangelogSyncTest > parseChangelogLiteMarkdown parses Lite format, ignores unreleased and stray markers, and formats dates STARTED
+2026-12-07T04:18:09.9760739Z 
+2026-12-07T04:18:09.9762156Z ChangelogSyncTest > parseChangelogLiteMarkdown parses Lite format, ignores unreleased and stray markers, and formats dates PASSED
+2026-12-07T04:18:09.9763421Z 
+2026-12-07T04:18:09.9764141Z ChangelogSyncTest > StartupRefreshCoordinator refreshes CHANGELOG_LITE_md automatically STARTED
+2026-12-07T04:18:10.1718821Z 
+2026-12-07T04:18:10.1749867Z ChangelogSyncTest > StartupRefreshCoordinator refreshes CHANGELOG_LITE_md automatically PASSED
+2026-12-07T04:18:10.1758634Z 
+2026-12-07T04:18:10.1779553Z ChangelogSyncTest > ChangelogSyncService returns bundled history when network fails and cache is empty STARTED
+2026-12-07T04:18:10.1808695Z 
+2026-12-07T04:18:10.1839570Z ChangelogSyncTest > ChangelogSyncService returns bundled history when network fails and cache is empty PASSED
+2026-12-07T04:18:10.1846774Z 
+2026-12-07T04:18:10.1873894Z ChangelogSyncTest > bundledLiteHistory matches repository CHANGELOG_LITE_md entries and stays concise STARTED
+2026-12-07T04:18:10.2733011Z !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+2026-12-07T04:18:10.2733590Z 
+2026-12-07T04:18:10.2742419Z FALLÓ TEST: com.example.ChangelogSyncTest > bundledLiteHistory matches repository CHANGELOG_LITE_md entries and stays concise -> expected:<[v2026.12.06.2, v2026.12.06.1, v2026.12.03.2, v2026.12.03.1, v2026.12.01.4, v2026.12.01.3, v2026.12.01.2, v2026.12.01.1, v2026.11.27.16, v2026.11.27.12, v2026.11.26.1, v2026.11.25.2, v2026.11.25.1, v2026.11.24.1, v2026.11.23.1, v1.0.0]> but was:<[v2026.12.06.1, v2026.12.03.2, v2026.12.03.1, v2026.12.01.4, v2026.12.01.3, v2026.12.01.2, v2026.12.01.1, v2026.11.27.16, v2026.11.27.12, v2026.11.26.1, v2026.11.25.2, v2026.11.25.1, v2026.11.24.1, v2026.11.23.1, v1.0.0]>
+2026-12-07T04:18:10.2746113Z ChangelogSyncTest > bundledLiteHistory matches repository CHANGELOG_LITE_md entries and stays concise FAILED
+2026-12-07T04:18:10.2754653Z     java.lang.AssertionError: expected:<[v2026.12.06.2, v2026.12.06.1, v2026.12.03.2, v2026.12.03.1, v2026.12.01.4, v2026.12.01.3, v2026.12.01.2, v2026.12.01.1, v2026.11.27.16, v2026.11.27.12, v2026.11.26.1, v2026.11.25.2, v2026.11.25.1, v2026.11.24.1, v2026.11.23.1, v1.0.0]> but was:<[v2026.12.06.1, v2026.12.03.2, v2026.12.03.1, v2026.12.01.4, v2026.12.01.3, v2026.12.01.2, v2026.12.01.1, v2026.11.27.16, v2026.11.27.12, v2026.11.26.1, v2026.11.25.2, v2026.11.25.1, v2026.11.24.1, v2026.11.23.1, v1.0.0]>
+2026-12-07T04:18:10.2757770Z         at org.junit.Assert.fail(Assert.java:89)
+2026-12-07T04:18:10.2758823Z         at org.junit.Assert.failNotEquals(Assert.java:835)
+2026-12-07T04:18:10.2759739Z         at org.junit.Assert.assertEquals(Assert.java:120)
+2026-12-07T04:18:10.2760615Z         at org.junit.Assert.assertEquals(Assert.java:146)
+2026-12-07T04:18:10.2762131Z         at com.example.ChangelogSyncTest.bundledLiteHistory matches repository CHANGELOG_LITE_md entries and stays concise(ChangelogSyncTest.kt:209)
+2026-12-07T04:18:10.2763404Z 
+2026-12-07T04:18:10.2764422Z CircuitsSortingTest > circuits editor defaults to official code natural order and supports manual, name, and modality with inactive last STARTED
+2026-12-07T04:18:10.2800970Z java.lang.AssertionError: expected:<[v2026.12.06.2, v2026.12.06.1, v2026.12.03.2, v2026.12.03.1, v2026.12.01.4, v2026.12.01.3, v2026.12.01.2, v2026.12.01.1, v2026.11.27.16, v2026.11.27.12, v2026.11.26.1, v2026.11.25.2, v2026.11.25.1, v2026.11.24.1, v2026.11.23.1, v1.0.0]> but was:<[v2026.12.06.1, v2026.12.03.2, v2026.12.03.1, v2026.12.01.4, v2026.12.01.3, v2026.12.01.2, v2026.12.01.1, v2026.11.27.16, v2026.11.27.12, v2026.11.26.1, v2026.11.25.2, v2026.11.25.1, v2026.11.24.1, v2026.11.23.1, v1.0.0]>
+2026-12-07T04:18:10.2829033Z 	at org.junit.Assert.fail(Assert.java:89)
+2026-12-07T04:18:10.2859173Z 	at org.junit.Assert.failNotEquals(Assert.java:835)
+2026-12-07T04:18:10.2860249Z 	at org.junit.Assert.assertEquals(Assert.java:120)
+2026-12-07T04:18:10.2889032Z 	at org.junit.Assert.assertEquals(Assert.java:146)
+2026-12-07T04:18:10.2919712Z 	at com.example.ChangelogSyncTest.bundledLiteHistory matches repository CHANGELOG_LITE_md entries and stays concise(ChangelogSyncTest.kt:209)
+2026-12-07T04:18:10.2921821Z 	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+2026-12-07T04:18:10.2948967Z 	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+2026-12-07T04:18:10.2950080Z 	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+2026-12-07T04:18:10.2951318Z 	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+2026-12-07T04:18:10.2953061Z 	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+2026-12-07T04:18:10.2954431Z 	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+2026-12-07T04:18:10.2955709Z 	at org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:26)
+2026-12-07T04:18:10.2956939Z 	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+2026-12-07T04:18:10.2958097Z 	at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:54)
+2026-12-07T04:18:10.2959298Z 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+2026-12-07T04:18:10.2960553Z 	at org.robolectric.RobolectricTestRunner$HelperTestRunner$1.evaluate(RobolectricTestRunner.java:524)
+2026-12-07T04:18:10.2962036Z 	at org.robolectric.internal.SandboxTestRunner.executeInSandbox(SandboxTestRunner.java:494)
+2026-12-07T04:18:10.2963356Z 	at org.robolectric.internal.SandboxTestRunner.access$900(SandboxTestRunner.java:67)
+2026-12-07T04:18:10.2964587Z 	at org.robolectric.internal.SandboxTestRunner$7.evaluate(SandboxTestRunner.java:442)
+2026-12-07T04:18:10.2965804Z 	at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+2026-12-07T04:18:10.2966895Z 	at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+2026-12-07T04:18:10.2967987Z 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+2026-12-07T04:18:10.2969734Z 	at org.robolectric.internal.SandboxTestRunner.access$600(SandboxTestRunner.java:67)
+2026-12-07T04:18:10.2970983Z 	at org.robolectric.internal.SandboxTestRunner$6.evaluate(SandboxTestRunner.java:333)
+2026-12-07T04:18:10.2972216Z 	at org.robolectric.internal.SandboxTestRunner$3.evaluate(SandboxTestRunner.java:233)
+2026-12-07T04:18:10.2973520Z 	at org.robolectric.internal.SandboxTestRunner$5.lambda$evaluate$0(SandboxTestRunner.java:317)
+2026-12-07T04:18:10.2974855Z 	at org.robolectric.internal.bytecode.Sandbox.lambda$runOnMainThread$0(Sandbox.java:101)
+2026-12-07T04:18:10.2976025Z 	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:317)
+2026-12-07T04:18:10.2979186Z 	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
+2026-12-07T04:18:10.3009229Z 	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)
+2026-12-07T04:18:10.3010441Z 	at java.base/java.lang.Thread.run(Thread.java:1583)
+2026-12-07T04:18:10.3038898Z !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+2026-12-07T04:18:10.3729526Z 
+2026-12-07T04:18:10.3748680Z CircuitsSortingTest > circuits editor defaults to official code natural order and supports manual, name, and modality with inactive last PASSED
+2026-12-07T04:18:10.3749998Z 
+2026-12-07T04:18:10.3751041Z CircuitsSortingTest > natural code sorting handles case, A1-A100-B10 sequence, unknown preference fallback, and preserves manual displayOrder STARTED
+2026-12-07T04:18:10.5709481Z 
+2026-12-07T04:18:10.5730329Z CircuitsSortingTest > natural code sorting handles case, A1-A100-B10 sequence, unknown preference fallback, and preserves manual displayOrder PASSED
+2026-12-07T04:18:10.5763593Z 
+2026-12-07T04:18:10.5799752Z CycleScopedMembershipTest > GroupMembersPickerDialog allows picking circuits from other cycles while hiding same-cycle duplicates STARTED
+2026-12-07T04:18:10.9706987Z 
+2026-12-07T04:18:10.9708862Z CycleScopedMembershipTest > GroupMembersPickerDialog allows picking circuits from other cycles while hiding same-cycle duplicates PASSED
+2026-12-07T04:18:10.9711849Z 
+2026-12-07T04:18:10.9713057Z CycleScopedMembershipTest > option A filters inactive cycles and toggleCycleActive switches active status across cycle and groups STARTED
+2026-12-07T04:18:11.0708890Z 
+2026-12-07T04:18:11.0710638Z CycleScopedMembershipTest > option A filters inactive cycles and toggleCycleActive switches active status across cycle and groups PASSED
+2026-12-07T04:18:11.0712023Z 
+2026-12-07T04:18:11.0713411Z CycleScopedMembershipTest > updateGroupMembers and saveGroupWithCycle allow reusing circuits across different cycles while preserving intra-cycle exclusivity STARTED
+2026-12-07T04:18:11.1706929Z 
+2026-12-07T04:18:11.1730666Z CycleScopedMembershipTest > updateGroupMembers and saveGroupWithCycle allow reusing circuits across different cycles while preserving intra-cycle exclusivity PASSED
+2026-12-07T04:18:11.1733548Z 
+2026-12-07T04:18:11.1761124Z CycleScopedMembershipTest > option B automatically switches cycles by referenceEpochMillis and splits transition day cleanly STARTED
+2026-12-07T04:18:11.2708915Z 
+2026-12-07T04:18:11.2713589Z CycleScopedMembershipTest > option B automatically switches cycles by referenceEpochMillis and splits transition day cleanly PASSED
+2026-12-07T04:18:11.2714696Z 
+2026-12-07T04:18:11.2715668Z DatabaseMigrationAndIntegrityTest > migration from v6 to v7 adds memberCodesCsv and backfills existing circuit group memberships STARTED
+2026-12-07T04:18:11.3707964Z 
+2026-12-07T04:18:11.3711577Z DatabaseMigrationAndIntegrityTest > migration from v6 to v7 adds memberCodesCsv and backfills existing circuit group memberships PASSED
+2026-12-07T04:18:11.3716929Z 
+2026-12-07T04:18:11.4710352Z DatabaseMigrationAndIntegrityTest > deleteCircuit removes rules, exceptions, relations, exclusive forecasts, and widget mappings atomically STARTED
+2026-12-07T04:18:11.4711535Z 
+2026-12-07T04:18:11.4720246Z DatabaseMigrationAndIntegrityTest > deleteCircuit removes rules, exceptions, relations, exclusive forecasts, and widget mappings atomically PASSED
+2026-12-07T04:18:11.4722197Z 
+2026-12-07T04:18:11.4723260Z DatabaseMigrationAndIntegrityTest > migration from v1 to v5 preserves user data and adds rotation_cycles and endDateEpochDay STARTED
+2026-12-07T04:18:11.4724370Z 
+2026-12-07T04:18:11.4725307Z DatabaseMigrationAndIntegrityTest > migration from v1 to v5 preserves user data and adds rotation_cycles and endDateEpochDay PASSED
+2026-12-07T04:18:11.4726374Z 
+2026-12-07T04:18:11.4727437Z DatabaseMigrationAndIntegrityTest > migration from v5 to v6 marks pre-existing forecasts and exceptions LEGACY and preserves them on subsequent sync STARTED
+2026-12-07T04:18:11.5706795Z 
+2026-12-07T04:18:11.5707865Z DatabaseMigrationAndIntegrityTest > migration from v5 to v6 marks pre-existing forecasts and exceptions LEGACY and preserves them on subsequent sync PASSED
+2026-12-07T04:18:11.5708911Z 
+2026-12-07T04:18:11.5709680Z DatabaseMigrationAndIntegrityTest > deleteGroup converts member ROTATING circuits to CUSTOM, cleans cycles, and preserves unrelated groups STARTED
+2026-12-07T04:18:11.6707129Z 
+2026-12-07T04:18:11.6708849Z DatabaseMigrationAndIntegrityTest > deleteGroup converts member ROTATING circuits to CUSTOM, cleans cycles, and preserves unrelated groups PASSED
+2026-12-07T04:18:11.6710001Z 
+2026-12-07T04:18:11.6710479Z DatabaseMigrationAndIntegrityTest > deleteCircuit removes only target circuit from shared multi-circuit forecasts STARTED
+2026-12-07T04:18:11.7715353Z 
+2026-12-07T04:18:11.7740270Z DatabaseMigrationAndIntegrityTest > deleteCircuit removes only target circuit from shared multi-circuit forecasts PASSED
+2026-12-07T04:18:11.7770620Z 
+2026-12-07T04:18:11.7799527Z DatabaseMigrationAndIntegrityTest > migration from v4 to v5 repairs orphan references and invalid ROTATING circuits while keeping valid user data STARTED
+2026-12-07T04:18:11.7808752Z 
+2026-12-07T04:18:11.7839814Z DatabaseMigrationAndIntegrityTest > migration from v4 to v5 repairs orphan references and invalid ROTATING circuits while keeping valid user data PASSED
+2026-12-07T04:18:11.7840769Z 
+2026-12-07T04:18:11.7841242Z DatabaseMigrationAndIntegrityTest > migration from v2 to v5 preserves A010 A330 A340 example-like IDs and all user customizations STARTED
+2026-12-07T04:18:11.8719425Z 
+2026-12-07T04:18:11.8750525Z DatabaseMigrationAndIntegrityTest > migration from v2 to v5 preserves A010 A330 A340 example-like IDs and all user customizations PASSED
+2026-12-07T04:18:11.8765773Z 
+2026-12-07T04:18:11.8766837Z DatabaseMigrationAndIntegrityTest > migration from v3 to v5 upgrades manual_exceptions cleanly STARTED
+2026-12-07T04:18:11.8768438Z 
+2026-12-07T04:18:11.8769202Z DatabaseMigrationAndIntegrityTest > migration from v3 to v5 upgrades manual_exceptions cleanly PASSED
+2026-12-07T04:18:11.8770139Z 
+2026-12-07T04:18:11.8771173Z DatabaseMigrationAndIntegrityTest > recreating a deleted circuit does not resurrect previous rules, exceptions, forecasts, or relations STARTED
+2026-12-07T04:18:11.9710328Z 
+2026-12-07T04:18:11.9711586Z DatabaseMigrationAndIntegrityTest > recreating a deleted circuit does not resurrect previous rules, exceptions, forecasts, or relations PASSED
+2026-12-07T04:18:11.9712433Z 
+2026-12-07T04:18:11.9713251Z ExampleRobolectricTest > seed populates 19 circuits and cycles, and import merge preserves personal favorites and names STARTED
+2026-12-07T04:18:12.0708903Z 
+2026-12-07T04:18:12.0713406Z ExampleRobolectricTest > seed populates 19 circuits and cycles, and import merge preserves personal favorites and names PASSED
+2026-12-07T04:18:12.0714502Z 
+2026-12-07T04:18:12.0715358Z ExampleRobolectricTest > upsertCycle calculates sequential phase offsets and updateGroupMembers assigns circuits cleanly STARTED
+2026-12-07T04:18:12.0716539Z 
+2026-12-07T04:18:12.0717396Z ExampleRobolectricTest > upsertCycle calculates sequential phase offsets and updateGroupMembers assigns circuits cleanly PASSED
+2026-12-07T04:18:12.0718507Z 
+2026-12-07T04:18:12.0718980Z ExampleRobolectricTest > read app name from context STARTED
+2026-12-07T04:18:12.1707079Z 
+2026-12-07T04:18:12.1739380Z ExampleRobolectricTest > read app name from context PASSED
+2026-12-07T04:18:12.1740808Z 
+2026-12-07T04:18:12.1742330Z ExampleUnitTest > addition_isCorrect STARTED
+2026-12-07T04:18:12.1743534Z 
+2026-12-07T04:18:12.1743888Z ExampleUnitTest > addition_isCorrect PASSED
+2026-12-07T04:18:12.1744459Z 
+2026-12-07T04:18:12.1745329Z ExpressiveMotionAndTypographyTest > typographyExposesExpressiveHierarchyAndTabularNumericHelper STARTED
+2026-12-07T04:18:12.1746476Z 
+2026-12-07T04:18:12.1747349Z ExpressiveMotionAndTypographyTest > typographyExposesExpressiveHierarchyAndTabularNumericHelper PASSED
+2026-12-07T04:18:12.1748529Z 
+2026-12-07T04:18:12.1749305Z ExpressiveMotionAndTypographyTest > motionTokensReturnSpringsWhenEnabledAndSnapWhenDisabled STARTED
+2026-12-07T04:18:12.1750205Z 
+2026-12-07T04:18:12.1750925Z ExpressiveMotionAndTypographyTest > motionTokensReturnSpringsWhenEnabledAndSnapWhenDisabled PASSED
+2026-12-07T04:18:12.1751863Z 
+2026-12-07T04:18:12.1752573Z ExpressiveMotionAndTypographyTest > expressiveShapesAndSurfaceOverlayTokensAreValid STARTED
+2026-12-07T04:18:12.1753431Z 
+2026-12-07T04:18:12.1754158Z ExpressiveMotionAndTypographyTest > expressiveShapesAndSurfaceOverlayTokensAreValid PASSED
+2026-12-07T04:18:12.1755012Z 
+2026-12-07T04:18:12.1755589Z ExpressiveUiComponentsTest > onboardingAdvancesAcrossExpressiveSteps STARTED
+2026-12-07T04:18:13.0728858Z 
+2026-12-07T04:18:13.0749837Z ExpressiveUiComponentsTest > onboardingAdvancesAcrossExpressiveSteps PASSED
+2026-12-07T04:18:13.0753216Z 
+2026-12-07T04:18:13.0753845Z ExpressiveUiComponentsTest > luzIslaThemePropagatesExpressiveMotionPreference STARTED
+2026-12-07T04:18:13.1736093Z 
+2026-12-07T04:18:13.1737555Z ExpressiveUiComponentsTest > luzIslaThemePropagatesExpressiveMotionPreference PASSED
+2026-12-07T04:18:13.1738727Z 
+2026-12-07T04:18:13.1739719Z ExpressiveUiComponentsTest > sharedExpressiveComponentsRenderActionsAndSegmentedSwitch STARTED
+2026-12-07T04:18:13.2707690Z 
+2026-12-07T04:18:13.2709298Z ExpressiveUiComponentsTest > sharedExpressiveComponentsRenderActionsAndSegmentedSwitch PASSED
+2026-12-07T04:18:13.2710334Z 
+2026-12-07T04:18:13.2711254Z ExpressiveUiComponentsTest > expressiveCircuitSelectorAndGroupMembersPickerRenderWithAccessibleTouchTargets STARTED
+2026-12-07T04:18:13.4706995Z 
+2026-12-07T04:18:13.4708556Z ExpressiveUiComponentsTest > expressiveCircuitSelectorAndGroupMembersPickerRenderWithAccessibleTouchTargets PASSED
+2026-12-07T04:18:13.4709612Z 
+2026-12-07T04:18:13.4710470Z ExpressiveUiComponentsTest > expressiveFloatingBottomBarMaintainsTouchTargetsAndSelectionOnNarrowScreen STARTED
+2026-12-07T04:18:13.5725623Z 
+2026-12-07T04:18:13.5750076Z ExpressiveUiComponentsTest > expressiveFloatingBottomBarMaintainsTouchTargetsAndSelectionOnNarrowScreen PASSED
+2026-12-07T04:18:13.5772230Z 
+2026-12-07T04:18:13.5773687Z ExpressiveUiComponentsTest > expressiveSettingsDialogsAndPickersRenderWithAccessibleTouchTargetsAtCompactWidth STARTED
+2026-12-07T04:18:14.0706804Z 
+2026-12-07T04:18:14.0708038Z ExpressiveUiComponentsTest > expressiveSettingsDialogsAndPickersRenderWithAccessibleTouchTargetsAtCompactWidth PASSED
+2026-12-07T04:18:14.1743038Z 
+2026-12-07T04:18:14.1744821Z GlobalUiUxAccessibilityTest > home screen renders primary home spotlight, sync banner, empty reset, and 48dp targets across themes and widths STARTED
+2026-12-07T04:18:14.9718898Z 
+2026-12-07T04:18:14.9750399Z GlobalUiUxAccessibilityTest > home screen renders primary home spotlight, sync banner, empty reset, and 48dp targets across themes and widths PASSED
+2026-12-07T04:18:14.9778600Z 
+2026-12-07T04:18:14.9830764Z GlobalUiUxAccessibilityTest > home controls row keeps uniform visual height, alignment, adaptive placeholder, and full accessibility across widths and font scales STARTED
+2026-12-07T04:18:15.5708986Z 
+2026-12-07T04:18:15.5725088Z GlobalUiUxAccessibilityTest > home controls row keeps uniform visual height, alignment, adaptive placeholder, and full accessibility across widths and font scales PASSED
+2026-12-07T04:18:15.5726085Z 
+2026-12-07T04:18:15.5727400Z GlobalUiUxAccessibilityTest > home screen renders explicit empty catalog card when no active circuits exist STARTED
+2026-12-07T04:18:15.8709084Z 
+2026-12-07T04:18:15.8720269Z GlobalUiUxAccessibilityTest > home screen renders explicit empty catalog card when no active circuits exist PASSED
+2026-12-07T04:18:15.8721256Z 
+2026-12-07T04:18:15.8722295Z GlobalUiUxAccessibilityTest > circuits screen separates primary tabs and programming subtabs cleanly with 48dp targets across widths and themes STARTED
+2026-12-07T04:18:17.3738893Z 
+2026-12-07T04:18:17.3760045Z GlobalUiUxAccessibilityTest > circuits screen separates primary tabs and programming subtabs cleanly with 48dp targets across widths and themes PASSED
+2026-12-07T04:18:17.3761149Z 
+2026-12-07T04:18:17.3762116Z GlobalUiUxAccessibilityTest > settings hub and detail subscreens stay readable within bounds across widths, large fontScale and TalkBack semantics STARTED
+2026-12-07T04:18:18.0706935Z 
+2026-12-07T04:18:18.0714486Z GlobalUiUxAccessibilityTest > settings hub and detail subscreens stay readable within bounds across widths, large fontScale and TalkBack semantics PASSED
+2026-12-07T04:18:18.0716004Z 
+2026-12-07T04:18:18.0717077Z GlobalUiUxAccessibilityTest > calendar screen keeps date bar and view modes clean across widths and large font with 48dp targets STARTED
+2026-12-07T04:18:18.4706795Z 
+2026-12-07T04:18:18.4708529Z GlobalUiUxAccessibilityTest > calendar screen keeps date bar and view modes clean across widths and large font with 48dp targets PASSED
+2026-12-07T04:18:18.4709791Z 
+2026-12-07T04:18:18.4710725Z HttpsSyncManagerTest > manual url sync opens summary review dialog before applying and honors replace names preference STARTED
+2026-12-07T04:18:18.6709168Z 
+2026-12-07T04:18:18.6740089Z HttpsSyncManagerTest > manual url sync opens summary review dialog before applying and honors replace names preference PASSED
+2026-12-07T04:18:18.6749033Z 
+2026-12-07T04:18:18.6779875Z HttpsSyncManagerTest > non-2xx HTTP response fails with HTTP_ERROR and preserves local data STARTED
+2026-12-07T04:18:18.6808978Z 
+2026-12-07T04:18:18.6819913Z HttpsSyncManagerTest > non-2xx HTTP response fails with HTTP_ERROR and preserves local data PASSED
+2026-12-07T04:18:18.6820952Z 
+2026-12-07T04:18:18.6821721Z HttpsSyncManagerTest > manual json import requires explicit confirmation when SHA-256 mismatches STARTED
+2026-12-07T04:18:18.7709511Z 
+2026-12-07T04:18:18.7732502Z HttpsSyncManagerTest > manual json import requires explicit confirmation when SHA-256 mismatches PASSED
+2026-12-07T04:18:18.7758647Z 
+2026-12-07T04:18:18.7781991Z HttpsSyncManagerTest > json with mismatched SHA-256 is strictly rejected during sync and preserves local data STARTED
+2026-12-07T04:18:18.8721227Z 
+2026-12-07T04:18:18.8726685Z HttpsSyncManagerTest > json with mismatched SHA-256 is strictly rejected during sync and preserves local data PASSED
+2026-12-07T04:18:18.8727749Z 
+2026-12-07T04:18:18.8728654Z HttpsSyncManagerTest > malformed json is rejected with MALFORMED_JSON and preserves local data STARTED
+2026-12-07T04:18:18.8729495Z 
+2026-12-07T04:18:18.8730254Z HttpsSyncManagerTest > malformed json is rejected with MALFORMED_JSON and preserves local data PASSED
+2026-12-07T04:18:18.8731074Z 
+2026-12-07T04:18:18.8731955Z HttpsSyncManagerTest > valid json without SHA-256 succeeds for compatibility and clearly reports unverified integrity STARTED
+2026-12-07T04:18:19.0706643Z 
+2026-12-07T04:18:19.0730226Z HttpsSyncManagerTest > valid json without SHA-256 succeeds for compatibility and clearly reports unverified integrity PASSED
+2026-12-07T04:18:19.0758675Z 
+2026-12-07T04:18:19.0778300Z HttpsSyncManagerTest > incompatible schema and incompatible config are distinguished clearly STARTED
+2026-12-07T04:18:19.0779814Z 
+2026-12-07T04:18:19.0780733Z HttpsSyncManagerTest > incompatible schema and incompatible config are distinguished clearly PASSED
+2026-12-07T04:18:19.0781766Z 
+2026-12-07T04:18:19.0782738Z HttpsSyncManagerTest > redirect to non-HTTPS URL is rejected before processing body and HTTPS redirect succeeds STARTED
+2026-12-07T04:18:19.1707291Z 
+2026-12-07T04:18:19.1709892Z HttpsSyncManagerTest > redirect to non-HTTPS URL is rejected before processing body and HTTPS redirect succeeds PASSED
+2026-12-07T04:18:19.1710642Z 
+2026-12-07T04:18:19.1711104Z HttpsSyncManagerTest > connection error fails with NETWORK_ERROR and preserves existing local data STARTED
+2026-12-07T04:18:19.2706499Z 
+2026-12-07T04:18:19.2709637Z HttpsSyncManagerTest > connection error fails with NETWORK_ERROR and preserves existing local data PASSED
+2026-12-07T04:18:19.2711807Z 
+2026-12-07T04:18:19.2712510Z HttpsSyncManagerTest > valid json with SHA-256 succeeds, marks verified, saves pre-sync backup and keeps personal data STARTED
+2026-12-07T04:18:19.2713139Z 
+2026-12-07T04:18:19.2713628Z HttpsSyncManagerTest > valid json with SHA-256 succeeds, marks verified, saves pre-sync backup and keeps personal data PASSED
+2026-12-07T04:18:19.2714190Z 
+2026-12-07T04:18:19.2714662Z HttpsSyncManagerTest > response larger than 2 MB aborts reading stream early and rejects by declared length too STARTED
+2026-12-07T04:18:19.3714553Z 
+2026-12-07T04:18:19.3749803Z HttpsSyncManagerTest > response larger than 2 MB aborts reading stream early and rejects by declared length too PASSED
+2026-12-07T04:18:19.3758690Z 
+2026-12-07T04:18:19.3789573Z LauncherIconManagerTest > launcher icon changes are deferred while app is in foreground and flushed on exit STARTED
+2026-12-07T04:18:19.3814539Z 
+2026-12-07T04:18:19.3849527Z LauncherIconManagerTest > launcher icon changes are deferred while app is in foreground and flushed on exit PASSED
+2026-12-07T04:18:19.3858496Z 
+2026-12-07T04:18:19.3889487Z LauncherIconManagerTest > background sync updates launcher icon immediately when app is not foreground STARTED
+2026-12-07T04:18:19.3915337Z 
+2026-12-07T04:18:19.3916387Z LauncherIconManagerTest > background sync updates launcher icon immediately when app is not foreground PASSED
+2026-12-07T04:18:19.4706831Z 
+2026-12-07T04:18:19.4707897Z NotificationContinuityTest > 6_delivering notification via receiver automatically replenishes next pending alarm beyond 24 STARTED
+2026-12-07T04:18:19.6718856Z 
+2026-12-07T04:18:19.6740042Z NotificationContinuityTest > 6_delivering notification via receiver automatically replenishes next pending alarm beyond 24 PASSED
+2026-12-07T04:18:19.6798500Z 
+2026-12-07T04:18:19.6799797Z NotificationContinuityTest > 2_simultaneous circuits at identical transition time receive distinct pending intents and notification ids STARTED
+2026-12-07T04:18:19.7706377Z 
+2026-12-07T04:18:19.7707847Z NotificationContinuityTest > 2_simultaneous circuits at identical transition time receive distinct pending intents and notification ids PASSED
+2026-12-07T04:18:19.7711916Z 
+2026-12-07T04:18:19.7712672Z NotificationContinuityTest > 4_removing favorite or deactivating circuit cancels and excludes its alarms STARTED
+2026-12-07T04:18:19.7713554Z 
+2026-12-07T04:18:19.7714264Z NotificationContinuityTest > 4_removing favorite or deactivating circuit cancels and excludes its alarms PASSED
+2026-12-07T04:18:19.7715175Z 
+2026-12-07T04:18:19.7715793Z NotificationContinuityTest > 8_sync update replaces stale scheduled alarms automatically STARTED
+2026-12-07T04:18:19.8728829Z 
+2026-12-07T04:18:19.8730257Z NotificationContinuityTest > 8_sync update replaces stale scheduled alarms automatically PASSED
+2026-12-07T04:18:19.8731135Z 
+2026-12-07T04:18:19.8759926Z NotificationContinuityTest > 9_maintenance worker schedules periodic work and refreshes alarms offline STARTED
+2026-12-07T04:18:20.0739025Z 
+2026-12-07T04:18:20.0747877Z NotificationContinuityTest > 9_maintenance worker schedules periodic work and refreshes alarms offline PASSED
+2026-12-07T04:18:20.0749166Z 
+2026-12-07T04:18:20.0751205Z NotificationContinuityTest > 1_transitions beyond 24 hours up to 7 days are scheduled proactively STARTED
+2026-12-07T04:18:20.0758681Z 
+2026-12-07T04:18:20.0759597Z NotificationContinuityTest > 1_transitions beyond 24 hours up to 7 days are scheduled proactively PASSED
+2026-12-07T04:18:20.0760256Z 
+2026-12-07T04:18:20.0761253Z NotificationContinuityTest > 3_more than 24 candidate events prioritize primary home and favorites over earlier non-favorites STARTED
+2026-12-07T04:18:20.1715930Z 
+2026-12-07T04:18:20.1740148Z NotificationContinuityTest > 3_more than 24 candidate events prioritize primary home and favorites over earlier non-favorites PASSED
+2026-12-07T04:18:20.1768616Z 
+2026-12-07T04:18:20.1800003Z NotificationContinuityTest > 7_avoids duplicate alarms for same circuit and transition across flags and midnight STARTED
+2026-12-07T04:18:20.2706204Z 
+2026-12-07T04:18:20.2707557Z NotificationContinuityTest > 7_avoids duplicate alarms for same circuit and transition across flags and midnight PASSED
+2026-12-07T04:18:20.2708687Z 
+2026-12-07T04:18:20.2709335Z NotificationContinuityTest > 5_timezone change via settings and broadcast updates scheduled alarm times STARTED
+2026-12-07T04:18:20.3707726Z 
+2026-12-07T04:18:20.3709513Z NotificationContinuityTest > 5_timezone change via settings and broadcast updates scheduled alarm times PASSED
+2026-12-07T04:18:20.3710424Z 
+2026-12-07T04:18:20.3711248Z NotificationContinuityTest > 11_notifyAppUpdates disabled suppresses new update notifications and cancels existing STARTED
+2026-12-07T04:18:20.3712399Z 
+2026-12-07T04:18:20.3713337Z NotificationContinuityTest > 11_notifyAppUpdates disabled suppresses new update notifications and cancels existing PASSED
+2026-12-07T04:18:20.3714166Z 
+2026-12-07T04:18:20.3714971Z NotificationContinuityTest > 10_notifyIfNewVersionFound posts update notification with deep link and deduplicates STARTED
+2026-12-07T04:18:20.3715859Z 
+2026-12-07T04:18:20.3716639Z NotificationContinuityTest > 10_notifyIfNewVersionFound posts update notification with deep link and deduplicates PASSED
+2026-12-07T04:18:20.3717809Z 
+2026-12-07T04:18:20.3718630Z ScheduleEngineTest > rotating 4h service and 12h outage alternates correctly across midnight and months STARTED
+2026-12-07T04:18:20.3719400Z 
+2026-12-07T04:18:20.3720005Z ScheduleEngineTest > rotating 4h service and 12h outage alternates correctly across midnight and months PASSED
+2026-12-07T04:18:20.3720924Z 
+2026-12-07T04:18:20.3721559Z ScheduleEngineTest > synchronized inverse relation derives schedule while informative relation does not STARTED
+2026-12-07T04:18:20.3722456Z 
+2026-12-07T04:18:20.3723225Z ScheduleEngineTest > synchronized inverse relation derives schedule while informative relation does not PASSED
+2026-12-07T04:18:20.3724045Z 
+2026-12-07T04:18:20.3724586Z ScheduleEngineTest > consecutive service forecasts merge cleanly and year boundary is preserved STARTED
+2026-12-07T04:18:20.3725359Z 
+2026-12-07T04:18:20.3726023Z ScheduleEngineTest > consecutive service forecasts merge cleanly and year boundary is preserved PASSED
+2026-12-07T04:18:20.3727079Z 
+2026-12-07T04:18:20.3727618Z ScheduleEngineTest > numeric GMT offsets and legacy zone IDs parse and format cleanly STARTED
+2026-12-07T04:18:20.3728424Z 
+2026-12-07T04:18:20.3728953Z ScheduleEngineTest > numeric GMT offsets and legacy zone IDs parse and format cleanly PASSED
+2026-12-07T04:18:20.3729547Z 
+2026-12-07T04:18:20.3730225Z ScheduleEngineTest > formatZoneSummary hides technical Etc GMT identifiers and keepAmPmTogether avoids breaking spaces STARTED
+2026-12-07T04:18:20.3730947Z 
+2026-12-07T04:18:20.3731538Z ScheduleEngineTest > formatZoneSummary hides technical Etc GMT identifiers and keepAmPmTogether avoids breaking spaces PASSED
+2026-12-07T04:18:20.3732300Z 
+2026-12-07T04:18:20.3732868Z ScheduleEngineTest > centered window bounds truncate sub-minute seconds so period totals always sum to 24h STARTED
+2026-12-07T04:18:20.3733638Z 
+2026-12-07T04:18:20.3734311Z ScheduleEngineTest > centered window bounds truncate sub-minute seconds so period totals always sum to 24h PASSED
+2026-12-07T04:18:20.3735176Z 
+2026-12-07T04:18:20.3735843Z ScheduleEngineTest > multi-day manual exception single record overrides schedule across entire date range STARTED
+2026-12-07T04:18:20.4709119Z 
+2026-12-07T04:18:20.4710275Z ScheduleEngineTest > multi-day manual exception single record overrides schedule across entire date range PASSED
+2026-12-07T04:18:20.4711061Z 
+2026-12-07T04:18:20.4712211Z ScheduleEngineTest > synchronized relation overrides rotating group and fixed rules while manual exception wins STARTED
+2026-12-07T04:18:20.4713348Z 
+2026-12-07T04:18:20.4739595Z ScheduleEngineTest > synchronized relation overrides rotating group and fixed rules while manual exception wins PASSED
+2026-12-07T04:18:20.4740481Z 
+2026-12-07T04:18:20.4741092Z ScheduleEngineTest > different cycle durations 3h-9h and 6h-18h and group offsets work accurately STARTED
+2026-12-07T04:18:20.4741759Z 
+2026-12-07T04:18:20.4742341Z ScheduleEngineTest > different cycle durations 3h-9h and 6h-18h and group offsets work accurately PASSED
+2026-12-07T04:18:20.4743125Z 
+2026-12-07T04:18:20.4743677Z ScheduleEngineTest > day night helper and 12h-24h formatting honor configured zoneId STARTED
+2026-12-07T04:18:20.4744331Z 
+2026-12-07T04:18:20.4744776Z ScheduleEngineTest > day night helper and 12h-24h formatting honor configured zoneId PASSED
+2026-12-07T04:18:20.4745221Z 
+2026-12-07T04:18:20.4745617Z ScheduleEngineTest > formatHeroDateEs stays compact without ellipsis and formatReadableZoneTitle avoids Etc GMT STARTED
+2026-12-07T04:18:20.4746090Z 
+2026-12-07T04:18:20.4746493Z ScheduleEngineTest > formatHeroDateEs stays compact without ellipsis and formatReadableZoneTitle avoids Etc GMT PASSED
+2026-12-07T04:18:20.4746955Z 
+2026-12-07T04:18:20.4747251Z ScheduleEngineTest > circuit without schedule returns UNKNOWN and does not invent hours STARTED
+2026-12-07T04:18:20.4747635Z 
+2026-12-07T04:18:20.4747925Z ScheduleEngineTest > circuit without schedule returns UNKNOWN and does not invent hours PASSED
+2026-12-07T04:18:20.4748600Z 
+2026-12-07T04:18:20.4749272Z ScheduleEngineTest > rotation cycle math computes maxGroupsSupported and effectiveOutageMinutes accurately STARTED
+2026-12-07T04:18:20.4750101Z 
+2026-12-07T04:18:20.4750777Z ScheduleEngineTest > rotation cycle math computes maxGroupsSupported and effectiveOutageMinutes accurately PASSED
+2026-12-07T04:18:20.4751655Z 
+2026-12-07T04:18:20.4752339Z ScheduleEngineTest > priority order manual exception overrides explicit forecast which overrides fixed rule STARTED
+2026-12-07T04:18:20.4753219Z 
+2026-12-07T04:18:20.4753907Z ScheduleEngineTest > priority order manual exception overrides explicit forecast which overrides fixed rule PASSED
+2026-12-07T04:18:20.4754783Z 
+2026-12-07T04:18:20.4755880Z SettingsTabsUiTest > actualizaciones oculta bloque de version y ABI cuando no hay actualizacion y muestra Sin comprobar o Sin conexion STARTED
+2026-12-07T04:18:20.6706531Z 
+2026-12-07T04:18:20.6708041Z SettingsTabsUiTest > actualizaciones oculta bloque de version y ABI cuando no hay actualizacion y muestra Sin comprobar o Sin conexion PASSED
+2026-12-07T04:18:20.6710023Z 
+2026-12-07T04:18:20.6710879Z SettingsTabsUiTest > acerca de distingue estado cacheado offline y fallback incluido sin reclamar En vivo STARTED
+2026-12-07T04:18:21.0718950Z 
+2026-12-07T04:18:21.0769729Z SettingsTabsUiTest > acerca de distingue estado cacheado offline y fallback incluido sin reclamar En vivo PASSED
+2026-12-07T04:18:21.0796192Z 
+2026-12-07T04:18:21.0811151Z SettingsTabsUiTest > settings detail navigation supports back button, BackHandler, persistence, and preserves inputs STARTED
+2026-12-07T04:18:21.8723278Z 
+2026-12-07T04:18:21.8750003Z SettingsTabsUiTest > settings detail navigation supports back button, BackHandler, persistence, and preserves inputs PASSED
+2026-12-07T04:18:21.8750882Z 
+2026-12-07T04:18:21.8751541Z SettingsTabsUiTest > settings hub groups all destinations cleanly at 320dp dark and two columns at 840dp light STARTED
+2026-12-07T04:18:22.0728844Z 
+2026-12-07T04:18:22.0759806Z SettingsTabsUiTest > settings hub groups all destinations cleanly at 320dp dark and two columns at 840dp light PASSED
+2026-12-07T04:18:22.0781626Z 
+2026-12-07T04:18:22.0782708Z SettingsTabsUiTest > update found dialog toggles direct download and switches primary action label STARTED
+2026-12-07T04:18:22.1710481Z 
+2026-12-07T04:18:22.1759719Z SettingsTabsUiTest > update found dialog toggles direct download and switches primary action label PASSED
+2026-12-07T04:18:22.1788643Z 
+2026-12-07T04:18:22.1809291Z SettingsTabsUiTest > sincronizacion oculta url por defecto como Direccion predeterminada y permite restablecer en un toque STARTED
+2026-12-07T04:18:22.4728753Z 
+2026-12-07T04:18:22.4759780Z SettingsTabsUiTest > sincronizacion oculta url por defecto como Direccion predeterminada y permite restablecer en un toque PASSED
+2026-12-07T04:18:22.4760882Z 
+2026-12-07T04:18:22.4761622Z SettingsTabsUiTest > acerca de muestra historial Lite en vivo sin insignias de categoria ni vinetas largas STARTED
+2026-12-07T04:18:22.6718877Z 
+2026-12-07T04:18:22.6743900Z SettingsTabsUiTest > acerca de muestra historial Lite en vivo sin insignias de categoria ni vinetas largas PASSED
+2026-12-07T04:18:22.6748689Z 
+2026-12-07T04:18:22.6771958Z SettingsTabsUiTest > import review dialog soporta resumen URL y JSON con opciones de reemplazar todo o solo configuracion STARTED
+2026-12-07T04:18:22.8717724Z 
+2026-12-07T04:18:22.8759820Z SettingsTabsUiTest > import review dialog soporta resumen URL y JSON con opciones de reemplazar todo o solo configuracion PASSED
+2026-12-07T04:18:22.8764074Z 
+2026-12-07T04:18:22.8776360Z SettingsTabsUiTest > actualizaciones permite activar y desactivar descarga directa sin abrir la web y muestra dialogo STARTED
+2026-12-07T04:18:23.2719084Z 
+2026-12-07T04:18:23.2769805Z SettingsTabsUiTest > actualizaciones permite activar y desactivar descarga directa sin abrir la web y muestra dialogo PASSED
+2026-12-07T04:18:23.2828609Z 
+2026-12-07T04:18:23.2879798Z SettingsTabsUiTest > sincronizacion por url permite activar reemplazo de nombres y descripciones y muestra dialogo resumen M3 Expressive STARTED
+2026-12-07T04:18:23.3718039Z 
+2026-12-07T04:18:23.3719201Z SettingsTabsUiTest > sincronizacion por url permite activar reemplazo de nombres y descripciones y muestra dialogo resumen M3 Expressive PASSED
+2026-12-07T04:18:23.3719787Z 
+2026-12-07T04:18:23.3720580Z SolarAndWidgetUiTest > preferences default to app-open sync, auto bottom bar, and normalize legacy intervals STARTED
+2026-12-07T04:18:23.3721546Z 
+2026-12-07T04:18:23.3722587Z SolarAndWidgetUiTest > preferences default to app-open sync, auto bottom bar, and normalize legacy intervals PASSED
+2026-12-07T04:18:23.3723937Z 
+2026-12-07T04:18:23.3724807Z SolarAndWidgetUiTest > hourly solar palette transitions gradually across the day and reflects sunrise sunset STARTED
+2026-12-07T04:18:23.3725804Z 
+2026-12-07T04:18:23.3726574Z SolarAndWidgetUiTest > hourly solar palette transitions gradually across the day and reflects sunrise sunset PASSED
+2026-12-07T04:18:23.3727895Z 
+2026-12-07T04:18:23.3728690Z SolarAndWidgetUiTest > widget size tier selects small, compact, and large layouts cleanly STARTED
+2026-12-07T04:18:23.3729561Z 
+2026-12-07T04:18:23.3730245Z SolarAndWidgetUiTest > widget size tier selects small, compact, and large layouts cleanly PASSED
+2026-12-07T04:18:23.3731085Z 
+2026-12-07T04:18:23.3731879Z SolarAndWidgetUiTest > widget surface style resolves light, dark, transparent, and system themes accurately STARTED
+2026-12-07T04:18:23.3732838Z 
+2026-12-07T04:18:23.3733631Z SolarAndWidgetUiTest > widget surface style resolves light, dark, transparent, and system themes accurately PASSED
+2026-12-07T04:18:23.4709405Z 
+2026-12-07T04:18:23.4712677Z StartupRefreshCoordinatorTest > startup coordinator evaluates json, solar, and github update policies independently STARTED
+2026-12-07T04:18:23.4713710Z 
+2026-12-07T04:18:23.4714536Z StartupRefreshCoordinatorTest > startup coordinator evaluates json, solar, and github update policies independently PASSED
+2026-12-07T04:18:23.4715504Z 
+2026-12-07T04:18:23.4716220Z StartupRefreshCoordinatorTest > startup coordinator triggers notification once per discovered release tag STARTED
+2026-12-07T04:18:23.4717174Z 
+2026-12-07T04:18:23.4717892Z StartupRefreshCoordinatorTest > startup coordinator triggers notification once per discovered release tag PASSED
+2026-12-07T04:18:23.4718966Z 
+2026-12-07T04:18:23.4719675Z SunriseSunsetServiceTest > offline failure falls back silently to stale cache without error or losing data STARTED
+2026-12-07T04:18:23.5707589Z 
+2026-12-07T04:18:23.5708890Z SunriseSunsetServiceTest > offline failure falls back silently to stale cache without error or losing data PASSED
+2026-12-07T04:18:23.5709808Z 
+2026-12-07T04:18:23.5710453Z SunriseSunsetServiceTest > changing timezone invalidates same-day solar cache and refetches STARTED
+2026-12-07T04:18:23.5711264Z 
+2026-12-07T04:18:23.5711848Z SunriseSunsetServiceTest > changing timezone invalidates same-day solar cache and refetches PASSED
+2026-12-07T04:18:23.5712630Z 
+2026-12-07T04:18:23.5713167Z SunriseSunsetServiceTest > syncIfNeeded caches today response and avoids duplicate network calls STARTED
+2026-12-07T04:18:23.5713847Z 
+2026-12-07T04:18:23.5714392Z SunriseSunsetServiceTest > syncIfNeeded caches today response and avoids duplicate network calls PASSED
+2026-12-07T04:18:23.5715039Z 
+2026-12-07T04:18:23.5715578Z SunriseSunsetServiceTest > parseResponseJson parses 24h and 12h formats and converts between timezones STARTED
+2026-12-07T04:18:23.5716310Z 
+2026-12-07T04:18:23.5716901Z SunriseSunsetServiceTest > parseResponseJson parses 24h and 12h formats and converts between timezones PASSED
+2026-12-07T04:18:23.5717602Z 
+2026-12-07T04:18:23.5718573Z SunriseSunsetServiceTest > manual override disables auto sync and force sync preserves manual mode on success and offline error STARTED
+2026-12-07T04:18:23.6729013Z 
+2026-12-07T04:18:23.6730629Z SunriseSunsetServiceTest > manual override disables auto sync and force sync preserves manual mode on success and offline error PASSED
+2026-12-07T04:18:23.6739637Z 
+2026-12-07T04:18:23.6740723Z SunriseSunsetServiceTest > buildRequestUrl includes Nueva Gerona coordinates and time_format 24 STARTED
+2026-12-07T04:18:23.6741887Z 
+2026-12-07T04:18:23.6742756Z SunriseSunsetServiceTest > buildRequestUrl includes Nueva Gerona coordinates and time_format 24 PASSED
+2026-12-07T04:18:23.6743729Z 
+2026-12-07T04:18:23.6744829Z SyncReconciliationTest > sync with replaceCustomNamesAndDescriptionsOnSync replaces names and comments while keeping favorites and primaryHome STARTED
+2026-12-07T04:18:23.7707441Z 
+2026-12-07T04:18:23.7730051Z SyncReconciliationTest > sync with replaceCustomNamesAndDescriptionsOnSync replaces names and comments while keeping favorites and primaryHome PASSED
+2026-12-07T04:18:23.7743864Z 
+2026-12-07T04:18:23.7745990Z SyncReconciliationTest > 1_and_2_remote forecast is added and modified cleanly across syncs STARTED
+2026-12-07T04:18:23.8706754Z 
+2026-12-07T04:18:23.8709927Z SyncReconciliationTest > 1_and_2_remote forecast is added and modified cleanly across syncs PASSED
+2026-12-07T04:18:23.8747709Z 
+2026-12-07T04:18:23.8749019Z SyncReconciliationTest > 4_removed remote relation disappears while local relation is preserved STARTED
+2026-12-07T04:18:23.8750191Z 
+2026-12-07T04:18:23.8751016Z SyncReconciliationTest > 4_removed remote relation disappears while local relation is preserved PASSED
+2026-12-07T04:18:23.8751765Z 
+2026-12-07T04:18:23.8752630Z SyncReconciliationTest > 6_favorites custom names comments and primary home survive remote updates and personal circuit edits STARTED
+2026-12-07T04:18:23.9713795Z 
+2026-12-07T04:18:23.9744742Z SyncReconciliationTest > 6_favorites custom names comments and primary home survive remote updates and personal circuit edits PASSED
+2026-12-07T04:18:23.9763096Z 
+2026-12-07T04:18:23.9764374Z SyncReconciliationTest > 8_sync error preserves all previous remote and local data as well as backups STARTED
+2026-12-07T04:18:24.0711038Z 
+2026-12-07T04:18:24.0731492Z SyncReconciliationTest > 8_sync error preserves all previous remote and local data as well as backups PASSED
+2026-12-07T04:18:24.0732669Z 
+2026-12-07T04:18:24.0733586Z SyncReconciliationTest > removed remote group cleans up local ROTATING circuit reference safely without dangling groupId STARTED
+2026-12-07T04:18:24.0734691Z 
+2026-12-07T04:18:24.0735940Z SyncReconciliationTest > removed remote group cleans up local ROTATING circuit reference safely without dangling groupId PASSED
+2026-12-07T04:18:24.0736882Z 
+2026-12-07T04:18:24.0737876Z SyncReconciliationTest > 5_local manual exception and locally edited schedule record are preserved on sync STARTED
+2026-12-07T04:18:24.1706776Z 
+2026-12-07T04:18:24.1707632Z SyncReconciliationTest > 5_local manual exception and locally edited schedule record are preserved on sync PASSED
+2026-12-07T04:18:24.1708656Z 
+2026-12-07T04:18:24.1709303Z SyncReconciliationTest > 3_obsolete remote forecast disappears from remote and stops affecting ScheduleEngine while local forecast stays STARTED
+2026-12-07T04:18:24.1709860Z 
+2026-12-07T04:18:24.1710556Z SyncReconciliationTest > 3_obsolete remote forecast disappears from remote and stops affecting ScheduleEngine while local forecast stays PASSED
+2026-12-07T04:18:24.1711181Z 
+2026-12-07T04:18:24.1711607Z SyncReconciliationTest > 7_repeating the exact same sync is idempotent without duplicates or unintended timestamp mutations STARTED
+2026-12-07T04:18:24.2738991Z 
+2026-12-07T04:18:24.2740640Z SyncReconciliationTest > 7_repeating the exact same sync is idempotent without duplicates or unintended timestamp mutations PASSED
+2026-12-07T04:18:24.2768708Z 
+2026-12-07T04:18:24.2789999Z SyncReconciliationTest > replace schedule mode supports keeping favorites while toggling custom name replacement vs replace all STARTED
+2026-12-07T04:18:24.3749455Z 
+2026-12-07T04:18:24.3759966Z SyncReconciliationTest > replace schedule mode supports keeping favorites while toggling custom name replacement vs replace all PASSED
+2026-12-07T04:18:24.3789815Z 
+2026-12-07T04:18:24.3819401Z TimelineAxisTicksTest > standard 24h day view produces 25 hourly boundary ticks and 7 major labels STARTED
+2026-12-07T04:18:24.3848469Z 
+2026-12-07T04:18:24.3870108Z TimelineAxisTicksTest > standard 24h day view produces 25 hourly boundary ticks and 7 major labels PASSED
+2026-12-07T04:18:24.3898498Z 
+2026-12-07T04:18:24.3899334Z TimelineAxisTicksTest > 2h and 3h hour steps emit expected labels on full-day and centered windows STARTED
+2026-12-07T04:18:24.3900268Z 
+2026-12-07T04:18:24.3900958Z TimelineAxisTicksTest > 2h and 3h hour steps emit expected labels on full-day and centered windows PASSED
+2026-12-07T04:18:24.3901727Z 
+2026-12-07T04:18:24.3902399Z TimelineAxisTicksTest > anti-overlap helper detects tight intervals and selects non-overlapping subset STARTED
+2026-12-07T04:18:24.3903221Z 
+2026-12-07T04:18:24.3903868Z TimelineAxisTicksTest > anti-overlap helper detects tight intervals and selects non-overlapping subset PASSED
+2026-12-07T04:18:24.3904652Z 
+2026-12-07T04:18:24.3905337Z TimelineAxisTicksTest > centered window strips minutes and aligns labels to exact 4-hour marks in 12h and 24h STARTED
+2026-12-07T04:18:24.3906557Z 
+2026-12-07T04:18:24.3907225Z TimelineAxisTicksTest > centered window strips minutes and aligns labels to exact 4-hour marks in 12h and 24h PASSED
+2026-12-07T04:18:24.3908056Z 
+2026-12-07T04:18:24.3908781Z TimelineAxisTicksTest > centered window distinguishes yesterday and today across midnight STARTED
+2026-12-07T04:18:24.3909527Z 
+2026-12-07T04:18:24.3910104Z TimelineAxisTicksTest > centered window distinguishes yesterday and today across midnight PASSED
+2026-12-07T04:18:24.3910836Z 
+2026-12-07T04:18:24.3911528Z TransferCodecTest > default github config file decodes cleanly without pinning mutable remote counts or version STARTED
+2026-12-07T04:18:24.4706574Z 
+2026-12-07T04:18:24.4707534Z TransferCodecTest > default github config file decodes cleanly without pinning mutable remote counts or version PASSED
+2026-12-07T04:18:24.4708133Z 
+2026-12-07T04:18:24.4709154Z TransferCodecTest > AppVersionConfig computes YYYY_MM_DD_N daily exports and build codes accurately STARTED
+2026-12-07T04:18:24.4710120Z 
+2026-12-07T04:18:24.4710896Z TransferCodecTest > AppVersionConfig computes YYYY_MM_DD_N daily exports and build codes accurately PASSED
+2026-12-07T04:18:24.4711850Z 
+2026-12-07T04:18:24.4712679Z TransferCodecTest > verifySha256 false allows hand-edited json while default verifySha256 true rejects mismatch STARTED
+2026-12-07T04:18:24.4713806Z 
+2026-12-07T04:18:24.4714899Z TransferCodecTest > verifySha256 false allows hand-edited json while default verifySha256 true rejects mismatch PASSED
+2026-12-07T04:18:24.4715926Z 
+2026-12-07T04:18:24.4716691Z TransferCodecTest > alphanumeric code round-trip preserves circuits and strips personal data when requested STARTED
+2026-12-07T04:18:24.4718554Z 
+2026-12-07T04:18:24.4720424Z TransferCodecTest > alphanumeric code round-trip preserves circuits and strips personal data when requested PASSED
+2026-12-07T04:18:24.4722411Z 
+2026-12-07T04:18:24.4723177Z TransferCodecTest > json export and import preserves cycles, version and summary counts STARTED
+2026-12-07T04:18:24.4724120Z 
+2026-12-07T04:18:24.4724806Z TransferCodecTest > json export and import preserves cycles, version and summary counts PASSED
+2026-12-07T04:18:24.4725702Z 
+2026-12-07T04:18:24.4726527Z TransferCodecTest > json without sha256 decodes cleanly as MISSING while typed codec exceptions classify errors STARTED
+2026-12-07T04:18:24.4738787Z 
+2026-12-07T04:18:24.4739948Z TransferCodecTest > json without sha256 decodes cleanly as MISSING while typed codec exceptions classify errors PASSED
+2026-12-07T04:18:24.4741006Z 
+2026-12-07T04:18:24.4741609Z TransferCodecTest > corrupted alphanumeric code is rejected without altering data STARTED
+2026-12-07T04:18:24.4762131Z 
+2026-12-07T04:18:24.4789499Z TransferCodecTest > corrupted alphanumeric code is rejected without altering data PASSED
+2026-12-07T04:18:24.4818718Z 
+2026-12-07T04:18:24.4819628Z TransferCodecTest > incompatible code version throws informative error STARTED
+2026-12-07T04:18:24.4820460Z 
+2026-12-07T04:18:24.4821078Z TransferCodecTest > incompatible code version throws informative error PASSED
+2026-12-07T04:18:24.4821794Z 
+2026-12-07T04:18:24.4822673Z TransferCodecTest > group memberCodes round-trips when non-empty and omits empty default for v1 sha256 compatibility STARTED
+2026-12-07T04:18:24.5709005Z 
+2026-12-07T04:18:24.5710269Z TransferCodecTest > group memberCodes round-trips when non-empty and omits empty default for v1 sha256 compatibility PASSED
+2026-12-07T04:18:24.5711399Z 
+2026-12-07T04:18:24.5712103Z TransferCodecTest > normalizeSyncUrl rewrites github blob links, encodes spaces, and migrates legacy URLs STARTED
+2026-12-07T04:18:24.5713074Z 
+2026-12-07T04:18:24.5713870Z TransferCodecTest > normalizeSyncUrl rewrites github blob links, encodes spaces, and migrates legacy URLs PASSED
+2026-12-07T04:18:24.5714894Z 
+2026-12-07T04:18:24.5715922Z WidgetRenderingAndFavoritesTest > resolveEffectiveDimensions adapts width and height for portrait vs landscape STARTED
+2026-12-07T04:18:24.5717315Z 
+2026-12-07T04:18:24.5718103Z WidgetRenderingAndFavoritesTest > resolveEffectiveDimensions adapts width and height for portrait vs landscape PASSED
+2026-12-07T04:18:24.5719230Z 
+2026-12-07T04:18:24.5720115Z WidgetRenderingAndFavoritesTest > favorites summary widget shows empty message when no favorites exist and overflow footer when constrained STARTED
+2026-12-07T04:18:24.7718721Z 
+2026-12-07T04:18:24.7730312Z WidgetRenderingAndFavoritesTest > favorites summary widget shows empty message when no favorites exist and overflow footer when constrained PASSED
+2026-12-07T04:18:24.7778738Z 
+2026-12-07T04:18:24.7819885Z WidgetRenderingAndFavoritesTest > resolveCircuitHeaderLines keeps code and short name on one line when wide and splits when narrow STARTED
+2026-12-07T04:18:24.7848643Z 
+2026-12-07T04:18:24.7879647Z WidgetRenderingAndFavoritesTest > resolveCircuitHeaderLines keeps code and short name on one line when wide and splits when narrow PASSED
+2026-12-07T04:18:24.7880536Z 
+2026-12-07T04:18:24.7881349Z WidgetRenderingAndFavoritesTest > favorites summary widget renders all favorite circuits sorted with primary home first and applies cleanly STARTED
+2026-12-07T04:18:24.8718941Z 
+2026-12-07T04:18:24.8746315Z WidgetRenderingAndFavoritesTest > favorites summary widget renders all favorite circuits sorted with primary home first and applies cleanly PASSED
+2026-12-07T04:18:24.8788592Z 
+2026-12-07T04:18:24.8820075Z WidgetRenderingAndFavoritesTest > single circuit widget RemoteViews apply cleanly across all tiers and surfaces without exceptions STARTED
+2026-12-07T04:18:24.9718855Z 
+2026-12-07T04:18:24.9721374Z WidgetRenderingAndFavoritesTest > single circuit widget RemoteViews apply cleanly across all tiers and surfaces without exceptions PASSED
+2026-12-07T04:18:24.9723062Z 
+2026-12-07T04:18:24.9724014Z WidgetRenderingAndFavoritesTest > narrow compact widget places code, name, and description on separate visible lines STARTED
+2026-12-07T04:18:25.0706705Z 
+2026-12-07T04:18:25.0707863Z WidgetRenderingAndFavoritesTest > narrow compact widget places code, name, and description on separate visible lines PASSED
+2026-12-07T04:18:25.4706753Z 
+2026-12-07T04:18:25.4707474Z ========================================================================
+2026-12-07T04:18:25.4708067Z RESUMEN DE PRUEBAS FALLIDAS (1):
+2026-12-07T04:18:25.4712467Z   * FALLÓ TEST: com.example.ChangelogSyncTest > bundledLiteHistory matches repository CHANGELOG_LITE_md entries and stays concise -> expected:<[v2026.12.06.2, v2026.12.06.1, v2026.12.03.2, v2026.12.03.1, v2026.12.01.4, v2026.12.01.3, v2026.12.01.2, v2026.12.01.1, v2026.11.27.16, v2026.11.27.12, v2026.11.26.1, v2026.11.25.2, v2026.11.25.1, v2026.11.24.1, v2026.11.23.1, v1.0.0]> but was:<[v2026.12.06.1, v2026.12.03.2, v2026.12.03.1, v2026.12.01.4, v2026.12.01.3, v2026.12.01.2, v2026.12.01.1, v2026.11.27.16, v2026.11.27.12, v2026.11.26.1, v2026.11.25.2, v2026.11.25.1, v2026.11.24.1, v2026.11.23.1, v1.0.0]>
+2026-12-07T04:18:25.4715796Z ========================================================================
+2026-12-07T04:18:25.4716272Z 
+2026-12-07T04:18:25.6707341Z 
+2026-12-07T04:18:25.6708328Z 145 tests completed, 1 failed
+2026-12-07T04:18:25.8706964Z 
+2026-12-07T04:18:25.8707882Z > Task :app:testDebugUnitTest FAILED
+2026-12-07T04:18:25.8709085Z gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_5-1796616986055.json
+2026-12-07T04:18:25.8709552Z 
+2026-12-07T04:18:25.8710011Z [Incubating] Problems report is available at: file:///home/runner/work/Luz-Isla/Luz-Isla/build/reports/problems/problems-report.html
+2026-12-07T04:18:25.9721611Z 
+2026-12-07T04:18:25.9721640Z 
+2026-12-07T04:18:25.9724977Z FAILURE: Build failed with an exception.
+2026-12-07T04:18:25.9725842Z Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+2026-12-07T04:18:25.9738920Z 
+2026-12-07T04:18:25.9739169Z 
+2026-12-07T04:18:25.9739823Z * What went wrong:
+2026-12-07T04:18:25.9741102Z You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+2026-12-07T04:18:25.9743317Z Execution failed for task ':app:testDebugUnitTest'.
+2026-12-07T04:18:25.9744117Z 
+2026-12-07T04:18:25.9762300Z > There were failing tests. See the report at: file:///home/runner/work/Luz-Isla/Luz-Isla/app/build/reports/tests/testDebugUnitTest/index.html
+2026-12-07T04:18:25.9764465Z For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+2026-12-07T04:18:25.9765713Z 
+2026-12-07T04:18:25.9766070Z 34 actionable tasks: 18 executed, 16 from cache
+2026-12-07T04:18:25.9766791Z * Try:
+2026-12-07T04:18:25.9767306Z Configuration cache entry stored.
+2026-12-07T04:18:25.9768399Z > Run with --scan to get full insights from a Build Scan (powered by Develocity).
+2026-12-07T04:18:25.9798596Z 
+2026-12-07T04:18:25.9820754Z BUILD FAILED in 2m 3s
+2026-12-07T04:18:26.3433842Z ##[error]Process completed with exit code 1.
+2026-12-07T04:18:26.3493247Z ##[group]Run echo "::group::Resumen de pruebas fallidas"
+2026-12-07T04:18:26.3493731Z [36;1mecho "::group::Resumen de pruebas fallidas"[0m
+2026-12-07T04:18:26.3494082Z [36;1mpython3 - <<'PY'[0m
+2026-12-07T04:18:26.3494410Z [36;1mimport glob, xml.etree.ElementTree as ET[0m
+2026-12-07T04:18:26.3494750Z [36;1m[0m
+2026-12-07T04:18:26.3495120Z [36;1mxml_files = glob.glob("app/build/test-results/testDebugUnitTest/*.xml")[0m
+2026-12-07T04:18:26.3495553Z [36;1mfailures = 0[0m
+2026-12-07T04:18:26.3495831Z [36;1mfor xf in sorted(xml_files):[0m
+2026-12-07T04:18:26.3496140Z [36;1m    try:[0m
+2026-12-07T04:18:26.3496409Z [36;1m        tree = ET.parse(xf)[0m
+2026-12-07T04:18:26.3496726Z [36;1m        root = tree.getroot()[0m
+2026-12-07T04:18:26.3497089Z [36;1m        for tc in root.findall(".//testcase"):[0m
+2026-12-07T04:18:26.3497456Z [36;1m            fail = tc.find("failure")[0m
+2026-12-07T04:18:26.3497806Z [36;1m            err = tc.find("error")[0m
+2026-12-07T04:18:26.3498443Z [36;1m            node = fail if fail is not None else err[0m
+2026-12-07T04:18:26.3498867Z [36;1m            if node is not None:[0m
+2026-12-07T04:18:26.3499191Z [36;1m                failures += 1[0m
+2026-12-07T04:18:26.3499565Z [36;1m                cls = tc.attrib.get("classname", "")[0m
+2026-12-07T04:18:26.3499968Z [36;1m                name = tc.attrib.get("name", "")[0m
+2026-12-07T04:18:26.3500386Z [36;1m                msg = node.attrib.get("message", "").strip()[0m
+2026-12-07T04:18:26.3500783Z [36;1m                body = (node.text or "").strip()[0m
+2026-12-07T04:18:26.3501200Z [36;1m                print(f"\n::error file={cls}::{cls} > {name}: {msg}")[0m
+2026-12-07T04:18:26.3501624Z [36;1m                print(f"FAILED: {cls} > {name}")[0m
+2026-12-07T04:18:26.3501997Z [36;1m                print(f"Message: {msg}")[0m
+2026-12-07T04:18:26.3502329Z [36;1m                if body:[0m
+2026-12-07T04:18:26.3502676Z [36;1m                    print(f"Stacktrace:\n{body}\n")[0m
+2026-12-07T04:18:26.3503046Z [36;1m    except Exception as e:[0m
+2026-12-07T04:18:26.3503395Z [36;1m        print(f"Error parsing {xf}: {e}")[0m
+2026-12-07T04:18:26.3503733Z [36;1mif failures == 0:[0m
+2026-12-07T04:18:26.3504136Z [36;1m    print("No se encontraron fallos en archivos XML de prueba.")[0m
+2026-12-07T04:18:26.3504527Z [36;1melse:[0m
+2026-12-07T04:18:26.3504856Z [36;1m    print(f"Total pruebas fallidas detectadas: {failures}")[0m
+2026-12-07T04:18:26.3505223Z [36;1mPY[0m
+2026-12-07T04:18:26.3505467Z [36;1mecho "::endgroup::"[0m
+2026-12-07T04:18:26.3516853Z shell: /usr/bin/bash -e {0}
+2026-12-07T04:18:26.3517160Z env:
+2026-12-07T04:18:26.3517512Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-07T04:18:26.3518039Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-07T04:18:26.3518641Z   MAVEN_ARGS: -ntp
+2026-12-07T04:18:26.3518949Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-12-07T04:18:26.3519308Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-12-07T04:18:26.3519780Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-07T04:18:26.3520273Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-12-07T04:18:26.3520804Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-12-07T04:18:26.3521170Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-12-07T04:18:26.3521481Z ##[endgroup]
+2026-12-07T04:18:26.3553073Z ##[group]Resumen de pruebas fallidas
+2026-12-07T04:18:26.3757724Z 
+2026-12-07T04:18:26.3774549Z ##[error]com.example.ChangelogSyncTest > bundledLiteHistory matches repository CHANGELOG_LITE_md entries and stays concise: java.lang.AssertionError: expected:<[v2026.12.06.2, v2026.12.06.1, v2026.12.03.2, v2026.12.03.1, v2026.12.01.4, v2026.12.01.3, v2026.12.01.2, v2026.12.01.1, v2026.11.27.16, v2026.11.27.12, v2026.11.26.1, v2026.11.25.2, v2026.11.25.1, v2026.11.24.1, v2026.11.23.1, v1.0.0]> but was:<[v2026.12.06.1, v2026.12.03.2, v2026.12.03.1, v2026.12.01.4, v2026.12.01.3, v2026.12.01.2, v2026.12.01.1, v2026.11.27.16, v2026.11.27.12, v2026.11.26.1, v2026.11.25.2, v2026.11.25.1, v2026.11.24.1, v2026.11.23.1, v1.0.0]>
+2026-12-07T04:18:26.3777340Z FAILED: com.example.ChangelogSyncTest > bundledLiteHistory matches repository CHANGELOG_LITE_md entries and stays concise
+2026-12-07T04:18:26.3779291Z Message: java.lang.AssertionError: expected:<[v2026.12.06.2, v2026.12.06.1, v2026.12.03.2, v2026.12.03.1, v2026.12.01.4, v2026.12.01.3, v2026.12.01.2, v2026.12.01.1, v2026.11.27.16, v2026.11.27.12, v2026.11.26.1, v2026.11.25.2, v2026.11.25.1, v2026.11.24.1, v2026.11.23.1, v1.0.0]> but was:<[v2026.12.06.1, v2026.12.03.2, v2026.12.03.1, v2026.12.01.4, v2026.12.01.3, v2026.12.01.2, v2026.12.01.1, v2026.11.27.16, v2026.11.27.12, v2026.11.26.1, v2026.11.25.2, v2026.11.25.1, v2026.11.24.1, v2026.11.23.1, v1.0.0]>
+2026-12-07T04:18:26.3780661Z Stacktrace:
+2026-12-07T04:18:26.3781945Z java.lang.AssertionError: expected:<[v2026.12.06.2, v2026.12.06.1, v2026.12.03.2, v2026.12.03.1, v2026.12.01.4, v2026.12.01.3, v2026.12.01.2, v2026.12.01.1, v2026.11.27.16, v2026.11.27.12, v2026.11.26.1, v2026.11.25.2, v2026.11.25.1, v2026.11.24.1, v2026.11.23.1, v1.0.0]> but was:<[v2026.12.06.1, v2026.12.03.2, v2026.12.03.1, v2026.12.01.4, v2026.12.01.3, v2026.12.01.2, v2026.12.01.1, v2026.11.27.16, v2026.11.27.12, v2026.11.26.1, v2026.11.25.2, v2026.11.25.1, v2026.11.24.1, v2026.11.23.1, v1.0.0]>
+2026-12-07T04:18:26.3783326Z 	at org.junit.Assert.fail(Assert.java:89)
+2026-12-07T04:18:26.3783720Z 	at org.junit.Assert.failNotEquals(Assert.java:835)
+2026-12-07T04:18:26.3784140Z 	at org.junit.Assert.assertEquals(Assert.java:120)
+2026-12-07T04:18:26.3784558Z 	at org.junit.Assert.assertEquals(Assert.java:146)
+2026-12-07T04:18:26.3785268Z 	at com.example.ChangelogSyncTest.bundledLiteHistory matches repository CHANGELOG_LITE_md entries and stays concise(ChangelogSyncTest.kt:209)
+2026-12-07T04:18:26.3786187Z 	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+2026-12-07T04:18:26.3786843Z 	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+2026-12-07T04:18:26.3787412Z 	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+2026-12-07T04:18:26.3788072Z 	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+2026-12-07T04:18:26.3788827Z 	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+2026-12-07T04:18:26.3789500Z 	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+2026-12-07T04:18:26.3790157Z 	at org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:26)
+2026-12-07T04:18:26.3790785Z 	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+2026-12-07T04:18:26.3791363Z 	at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:54)
+2026-12-07T04:18:26.3791900Z 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+2026-12-07T04:18:26.3792525Z 	at org.robolectric.RobolectricTestRunner$HelperTestRunner$1.evaluate(RobolectricTestRunner.java:524)
+2026-12-07T04:18:26.3793435Z 	at org.robolectric.internal.SandboxTestRunner.executeInSandbox(SandboxTestRunner.java:494)
+2026-12-07T04:18:26.3794125Z 	at org.robolectric.internal.SandboxTestRunner.access$900(SandboxTestRunner.java:67)
+2026-12-07T04:18:26.3794781Z 	at org.robolectric.internal.SandboxTestRunner$7.evaluate(SandboxTestRunner.java:442)
+2026-12-07T04:18:26.3795421Z 	at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+2026-12-07T04:18:26.3796172Z 	at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+2026-12-07T04:18:26.3797161Z 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+2026-12-07T04:18:26.3798617Z 	at org.robolectric.internal.SandboxTestRunner.access$600(SandboxTestRunner.java:67)
+2026-12-07T04:18:26.3799757Z 	at org.robolectric.internal.SandboxTestRunner$6.evaluate(SandboxTestRunner.java:333)
+2026-12-07T04:18:26.3800514Z 	at org.robolectric.internal.SandboxTestRunner$3.evaluate(SandboxTestRunner.java:233)
+2026-12-07T04:18:26.3801203Z 	at org.robolectric.internal.SandboxTestRunner$5.lambda$evaluate$0(SandboxTestRunner.java:317)
+2026-12-07T04:18:26.3801890Z 	at org.robolectric.internal.bytecode.Sandbox.lambda$runOnMainThread$0(Sandbox.java:101)
+2026-12-07T04:18:26.3802485Z 	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:317)
+2026-12-07T04:18:26.3803116Z 	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
+2026-12-07T04:18:26.3803818Z 	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)
+2026-12-07T04:18:26.3804375Z 	at java.base/java.lang.Thread.run(Thread.java:1583)
+2026-12-07T04:18:26.3804622Z 
+2026-12-07T04:18:26.3804763Z Total pruebas fallidas detectadas: 1
+2026-12-07T04:18:26.3805313Z ##[endgroup]
+2026-12-07T04:18:26.3865618Z ##[group]Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+2026-12-07T04:18:26.3866059Z with:
+2026-12-07T04:18:26.3866318Z   name: unit-test-report
+2026-12-07T04:18:26.3866656Z   path: app/build/reports/tests/testDebugUnitTest/
+2026-12-07T04:18:26.3867004Z   retention-days: 7
+2026-12-07T04:18:26.3867268Z   if-no-files-found: warn
+2026-12-07T04:18:26.3867552Z   compression-level: 6
+2026-12-07T04:18:26.3867813Z   overwrite: false
+2026-12-07T04:18:26.3868088Z   include-hidden-files: false
+2026-12-07T04:18:26.3868524Z   archive: true
+2026-12-07T04:18:26.3868771Z env:
+2026-12-07T04:18:26.3869126Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-07T04:18:26.3869673Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-07T04:18:26.3870094Z   MAVEN_ARGS: -ntp
+2026-12-07T04:18:26.3870383Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-12-07T04:18:26.3870729Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-12-07T04:18:26.3871094Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-07T04:18:26.3871580Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-12-07T04:18:26.3872098Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-12-07T04:18:26.3872468Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-12-07T04:18:26.3872768Z ##[endgroup]
+2026-12-07T04:18:26.5397755Z With the provided path, there will be 28 files uploaded
+2026-12-07T04:18:26.5403173Z Artifact name is valid!
+2026-12-07T04:18:26.5404282Z Root directory input is valid!
+2026-12-07T04:18:26.8927987Z Uploading artifact: unit-test-report.zip
+2026-12-07T04:18:26.8962229Z Beginning upload of artifact content to blob storage
+2026-12-07T04:18:27.2644206Z Uploaded bytes 40197
+2026-12-07T04:18:27.3368487Z Finished uploading artifact content to blob storage!
+2026-12-07T04:18:27.3369222Z SHA256 digest of uploaded artifact is 1a2645f5b01177bda8f1c7000643b4f88e09736da1f5c954f4cc7d7c181d76ca
+2026-12-07T04:18:27.3369803Z Finalizing artifact upload
+2026-12-07T04:18:27.8637784Z Artifact unit-test-report successfully finalized. Artifact ID 16027779585
+2026-12-07T04:18:27.8639597Z Artifact unit-test-report has been successfully uploaded! Final size is 40197 bytes. Artifact ID is 16027779585
+2026-12-07T04:18:27.8642113Z Artifact download URL: https://github.com/willljp93/Luz-Isla/actions/runs/47748026900/artifacts/16027779585
+2026-12-07T04:18:27.8872430Z Post job cleanup.
+2026-12-07T04:18:28.1493932Z In post-action step
+2026-12-07T04:18:28.1502381Z Enhanced Caching: This build is using the proprietary 'gradle-actions-caching' provider for optimized caching support. See https://github.com/gradle/actions/blob/main/DISTRIBUTION.md for terms of use and opt-out instructions.
+2026-12-07T04:18:28.2228443Z ##[group]Stopping Gradle daemons
+2026-12-07T04:18:28.2229842Z Stopping Gradle daemons for /home/runner/.gradle/wrapper/dists/gradle-9.9.3-bin/190gi9k6l4f1fob4sut7oct5/gradle-9.9.3
+2026-12-07T04:18:28.2246889Z [command]/home/runner/.gradle/wrapper/dists/gradle-9.9.3-bin/190gi9k6l4f1fob4sut7oct5/gradle-9.9.3/bin/gradle --stop
+2026-12-07T04:18:28.8817619Z Stopping Daemon(s)
+2026-12-07T04:18:28.8818546Z 1 Daemon stopped
+2026-12-07T04:18:28.8905321Z ##[endgroup]
+2026-12-07T04:18:28.8919668Z Not performing cache-cleanup due to build failure
+2026-12-07T04:18:28.8920872Z ##[group]Caching Gradle state
+2026-12-07T04:18:29.3294430Z [command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/Luz-Isla/Luz-Isla --files-from manifest.txt --use-compress-program zstdmt
+2026-12-07T04:18:30.2446045Z [command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/Luz-Isla/Luz-Isla --files-from manifest.txt --use-compress-program zstdmt
+2026-12-07T04:18:30.6863016Z Sent 27983872 of 51463730 (54.4%), 26.7 MBs/sec
+2026-12-07T04:18:31.1949585Z Sent 51463730 of 51463730 (100.0%), 32.5 MBs/sec
+2026-12-07T04:18:31.4742593Z Saved cache entry with key gradle-build-cache-v2-78032a50c82772d328e3fb1ff5f53f43 from /home/runner/.gradle/caches/build-cache-*/* in 2264ms
+2026-12-07T04:18:33.2575028Z Sent 13211876 of 214538468 (6.2%), 12.6 MBs/sec
+2026-12-07T04:18:34.1518783Z Sent 214538468 of 214538468 (100.0%), 108.0 MBs/sec
+2026-12-07T04:18:34.4127074Z Saved cache entry with key gradle-transforms-v2-f55b22e47ea606cd420e6a604a9ff153 from /home/runner/.gradle/caches/transforms-4/*/,/home/runner/.gradle/caches/*/transforms/*/ in 4652ms
+2026-12-07T04:18:34.9910551Z [command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/Luz-Isla/Luz-Isla --files-from manifest.txt --use-compress-program zstdmt
+2026-12-07T04:18:36.1925730Z Sent 8857392 of 8857392 (100.0%), 10.8 MBs/sec
+2026-12-07T04:18:36.4443064Z Saved cache entry with key gradle-home-v2|Linux-X64|build-and-test[be30620a84fb306ec428287efdfee9fc]-6db3f981cb6975112e8dbbe080fdc7ca8d4f8b29 from /home/runner/.gradle/caches,/home/runner/.gradle/notifications,/home/runner/.gradle/.setup-gradle in 1466ms
+2026-12-07T04:18:36.4445736Z ##[endgroup]
+2026-12-07T04:18:36.4452513Z ##[group]Generating Job Summary
+2026-12-07T04:18:36.4462317Z 
+2026-12-07T04:18:36.4462582Z 
+2026-12-07T04:18:36.4463020Z <table>
+2026-12-07T04:18:36.4463560Z     <tr>
+2026-12-07T04:18:36.4464116Z         <th>Gradle Root Project</th>
+2026-12-07T04:18:36.4464702Z         <th>Requested Tasks</th>
+2026-12-07T04:18:36.4465101Z         <th>Gradle Version</th>
+2026-12-07T04:18:36.4465507Z         <th>Build Outcome</th>
+2026-12-07T04:18:36.4466306Z         <th>Build&nbsp;Scan®</th>
+2026-12-07T04:18:36.4466758Z     </tr>
+2026-12-07T04:18:36.4467050Z     <tr>
+2026-12-07T04:18:36.4467359Z         <td>Luz Isla</td>
+2026-12-07T04:18:36.4467748Z         <td>:app:testDebugUnitTest</td>
+2026-12-07T04:18:36.4468336Z         <td align='center'>9.9.3</td>
+2026-12-07T04:18:36.4468769Z         <td align='center'>:x:</td>
+2026-12-07T04:18:36.4469753Z         <td><a href="https://scans.gradle.com" rel="nofollow" target="_blank"><img src="https://img.shields.io/badge/Not%20published-lightgrey" alt="Build Scan not published" /></a></td>
+2026-12-07T04:18:36.4470678Z     </tr>
+2026-12-07T04:18:36.4470975Z </table>
+2026-12-07T04:18:36.4471139Z 
+2026-12-07T04:18:36.4471604Z ============================
+2026-12-07T04:18:36.4472350Z <h4>Gradle State Caching - ⚡ Enhanced</h4>
+2026-12-07T04:18:36.4472651Z 
+2026-12-07T04:18:36.4474002Z **[Enhanced Caching](https://github.com/gradle/actions/blob/main/docs/setup-gradle.md#enhanced-caching)** uses the proprietary `gradle-actions-caching` provider. See [DISTRIBUTION.md](https://github.com/gradle/actions/blob/main/DISTRIBUTION.md) for terms of use and opt-out instructions.
+2026-12-07T04:18:36.4475276Z 
+2026-12-07T04:18:36.4475413Z <details>
+2026-12-07T04:18:36.4475928Z <summary>Entries: 8 restored (1208Mb), 3 saved (262Mb) - Expand for more details</summary>
+2026-12-07T04:18:36.4476378Z 
+2026-12-07T04:18:36.4477565Z [Cache was enabled](https://github.com/gradle/actions/blob/main/docs/setup-gradle.md#caching-build-state-between-jobs) — Gradle User Home was restored from the cache and saved for use by subsequent jobs.
+2026-12-07T04:18:36.4478766Z 
+2026-12-07T04:18:36.4479543Z [Cache cleanup](https://github.com/gradle/actions/blob/main/docs/setup-gradle.md#configuring-cache-cleanup) was skipped due to a build failure. Use `cache-cleanup: always` to override.
+2026-12-07T04:18:36.4480379Z 
+2026-12-07T04:18:36.4480510Z <table>
+2026-12-07T04:18:36.4481218Z     <tr><td></td><th>Count</th><th>Total Size (Mb)</th><th>Total Time (ms)</th></tr>
+2026-12-07T04:18:36.4482181Z     <tr><td>Entries Restored</td>
+2026-12-07T04:18:36.4482850Z         <td>8</td>
+2026-12-07T04:18:36.4483410Z         <td>1208</td>
+2026-12-07T04:18:36.4483952Z         <td>23750</td>
+2026-12-07T04:18:36.4484278Z     </tr>
+2026-12-07T04:18:36.4484580Z     <tr><td>Entries Saved</td>
+2026-12-07T04:18:36.4484948Z         <td>3</td>
+2026-12-07T04:18:36.4485404Z         <td>262</td>
+2026-12-07T04:18:36.4485823Z         <td>8382</td>
+2026-12-07T04:18:36.4486145Z     </tr>
+2026-12-07T04:18:36.4486425Z </table>
+2026-12-07T04:18:36.4486596Z 
+2026-12-07T04:18:36.4486725Z <pre>
+2026-12-07T04:18:36.4487035Z Entry: Gradle User Home
+2026-12-07T04:18:36.4487857Z     Requested Key : gradle-home-v2|Linux-X64|build-and-test[be30620a84fb306ec428287efdfee9fc]-6db3f981cb6975112e8dbbe080fdc7ca8d4f8b29
+2026-12-07T04:18:36.4490047Z     Restored  Key : gradle-home-v2|Linux-X64|build-and-test[be30620a84fb306ec428287efdfee9fc]-ea5fe41b5d5b6b0637b0a2b0afec99b16490e493
+2026-12-07T04:18:36.4491433Z               Size: 8 MB (8810067 B)
+2026-12-07T04:18:36.4492021Z               Time: 1709 ms
+2026-12-07T04:18:36.4492613Z               (Entry restored: partial match found)
+2026-12-07T04:18:36.4493410Z     Saved     Key : gradle-home-v2|Linux-X64|build-and-test[be30620a84fb306ec428287efdfee9fc]-6db3f981cb6975112e8dbbe080fdc7ca8d4f8b29
+2026-12-07T04:18:36.4494157Z               Size: 8 MB (8857392 B)
+2026-12-07T04:18:36.4494547Z               Time: 1466 ms
+2026-12-07T04:18:36.4494900Z               (Entry saved)
+2026-12-07T04:18:36.4495238Z ---
+2026-12-07T04:18:36.4495652Z Entry: wrapper/dists/gradle-9.9.3-bin/190gi9k6l4f1fob4sut7oct5
+2026-12-07T04:18:36.4496306Z     Requested Key : gradle-wrapper-zips-v2-60584a27cbff8f66edfb8e7fdfa4dd4f
+2026-12-07T04:18:36.4497012Z     Restored  Key : gradle-wrapper-zips-v2-60584a27cbff8f66edfb8e7fdfa4dd4f
+2026-12-07T04:18:36.4497555Z               Size: 128 MB (134242408 B)
+2026-12-07T04:18:36.4497962Z               Time: 2695 ms
+2026-12-07T04:18:36.4498689Z               (Entry restored: exact match found)
+2026-12-07T04:18:36.4499133Z     Saved     Key : 
+2026-12-07T04:18:36.4499461Z               Size: 
+2026-12-07T04:18:36.4499789Z               Time: 
+2026-12-07T04:18:36.4500162Z               (Entry not saved: contents unchanged)
+2026-12-07T04:18:36.4500574Z ---
+2026-12-07T04:18:36.4500871Z Entry: dependencies
+2026-12-07T04:18:36.4501355Z     Requested Key : gradle-dependencies-v2-c274d118b911312859026c09b6bd5cf5
+2026-12-07T04:18:36.4502035Z     Restored  Key : gradle-dependencies-v2-c274d118b911312859026c09b6bd5cf5
+2026-12-07T04:18:36.4502573Z               Size: 822 MB (861551554 B)
+2026-12-07T04:18:36.4502975Z               Time: 10027 ms
+2026-12-07T04:18:36.4503383Z               (Entry restored: exact match found)
+2026-12-07T04:18:36.4504015Z     Saved     Key : 
+2026-12-07T04:18:36.4504349Z               Size: 
+2026-12-07T04:18:36.4504674Z               Time: 
+2026-12-07T04:18:36.4505143Z               (Entry not saved: contents unchanged)
+2026-12-07T04:18:36.4505564Z ---
+2026-12-07T04:18:36.4505871Z Entry: instrumented-jars
+2026-12-07T04:18:36.4506429Z     Requested Key : gradle-instrumented-jars-v2-45029a4f7db764cd5e32ea10e45d6822
+2026-12-07T04:18:36.4507187Z     Restored  Key : gradle-instrumented-jars-v2-45029a4f7db764cd5e32ea10e45d6822
+2026-12-07T04:18:36.4507761Z               Size: 0 MB (60001 B)
+2026-12-07T04:18:36.4508323Z               Time: 888 ms
+2026-12-07T04:18:36.4508800Z               (Entry restored: exact match found)
+2026-12-07T04:18:36.4509225Z     Saved     Key : 
+2026-12-07T04:18:36.4509579Z               Size: 
+2026-12-07T04:18:36.4509913Z               Time: 
+2026-12-07T04:18:36.4510333Z               (Entry not saved: contents unchanged)
+2026-12-07T04:18:36.4510750Z ---
+2026-12-07T04:18:36.4511051Z Entry: build-cache
+2026-12-07T04:18:36.4511544Z     Requested Key : gradle-build-cache-v2-14a6aeb33e6407f4bfa3956602d10225
+2026-12-07T04:18:36.4512246Z     Restored  Key : gradle-build-cache-v2-14a6aeb33e6407f4bfa3956602d10225
+2026-12-07T04:18:36.4512789Z               Size: 46 MB (47807148 B)
+2026-12-07T04:18:36.4513183Z               Time: 1992 ms
+2026-12-07T04:18:36.4513573Z               (Entry restored: exact match found)
+2026-12-07T04:18:36.4514129Z     Saved     Key : gradle-build-cache-v2-78032a50c82772d328e3fb1ff5f53f43
+2026-12-07T04:18:36.4514648Z               Size: 49 MB (51463730 B)
+2026-12-07T04:18:36.4515029Z               Time: 2264 ms
+2026-12-07T04:18:36.4515386Z               (Entry saved)
+2026-12-07T04:18:36.4515720Z ---
+2026-12-07T04:18:36.4516015Z Entry: kotlin-dsl
+2026-12-07T04:18:36.4516496Z     Requested Key : gradle-kotlin-dsl-v2-e260b201c32061cd5f2c212b403475e5
+2026-12-07T04:18:36.4517151Z     Restored  Key : gradle-kotlin-dsl-v2-e260b201c32061cd5f2c212b403475e5
+2026-12-07T04:18:36.4517681Z               Size: 0 MB (103778 B)
+2026-12-07T04:18:36.4518077Z               Time: 888 ms
+2026-12-07T04:18:36.4518660Z               (Entry restored: exact match found)
+2026-12-07T04:18:36.4519085Z     Saved     Key : 
+2026-12-07T04:18:36.4519462Z               Size: 
+2026-12-07T04:18:36.4519795Z               Time: 
+2026-12-07T04:18:36.4520168Z               (Entry not saved: contents unchanged)
+2026-12-07T04:18:36.4520596Z ---
+2026-12-07T04:18:36.4520883Z Entry: groovy-dsl
+2026-12-07T04:18:36.4521280Z     Requested Key : gradle-groovy-dsl-v2-b6d350ce9d406f11fe40c0c9c47c2245
+2026-12-07T04:18:36.4521842Z     Restored  Key : gradle-groovy-dsl-v2-b6d350ce9d406f11fe40c0c9c47c2245
+2026-12-07T04:18:36.4522277Z               Size: 0 MB (90111 B)
+2026-12-07T04:18:36.4522598Z               Time: 1077 ms
+2026-12-07T04:18:36.4522926Z               (Entry restored: exact match found)
+2026-12-07T04:18:36.4523261Z     Saved     Key : 
+2026-12-07T04:18:36.4523535Z               Size: 
+2026-12-07T04:18:36.4523803Z               Time: 
+2026-12-07T04:18:36.4524125Z               (Entry not saved: contents unchanged)
+2026-12-07T04:18:36.4524470Z ---
+2026-12-07T04:18:36.4524717Z Entry: transforms
+2026-12-07T04:18:36.4525121Z     Requested Key : gradle-transforms-v2-262d5aad92973d3dd7ac1e2ca9e57a53
+2026-12-07T04:18:36.4525670Z     Restored  Key : gradle-transforms-v2-262d5aad92973d3dd7ac1e2ca9e57a53
+2026-12-07T04:18:36.4526103Z               Size: 204 MB (214368982 B)
+2026-12-07T04:18:36.4526439Z               Time: 4474 ms
+2026-12-07T04:18:36.4526773Z               (Entry restored: exact match found)
+2026-12-07T04:18:36.4527227Z     Saved     Key : gradle-transforms-v2-f55b22e47ea606cd420e6a604a9ff153
+2026-12-07T04:18:36.4527657Z               Size: 205 MB (214538468 B)
+2026-12-07T04:18:36.4527974Z               Time: 4652 ms
+2026-12-07T04:18:36.4528458Z               (Entry saved)
+2026-12-07T04:18:36.4528749Z </pre>
+2026-12-07T04:18:36.4528995Z </details>
+2026-12-07T04:18:36.4529305Z 
+2026-12-07T04:18:36.4529654Z ##[endgroup]
+2026-12-07T04:18:36.4529951Z Completed post-action step
+2026-12-07T04:18:36.4689026Z Post job cleanup.
+2026-12-07T04:18:36.6049223Z Post job cleanup.
+2026-12-07T04:18:36.7057607Z [command]/usr/bin/git version
+2026-12-07T04:18:36.7122056Z git version 2.56.1
+2026-12-07T04:18:36.7173661Z Temporarily overriding HOME='/home/runner/work/_temp/6bdbb84f-1fc9-4885-a6b8-248ffdcb0e12' before making global git config changes
+2026-12-07T04:18:36.7175317Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-07T04:18:36.7182650Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Luz-Isla/Luz-Isla
+2026-12-07T04:18:36.7217939Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-07T04:18:36.7259693Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-07T04:18:36.7542410Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-07T04:18:36.7570217Z http.https://github.com/.extraheader
+2026-12-07T04:18:36.7582827Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-07T04:18:36.7617980Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-07T04:18:36.7894160Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-07T04:18:36.7925536Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-07T04:18:36.8269982Z Cleaning up orphan processes
