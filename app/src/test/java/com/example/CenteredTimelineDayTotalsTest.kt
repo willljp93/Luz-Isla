@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -265,5 +266,90 @@ class CenteredTimelineDayTotalsTest {
         composeRule.onNode(
             hasAnyAncestor(hasTestTag("calendar_day_hours_summary")) and hasText("19h")
         ).assertIsDisplayed()
+
+        composeRule.onNodeWithText("Detalle del día:", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Ventana actual (±12h):", substring = true).assertDoesNotExist()
+        val serviceSeg = row.fullDaySegments.first { it.state == com.example.domain.model.ScheduledState.SERVICE_SCHEDULED }
+        val expectedServiceRange = "${ScheduleEngine.formatTime(serviceSeg.startMillis, loadedState.use24h, loadedState.zoneId)}\u2060–\u2060${ScheduleEngine.formatTime(serviceSeg.endMillis, loadedState.use24h, loadedState.zoneId)}"
+        composeRule.onNodeWithTag("calendar_lazy_column")
+            .performScrollToNode(hasText("Con servicio (5h)"))
+        composeRule.onNodeWithText("Con servicio (5h)").assertIsDisplayed()
+        composeRule.onNodeWithText(expectedServiceRange).assertIsDisplayed()
+        composeRule.onNodeWithText("Sin servicio (12h)").assertExists()
+        composeRule.onNodeWithText("Sin servicio (7h)").assertExists()
+    }
+
+    @Test
+    fun `calendar detallado hoy button returns directly to today without shifting backward`() {
+        val zone = ScheduleEngine.HAVANA_ZONE
+        val nowMillis = System.currentTimeMillis()
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+
+        runBlocking<Unit> {
+            prefsRepo.setCenterTimelineOnNow(true)
+            prefsRepo.setEnableElectricAnimations(false)
+            repository.upsertCircuit(
+                Circuit(
+                    code = "A220",
+                    customName = "Circuito A220",
+                    scheduleType = ScheduleType.FIXED,
+                    isActive = true,
+                    isPrimaryHome = true
+                )
+            )
+            repository.upsertFixedRule(
+                FixedScheduleRule(
+                    id = "cal_rule_all",
+                    circuitCode = "A220",
+                    daysOfWeekMask = 0b1111111,
+                    startMinuteOfDay = 8 * 60,
+                    endMinuteOfDay = 16 * 60
+                )
+            )
+        }
+
+        val vmStore = androidx.lifecycle.ViewModelStore()
+        viewModelStores += vmStore
+        val viewModel = androidx.lifecycle.ViewModelProvider(
+            vmStore,
+            CalendarViewModel.Factory(repository, prefsRepo)
+        )[CalendarViewModel::class.java]
+        runBlocking {
+            viewModel.uiState.first { !it.isLoading && it.circuitTimelines.isNotEmpty() }
+        }
+
+        composeRule.setContent {
+            LuzIslaTheme(themeMode = ThemeMode.DARK, dynamicColor = false) {
+                CalendarScreen(viewModel = viewModel)
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("calendar_mode_by_circuit").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        // Navigate 2 days forward, then press Hoy
+        composeRule.onNodeWithTag("calendar_next_day").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("calendar_next_day").performClick()
+        composeRule.waitForIdle()
+        assertEquals(today.plusDays(2), viewModel.uiState.value.selectedDate)
+
+        composeRule.onNodeWithTag("calendar_today_button").performClick()
+        composeRule.waitForIdle()
+        assertEquals(today, viewModel.uiState.value.selectedDate)
+        composeRule.onNodeWithText("AHORA •", substring = true).assertIsDisplayed()
+
+        // Navigate 2 days backward, then press Hoy
+        composeRule.onNodeWithTag("calendar_prev_day").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("calendar_prev_day").performClick()
+        composeRule.waitForIdle()
+        assertEquals(today.minusDays(2), viewModel.uiState.value.selectedDate)
+
+        composeRule.onNodeWithTag("calendar_today_button").performClick()
+        composeRule.waitForIdle()
+        assertEquals(today, viewModel.uiState.value.selectedDate)
+        composeRule.onNodeWithText("AHORA •", substring = true).assertIsDisplayed()
     }
 }

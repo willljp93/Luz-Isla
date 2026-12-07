@@ -3,7 +3,10 @@ package com.example
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
@@ -218,8 +221,11 @@ class CalendarWeeklyViewNavigationTest {
         composeRule.onNodeWithTag("calendar_week_number").assertIsDisplayed()
         composeRule.onNodeWithTag("calendar_week_range").assertIsDisplayed()
 
-        // Verify days of the week in Monday ISO exist
+        // Verify days of the week in Monday ISO exist without redundant date pill or selection badge
         composeRule.onNodeWithTag("calendar_week_day_2026-12-07").assertIsDisplayed()
+        composeRule.onNodeWithText("LUN 07").assertDoesNotExist()
+        composeRule.onNodeWithText("Seleccionado").assertDoesNotExist()
+        composeRule.onAllNodesWithText("Detalle").onFirst().assertIsDisplayed()
     }
 
     @Test

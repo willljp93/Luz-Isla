@@ -88,12 +88,17 @@ fun Continuous3DTickerTimeline(
     modifier: Modifier = Modifier,
     initialFocusMillis: Long = nowMillis,
     targetDate: LocalDate? = null,
+    snapToNowTrigger: Int = 0,
     onFocusedDateChanged: ((LocalDate) -> Unit)? = null,
     onSegmentFocused: ((TimelineSegment) -> Unit)? = null
 ) {
     val scope = rememberCoroutineScope()
     val motionEnabled = LocalExpressiveMotionEnabled.current
     val liteMode = LocalLiteMode.current
+    val currentMotionEnabled by androidx.compose.runtime.rememberUpdatedState(motionEnabled)
+    val currentOnFocusedDateChanged by androidx.compose.runtime.rememberUpdatedState(onFocusedDateChanged)
+    val currentTargetDate by androidx.compose.runtime.rememberUpdatedState(targetDate)
+
     val offsetHoursAnim = remember(circuitCode) {
         Animatable(((initialFocusMillis - nowMillis).toDouble() / MILLIS_PER_HOUR).toFloat())
     }
@@ -111,30 +116,70 @@ fun Continuous3DTickerTimeline(
     }
     val centerDate = centerZdt.toLocalDate()
     var lastReportedDate by remember(circuitCode) { mutableStateOf(centerDate) }
+    var isProgrammaticTransition by remember(circuitCode) { mutableStateOf(false) }
+    var internalNowTrigger by remember(circuitCode) { androidx.compose.runtime.mutableIntStateOf(0) }
+    var lastHandledSnapTrigger by remember(circuitCode) { androidx.compose.runtime.mutableIntStateOf(snapToNowTrigger) }
+    var lastHandledInternalNowTrigger by remember(circuitCode) { androidx.compose.runtime.mutableIntStateOf(0) }
 
     LaunchedEffect(centerDate) {
-        if (lastReportedDate != centerDate) {
+        if (!isProgrammaticTransition && lastReportedDate != centerDate) {
             lastReportedDate = centerDate
-            onFocusedDateChanged?.invoke(centerDate)
+            currentOnFocusedDateChanged?.invoke(centerDate)
         }
     }
 
-    LaunchedEffect(targetDate, circuitCode, motionEnabled) {
-        if (targetDate != null && targetDate != lastReportedDate && targetDate != centerDate) {
-            lastReportedDate = targetDate
-            val desiredMillis = if (targetDate == todayDate) {
-                nowMillis
-            } else {
-                targetDate.atTime(centerZdt.toLocalTime()).atZone(zoneId).toInstant().toEpochMilli()
+    LaunchedEffect(targetDate, snapToNowTrigger, internalNowTrigger, circuitCode) {
+        val isExternalNowSnap = snapToNowTrigger != lastHandledSnapTrigger
+        val isInternalNowSnap = internalNowTrigger != lastHandledInternalNowTrigger
+        if (isExternalNowSnap || isInternalNowSnap) {
+            lastHandledSnapTrigger = snapToNowTrigger
+            lastHandledInternalNowTrigger = internalNowTrigger
+            isProgrammaticTransition = true
+            try {
+                lastReportedDate = todayDate
+                val desiredOffsetHours = ((nowMillis - anchorMillis).toDouble() / MILLIS_PER_HOUR).toFloat()
+                if (currentMotionEnabled) {
+                    offsetHoursAnim.animateTo(
+                        targetValue = desiredOffsetHours,
+                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+                    )
+                } else {
+                    offsetHoursAnim.snapTo(desiredOffsetHours)
+                }
+            } finally {
+                val settledDate = Instant.ofEpochMilli(
+                    anchorMillis + (offsetHoursAnim.value.toDouble() * MILLIS_PER_HOUR).roundToLong()
+                ).atZone(zoneId).toLocalDate()
+                lastReportedDate = settledDate
+                isProgrammaticTransition = false
+                if (settledDate != currentTargetDate) {
+                    currentOnFocusedDateChanged?.invoke(settledDate)
+                }
             }
-            val desiredOffsetHours = ((desiredMillis - anchorMillis).toDouble() / MILLIS_PER_HOUR).toFloat()
-            if (motionEnabled) {
-                offsetHoursAnim.animateTo(
-                    targetValue = desiredOffsetHours,
-                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
-                )
-            } else {
-                offsetHoursAnim.snapTo(desiredOffsetHours)
+        } else if (targetDate != null && targetDate != lastReportedDate && targetDate != centerDate) {
+            isProgrammaticTransition = true
+            try {
+                lastReportedDate = targetDate
+                val desiredMillis = if (targetDate == todayDate) {
+                    nowMillis
+                } else {
+                    targetDate.atTime(centerZdt.toLocalTime()).atZone(zoneId).toInstant().toEpochMilli()
+                }
+                val desiredOffsetHours = ((desiredMillis - anchorMillis).toDouble() / MILLIS_PER_HOUR).toFloat()
+                if (currentMotionEnabled) {
+                    offsetHoursAnim.animateTo(
+                        targetValue = desiredOffsetHours,
+                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+                    )
+                } else {
+                    offsetHoursAnim.snapTo(desiredOffsetHours)
+                }
+            } finally {
+                val settledDate = Instant.ofEpochMilli(
+                    anchorMillis + (offsetHoursAnim.value.toDouble() * MILLIS_PER_HOUR).roundToLong()
+                ).atZone(zoneId).toLocalDate()
+                lastReportedDate = settledDate
+                isProgrammaticTransition = false
             }
         }
     }
@@ -265,6 +310,7 @@ fun Continuous3DTickerTimeline(
                             val velocityTracker = VelocityTracker()
                             detectHorizontalDragGestures(
                                 onDragStart = {
+                                    isProgrammaticTransition = false
                                     velocityTracker.resetTracking()
                                     scope.launch { offsetHoursAnim.stop() }
                                 },
@@ -398,17 +444,7 @@ fun Continuous3DTickerTimeline(
                         .padding(start = 12.dp, bottom = 10.dp)
                         .clip(RoundedCornerShape(50))
                         .clickable {
-                            anchorMillis = System.currentTimeMillis()
-                            scope.launch {
-                                if (motionEnabled) {
-                                    offsetHoursAnim.animateTo(
-                                        0f,
-                                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
-                                    )
-                                } else {
-                                    offsetHoursAnim.snapTo(0f)
-                                }
-                            }
+                            internalNowTrigger++
                         }
                         .testTag("timeline_3d_now")
                 ) {

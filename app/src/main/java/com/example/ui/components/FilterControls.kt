@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -33,14 +32,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.ui.theme.LocalElectricStatusColors
 import com.example.ui.theme.LocalExpressiveMotionEnabled
 import com.example.ui.theme.LuzIslaMotion
@@ -250,18 +252,19 @@ fun UnifiedCompactPill(
                 this.selected = selected
             }
     ) {
+        val fontScale = LocalDensity.current.fontScale
+        val allowTwoLines = fontScale >= 1.35f
         Surface(
             shape = RoundedCornerShape(10.dp),
             color = containerColor,
             border = BorderStroke(1.dp, borderColor),
-            modifier = Modifier.height(visualHeight)
+            modifier = Modifier.defaultMinSize(minHeight = visualHeight)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 modifier = Modifier
-                    .fillMaxHeight()
-                    .padding(horizontal = 10.dp)
+                    .padding(horizontal = 10.dp, vertical = if (allowTwoLines) 4.dp else 6.dp)
             ) {
                 if (useBadgeIconCircle && selectedAccentColor != null) {
                     Surface(
@@ -292,15 +295,18 @@ fun UnifiedCompactPill(
                 }
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        lineHeight = 14.sp
+                    ),
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     color = if (selected) {
                         MaterialTheme.colorScheme.onPrimaryContainer
                     } else {
                         MaterialTheme.colorScheme.onSurface
                     },
-                    maxLines = 1,
-                    softWrap = false
+                    maxLines = if (allowTwoLines) 2 else 1,
+                    softWrap = allowTwoLines,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

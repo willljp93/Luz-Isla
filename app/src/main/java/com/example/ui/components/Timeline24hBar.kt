@@ -734,6 +734,8 @@ private fun LegendChip(
     label: String,
     compact: Boolean = false
 ) {
+    val fontScale = LocalDensity.current.fontScale
+    val allowTwoLines = fontScale >= 1.25f
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.semantics(mergeDescendants = true) {}
@@ -755,10 +757,14 @@ private fun LegendChip(
         Spacer(modifier = Modifier.width(if (compact) 4.dp else 6.dp))
         Text(
             text = label,
-            style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
+            style = (if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium).copy(
+                fontSize = if (compact) 11.sp else 12.sp,
+                lineHeight = if (compact) 13.sp else 14.sp
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            softWrap = false
+            maxLines = if (allowTwoLines) 2 else 1,
+            softWrap = allowTwoLines,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -914,42 +920,52 @@ private fun DayHoursSummaryChip(
     icon: ImageVector,
     modifier: Modifier = Modifier
 ) {
+    val fontScale = LocalDensity.current.fontScale
+    val allowTwoLines = fontScale >= 1.25f
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = container,
         border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
         modifier = modifier.semantics(mergeDescendants = true) {}
     ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+        BoxWithConstraints(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            val labelFontSize = if (maxWidth < 96.dp) 10.sp else 11.sp
+            Column(
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(14.dp)
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = labelFontSize,
+                            lineHeight = (labelFontSize.value + 2.5f).sp
+                        ),
+                        color = contentColor,
+                        maxLines = if (allowTwoLines) 2 else 1,
+                        softWrap = allowTwoLines,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
+                    text = durationText,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
                     color = contentColor,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    softWrap = false
                 )
             }
-            Text(
-                text = durationText,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = contentColor,
-                maxLines = 1,
-                softWrap = false
-            )
         }
     }
 }
@@ -1002,6 +1018,8 @@ fun TimelineIntervalsSummaryList(
                     .semantics(mergeDescendants = true) {}
             ) {
                 val tight = maxWidth < 305.dp
+                val fontScale = LocalDensity.current.fontScale
+                val allowTwoLines = fontScale >= 1.25f || maxWidth < 260.dp
                 val timeFontSize = if (tight) 11.2.sp else 12.4.sp
                 val badgeFontSize = if (tight) 10.8.sp else 12.sp
                 val letterSpace = if (tight) (-0.2).sp else 0.sp
@@ -1048,12 +1066,13 @@ fun TimelineIntervalsSummaryList(
                         text = badgeStr,
                         style = MaterialTheme.typography.bodySmall.copy(
                             fontSize = badgeFontSize,
+                            lineHeight = (badgeFontSize.value + 2.5f).sp,
                             letterSpacing = letterSpace
                         ),
                         color = onContainer,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false,
+                        maxLines = if (allowTwoLines) 2 else 1,
+                        softWrap = allowTwoLines,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

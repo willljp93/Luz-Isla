@@ -28,12 +28,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.ui.theme.LuzIslaExpressiveShapes
 import com.example.ui.theme.expressiveHairlineBorder
 import com.example.ui.theme.expressivePressScale
@@ -50,6 +52,8 @@ fun StatusBadgePill(
     modifier: Modifier = Modifier,
     borderColor: Color? = null
 ) {
+    val fontScale = LocalDensity.current.fontScale
+    val allowTwoLines = fontScale >= 1.25f
     Surface(
         shape = RoundedCornerShape(11.dp),
         color = containerColor,
@@ -69,10 +73,14 @@ fun StatusBadgePill(
             )
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 13.sp,
+                    lineHeight = 15.5.sp
+                ),
                 color = contentColor,
                 fontWeight = FontWeight.Bold,
-                maxLines = 1,
+                maxLines = if (allowTwoLines) 2 else 1,
+                softWrap = allowTwoLines,
                 overflow = TextOverflow.Ellipsis
             )
         }
