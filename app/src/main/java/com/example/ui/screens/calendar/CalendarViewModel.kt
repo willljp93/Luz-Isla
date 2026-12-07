@@ -373,7 +373,7 @@ class CalendarViewModel(
             zoneId = zoneId,
             sunriseMinutes = prefs.sunriseMinutes,
             sunsetMinutes = prefs.sunsetMinutes,
-            enableElectricAnimations = prefs.enableElectricAnimations,
+            enableElectricAnimations = prefs.enableElectricAnimations && !prefs.liteMode,
             snapshot = snapshot
         )
     }.stateIn(

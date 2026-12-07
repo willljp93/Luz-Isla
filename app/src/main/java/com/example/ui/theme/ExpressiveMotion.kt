@@ -19,10 +19,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 
 /**
- * Global motion toggle combining user app preference (`enableElectricAnimations`)
+ * Global motion toggle combining user app preferences (`enableElectricAnimations`, `!liteMode`)
  * and OS accessibility setting (`ANIMATOR_DURATION_SCALE`).
  */
 val LocalExpressiveMotionEnabled = staticCompositionLocalOf { true }
+val LocalElectricAnimationsEnabled = staticCompositionLocalOf { true }
+val LocalLiteMode = staticCompositionLocalOf { false }
 
 @Composable
 fun rememberSystemAnimationsEnabled(): Boolean {
@@ -96,10 +98,13 @@ fun Modifier.expressivePressScale(
     enabled: Boolean = true
 ): Modifier = composed {
     val motionEnabled = LocalExpressiveMotionEnabled.current && enabled
+    if (!motionEnabled) {
+        return@composed this
+    }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && motionEnabled) pressedScale else 1f,
-        animationSpec = LuzIslaMotion.snappySpring(motionEnabled),
+        targetValue = if (isPressed) pressedScale else 1f,
+        animationSpec = LuzIslaMotion.snappySpring(true),
         label = "expressive_press_scale"
     )
     graphicsLayer {

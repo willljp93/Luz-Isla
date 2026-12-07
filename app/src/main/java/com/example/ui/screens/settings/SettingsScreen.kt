@@ -219,6 +219,7 @@ fun SettingsScreen(
                                         state = state,
                                         onSetThemeMode = viewModel::setThemeMode,
                                         onSetDynamicColor = viewModel::setDynamicColor,
+                                        onSetLiteMode = viewModel::setLiteMode,
                                         onSetEnableElectricAnimations = viewModel::setEnableElectricAnimations,
                                         onSetBottomBarBehavior = viewModel::setBottomBarBehavior,
                                         onSetCenterTimelineOnNow = viewModel::setCenterTimelineOnNow,
@@ -226,7 +227,6 @@ fun SettingsScreen(
                                         onSetShowProgrammingInfoDefault = viewModel::setShowProgrammingCategoryInfoByDefault,
                                         onSetWidgetCardStyle = viewModel::setWidgetCardStyle,
                                         onSetDynamicLauncherIcon = viewModel::setDynamicLauncherIconEnabled,
-                                        onSetCalendarWeekStart = viewModel::setCalendarWeekStart,
                                         onReplayOnboarding = viewModel::replayOnboarding
                                     )
                                 }
@@ -238,7 +238,8 @@ fun SettingsScreen(
                                         currentNowMillis = currentNowMillis,
                                         onSetTimezonePreference = viewModel::setTimezonePreference,
                                         onOpenTimezoneDialog = { showTimezoneDialog = true },
-                                        onSetUse24HourFormat = viewModel::setUse24HourFormat
+                                        onSetUse24HourFormat = viewModel::setUse24HourFormat,
+                                        onSetCalendarWeekStart = viewModel::setCalendarWeekStart
                                     )
                                 }
 

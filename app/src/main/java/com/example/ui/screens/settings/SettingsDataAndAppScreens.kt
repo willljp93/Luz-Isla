@@ -112,6 +112,8 @@ import com.example.ui.components.PreferenceInsetDivider
 import com.example.ui.components.PreferenceSectionHeader
 import com.example.ui.components.PreferenceSwitchRow
 import com.example.ui.theme.LocalElectricStatusColors
+import com.example.ui.theme.LocalExpressiveMotionEnabled
+import com.example.ui.theme.LuzIslaMotion
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -150,10 +152,12 @@ fun LazyListScope.dataSyncDetailItems(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.padding(16.dp)
                 ) {
+                    val motionEnabled = LocalExpressiveMotionEnabled.current
                     AnimatedContent(
                         targetState = showCustomEditor,
                         transitionSpec = {
-                            fadeIn(tween(200)) togetherWith fadeOut(tween(150))
+                            fadeIn(LuzIslaMotion.effectTween(motionEnabled, 200)) togetherWith
+                                fadeOut(LuzIslaMotion.effectTween(motionEnabled, 150))
                         },
                         label = "sync_url_mode_transition"
                     ) { customMode ->

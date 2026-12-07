@@ -61,6 +61,8 @@ import com.example.domain.engine.ScheduleEngine
 import com.example.domain.model.ScheduleSnapshot
 import com.example.domain.model.ScheduledState
 import com.example.domain.model.TimelineSegment
+import com.example.ui.theme.LocalExpressiveMotionEnabled
+import com.example.ui.theme.LocalLiteMode
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -90,6 +92,8 @@ fun Continuous3DTickerTimeline(
     onSegmentFocused: ((TimelineSegment) -> Unit)? = null
 ) {
     val scope = rememberCoroutineScope()
+    val motionEnabled = LocalExpressiveMotionEnabled.current
+    val liteMode = LocalLiteMode.current
     val offsetHoursAnim = remember(circuitCode) {
         Animatable(((initialFocusMillis - nowMillis).toDouble() / MILLIS_PER_HOUR).toFloat())
     }
@@ -115,7 +119,7 @@ fun Continuous3DTickerTimeline(
         }
     }
 
-    LaunchedEffect(targetDate, circuitCode) {
+    LaunchedEffect(targetDate, circuitCode, motionEnabled) {
         if (targetDate != null && targetDate != lastReportedDate && targetDate != centerDate) {
             lastReportedDate = targetDate
             val desiredMillis = if (targetDate == todayDate) {
@@ -124,10 +128,14 @@ fun Continuous3DTickerTimeline(
                 targetDate.atTime(centerZdt.toLocalTime()).atZone(zoneId).toInstant().toEpochMilli()
             }
             val desiredOffsetHours = ((desiredMillis - anchorMillis).toDouble() / MILLIS_PER_HOUR).toFloat()
-            offsetHoursAnim.animateTo(
-                targetValue = desiredOffsetHours,
-                animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
-            )
+            if (motionEnabled) {
+                offsetHoursAnim.animateTo(
+                    targetValue = desiredOffsetHours,
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+                )
+            } else {
+                offsetHoursAnim.snapTo(desiredOffsetHours)
+            }
         }
     }
 
@@ -233,7 +241,7 @@ fun Continuous3DTickerTimeline(
             shape = RoundedCornerShape(22.dp),
             color = containerColor,
             border = BorderStroke(1.dp, containerBorder),
-            shadowElevation = if (isDarkTheme) 4.dp else 2.dp,
+            shadowElevation = if (liteMode) 0.dp else if (isDarkTheme) 4.dp else 2.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(242.dp)
@@ -242,12 +250,18 @@ fun Continuous3DTickerTimeline(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Brush.radialGradient(colors = radialColors))
+                    .then(
+                        if (liteMode) {
+                            Modifier.background(containerColor)
+                        } else {
+                            Modifier.background(Brush.radialGradient(colors = radialColors))
+                        }
+                    )
             ) {
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()
-                        .pointerInput(circuitCode) {
+                        .pointerInput(circuitCode, motionEnabled) {
                             val velocityTracker = VelocityTracker()
                             detectHorizontalDragGestures(
                                 onDragStart = {
@@ -264,6 +278,7 @@ fun Continuous3DTickerTimeline(
                                     }
                                 },
                                 onDragEnd = {
+                                    if (!motionEnabled) return@detectHorizontalDragGestures
                                     val vx = velocityTracker.calculateVelocity().x
                                     val hoursPerPx = 28f / size.width.coerceAtLeast(1)
                                     val velocityHoursPerSec = -vx * hoursPerPx
@@ -284,7 +299,8 @@ fun Continuous3DTickerTimeline(
                         todayDate = todayDate,
                         use24h = use24h,
                         zoneId = zoneId,
-                        isDarkTheme = isDarkTheme
+                        isDarkTheme = isDarkTheme,
+                        liteMode = liteMode
                     )
                 }
 
@@ -319,10 +335,14 @@ fun Continuous3DTickerTimeline(
                         .clip(CircleShape)
                         .clickable {
                             scope.launch {
-                                offsetHoursAnim.animateTo(
-                                    offsetHoursAnim.value - 4f,
-                                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
-                                )
+                                if (motionEnabled) {
+                                    offsetHoursAnim.animateTo(
+                                        offsetHoursAnim.value - 4f,
+                                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+                                    )
+                                } else {
+                                    offsetHoursAnim.snapTo(offsetHoursAnim.value - 4f)
+                                }
                             }
                         }
                         .testTag("timeline_3d_prev")
@@ -347,10 +367,14 @@ fun Continuous3DTickerTimeline(
                         .clip(CircleShape)
                         .clickable {
                             scope.launch {
-                                offsetHoursAnim.animateTo(
-                                    offsetHoursAnim.value + 4f,
-                                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
-                                )
+                                if (motionEnabled) {
+                                    offsetHoursAnim.animateTo(
+                                        offsetHoursAnim.value + 4f,
+                                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+                                    )
+                                } else {
+                                    offsetHoursAnim.snapTo(offsetHoursAnim.value + 4f)
+                                }
                             }
                         }
                         .testTag("timeline_3d_next")
@@ -376,10 +400,14 @@ fun Continuous3DTickerTimeline(
                         .clickable {
                             anchorMillis = System.currentTimeMillis()
                             scope.launch {
-                                offsetHoursAnim.animateTo(
-                                    0f,
-                                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
-                                )
+                                if (motionEnabled) {
+                                    offsetHoursAnim.animateTo(
+                                        0f,
+                                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+                                    )
+                                } else {
+                                    offsetHoursAnim.snapTo(0f)
+                                }
                             }
                         }
                         .testTag("timeline_3d_now")
@@ -424,7 +452,8 @@ private fun DrawScope.draw3DCylindricalRing(
     todayDate: LocalDate,
     use24h: Boolean,
     zoneId: ZoneId,
-    isDarkTheme: Boolean
+    isDarkTheme: Boolean,
+    liteMode: Boolean = false
 ) {
     val w = size.width
     val h = size.height
@@ -455,7 +484,10 @@ private fun DrawScope.draw3DCylindricalRing(
     val skirtBaseColor = if (isDarkTheme) Color(0xFF0D1716) else Color(0xFFF3F8F6)
     val dividerColor = if (isDarkTheme) Color(0xFF0A1412).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.85f)
 
-    for (passIsFront in listOf(false, true)) {
+    val passes = if (liteMode) listOf(true) else listOf(false, true)
+    val maxStepsPerSegment = if (liteMode) 16 else 72
+    val stepRadians = if (liteMode) 0.18 else 0.06
+    for (passIsFront in passes) {
         segments.forEach { seg ->
             val startTheta = millisToAngle(seg.startMillis)
             val endTheta = millisToAngle(seg.endMillis)
@@ -470,7 +502,7 @@ private fun DrawScope.draw3DCylindricalRing(
             }
 
             val totalSpan = clampedEnd - clampedStart
-            val steps = (totalSpan / 0.06).toInt().coerceIn(1, 72)
+            val steps = (totalSpan / stepRadians).toInt().coerceIn(1, maxStepsPerSegment)
             val stepSize = totalSpan / steps
 
             for (i in 0 until steps) {

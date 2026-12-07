@@ -125,6 +125,7 @@ fun LuzIslaTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     dynamicColor: Boolean = false,
     enableElectricAnimations: Boolean = true,
+    liteMode: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val isDark = when (themeMode) {
@@ -134,8 +135,9 @@ fun LuzIslaTheme(
     }
 
     val systemAnimationsEnabled = rememberSystemAnimationsEnabled()
-    val expressiveMotionEnabled = enableElectricAnimations && systemAnimationsEnabled
-    val atmosphericBlurSupported = rememberAtmosphericBlurSupported()
+    val expressiveMotionEnabled = !liteMode && systemAnimationsEnabled
+    val electricAnimationsEnabled = !liteMode && enableElectricAnimations && systemAnimationsEnabled
+    val atmosphericBlurSupported = !liteMode && rememberAtmosphericBlurSupported()
 
     val colorScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
@@ -183,6 +185,8 @@ fun LuzIslaTheme(
     CompositionLocalProvider(
         LocalElectricStatusColors provides statusColors,
         LocalExpressiveMotionEnabled provides expressiveMotionEnabled,
+        LocalElectricAnimationsEnabled provides electricAnimationsEnabled,
+        LocalLiteMode provides liteMode,
         LocalAtmosphericBlurSupported provides atmosphericBlurSupported,
         LocalIsDarkTheme provides isDark
     ) {

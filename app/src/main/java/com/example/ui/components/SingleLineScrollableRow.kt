@@ -21,6 +21,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.ui.theme.LocalExpressiveMotionEnabled
 import kotlin.math.roundToInt
 
 class SingleLineScrollableScope internal constructor(
@@ -50,6 +51,8 @@ fun SingleLineScrollableRow(
     val itemCoords = remember { mutableMapOf<Any, LayoutCoordinates>() }
     var rowCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
+    val motionEnabled = LocalExpressiveMotionEnabled.current
+
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth()
     ) {
@@ -63,7 +66,7 @@ fun SingleLineScrollableRow(
             }
         }
 
-        LaunchedEffect(selectedKey, viewportWidthPx, scrollState.maxValue) {
+        LaunchedEffect(selectedKey, viewportWidthPx, scrollState.maxValue, motionEnabled) {
             if (selectedKey == null ||
                 viewportWidthPx <= 0 ||
                 scrollState.maxValue == Int.MAX_VALUE ||
@@ -85,7 +88,11 @@ fun SingleLineScrollableRow(
                     .roundToInt()
                     .coerceIn(0, scrollState.maxValue)
                 if (scrollState.value != target) {
-                    scrollState.animateScrollTo(target)
+                    if (motionEnabled) {
+                        scrollState.animateScrollTo(target)
+                    } else {
+                        scrollState.scrollTo(target)
+                    }
                 }
             }
         }

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.Tune
@@ -75,6 +76,7 @@ fun LazyListScope.appearanceDetailItems(
     state: SettingsUiState,
     onSetThemeMode: (ThemeMode) -> Unit,
     onSetDynamicColor: (Boolean) -> Unit,
+    onSetLiteMode: (Boolean) -> Unit,
     onSetEnableElectricAnimations: (Boolean) -> Unit,
     onSetBottomBarBehavior: (BottomBarBehavior) -> Unit,
     onSetCenterTimelineOnNow: (Boolean) -> Unit,
@@ -82,7 +84,6 @@ fun LazyListScope.appearanceDetailItems(
     onSetShowProgrammingInfoDefault: (Boolean) -> Unit,
     onSetWidgetCardStyle: (WidgetCardStyle) -> Unit,
     onSetDynamicLauncherIcon: (Boolean) -> Unit,
-    onSetCalendarWeekStart: (com.example.domain.engine.CalendarWeekStart) -> Unit,
     onReplayOnboarding: () -> Unit
 ) {
     val p = state.prefs
@@ -159,51 +160,26 @@ fun LazyListScope.appearanceDetailItems(
                 )
                 PreferenceInsetDivider()
                 PreferenceSwitchRow(
+                    title = "Modo Lite (rendimiento)",
+                    subtitle = "Desactiva animaciones, rebotes, desenfoques y efectos visuales para mejorar la fluidez en dispositivos de bajos recursos",
+                    icon = Icons.Filled.Speed,
+                    checked = p.liteMode,
+                    onCheckedChange = onSetLiteMode,
+                    modifier = Modifier.testTag("settings_lite_mode_switch")
+                )
+                PreferenceInsetDivider()
+                PreferenceSwitchRow(
                     title = "Animar los estados eléctricos",
-                    subtitle = "Muestra un pulso suave en las tarjetas y el emblema cuando hay servicio",
+                    subtitle = if (p.liteMode) {
+                        "Desactivado automáticamente mientras el Modo Lite esté activo"
+                    } else {
+                        "Muestra un pulso suave en las tarjetas y el emblema cuando hay servicio"
+                    },
                     icon = Icons.Filled.AutoAwesome,
-                    checked = p.enableElectricAnimations,
+                    checked = p.enableElectricAnimations && !p.liteMode,
                     onCheckedChange = onSetEnableElectricAnimations,
+                    enabled = !p.liteMode,
                     modifier = Modifier.testTag("settings_electric_animations_switch")
-                )
-            }
-        }
-    }
-
-    item(key = "appearance_calendar_week_group") {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.testTag("calendar_week_start_preference")
-        ) {
-            PreferenceSectionHeader("Calendario • Inicio de semana")
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val effectiveWeekDef = com.example.domain.engine.CalendarWeekUtils.resolveWeekDefinition(p.calendarWeekStart)
-                val effectiveDayName = effectiveWeekDef.firstDayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale("es", "ES"))
-                    .replaceFirstChar { it.uppercase() }
-
-                PreferenceRadioCard(
-                    title = "Automático (Android)",
-                    subtitle = "Sigue la configuración regional de tu dispositivo. (Actualmente: $effectiveDayName)",
-                    icon = Icons.Filled.CalendarToday,
-                    selected = p.calendarWeekStart == com.example.domain.engine.CalendarWeekStart.AUTOMATIC,
-                    onClick = { onSetCalendarWeekStart(com.example.domain.engine.CalendarWeekStart.AUTOMATIC) },
-                    modifier = Modifier.testTag("calendar_week_start_automatic")
-                )
-                PreferenceRadioCard(
-                    title = "Domingo",
-                    subtitle = "Organiza la semana de domingo a sábado.",
-                    icon = Icons.Filled.DateRange,
-                    selected = p.calendarWeekStart == com.example.domain.engine.CalendarWeekStart.SUNDAY,
-                    onClick = { onSetCalendarWeekStart(com.example.domain.engine.CalendarWeekStart.SUNDAY) },
-                    modifier = Modifier.testTag("calendar_week_start_sunday")
-                )
-                PreferenceRadioCard(
-                    title = "Lunes (ISO 8601)",
-                    subtitle = "Organiza la semana de lunes a domingo y utiliza la numeración ISO.",
-                    icon = Icons.Filled.Schedule,
-                    selected = p.calendarWeekStart == com.example.domain.engine.CalendarWeekStart.MONDAY_ISO,
-                    onClick = { onSetCalendarWeekStart(com.example.domain.engine.CalendarWeekStart.MONDAY_ISO) },
-                    modifier = Modifier.testTag("calendar_week_start_monday_iso")
                 )
             }
         }
@@ -298,7 +274,7 @@ fun LazyListScope.appearanceDetailItems(
                 ) {
                     IslaEmblemBadge(
                         state = if (p.dynamicLauncherIconEnabled) state.primaryHomeState else null,
-                        enableAnimation = p.enableElectricAnimations,
+                        enableAnimation = p.enableElectricAnimations && !p.liteMode,
                         size = 46.dp
                     )
                     Column(
@@ -350,7 +326,8 @@ fun LazyListScope.timezoneAndFormatDetailItems(
     currentNowMillis: Long,
     onSetTimezonePreference: (Boolean, String) -> Unit,
     onOpenTimezoneDialog: () -> Unit,
-    onSetUse24HourFormat: (Boolean) -> Unit
+    onSetUse24HourFormat: (Boolean) -> Unit,
+    onSetCalendarWeekStart: (com.example.domain.engine.CalendarWeekStart) -> Unit
 ) {
     val nowInstant = Instant.ofEpochMilli(currentNowMillis)
     val systemZone = ZoneId.systemDefault()
@@ -449,6 +426,47 @@ fun LazyListScope.timezoneAndFormatDetailItems(
                 onClick = { onSetUse24HourFormat(true) },
                 modifier = Modifier.testTag("settings_format_24h_chip")
             )
+        }
+    }
+
+    item(key = "tz_calendar_week_group") {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.testTag("calendar_week_start_preference")
+        ) {
+            PreferenceSectionHeader("Calendario • Inicio de semana")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val effectiveWeekDef = com.example.domain.engine.CalendarWeekUtils.resolveWeekDefinition(prefs.calendarWeekStart)
+                val effectiveDayName = effectiveWeekDef.firstDayOfWeek.getDisplayName(
+                    java.time.format.TextStyle.FULL,
+                    java.util.Locale.forLanguageTag("es-ES")
+                ).replaceFirstChar { it.uppercase() }
+
+                PreferenceRadioCard(
+                    title = "Automático (Android)",
+                    subtitle = "Sigue la configuración regional de tu dispositivo. (Actualmente: $effectiveDayName)",
+                    icon = Icons.Filled.CalendarToday,
+                    selected = prefs.calendarWeekStart == com.example.domain.engine.CalendarWeekStart.AUTOMATIC,
+                    onClick = { onSetCalendarWeekStart(com.example.domain.engine.CalendarWeekStart.AUTOMATIC) },
+                    modifier = Modifier.testTag("calendar_week_start_automatic")
+                )
+                PreferenceRadioCard(
+                    title = "Domingo",
+                    subtitle = "Organiza la semana de domingo a sábado.",
+                    icon = Icons.Filled.DateRange,
+                    selected = prefs.calendarWeekStart == com.example.domain.engine.CalendarWeekStart.SUNDAY,
+                    onClick = { onSetCalendarWeekStart(com.example.domain.engine.CalendarWeekStart.SUNDAY) },
+                    modifier = Modifier.testTag("calendar_week_start_sunday")
+                )
+                PreferenceRadioCard(
+                    title = "Lunes (ISO 8601)",
+                    subtitle = "Organiza la semana de lunes a domingo y utiliza la numeración ISO.",
+                    icon = Icons.Filled.Schedule,
+                    selected = prefs.calendarWeekStart == com.example.domain.engine.CalendarWeekStart.MONDAY_ISO,
+                    onClick = { onSetCalendarWeekStart(com.example.domain.engine.CalendarWeekStart.MONDAY_ISO) },
+                    modifier = Modifier.testTag("calendar_week_start_monday_iso")
+                )
+            }
         }
     }
 }

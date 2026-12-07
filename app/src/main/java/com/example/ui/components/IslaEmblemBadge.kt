@@ -29,8 +29,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.domain.model.ScheduledState
+import com.example.ui.theme.LocalElectricAnimationsEnabled
 import com.example.ui.theme.LocalElectricStatusColors
 import com.example.ui.theme.LocalExpressiveMotionEnabled
+import com.example.ui.theme.LocalLiteMode
 import com.example.ui.theme.LuzIslaExpressiveShapes
 import com.example.ui.theme.rememberMorphPolygonShape
 
@@ -42,7 +44,10 @@ fun IslaEmblemBadge(
     modifier: Modifier = Modifier
 ) {
     val statusColors = LocalElectricStatusColors.current
-    val motionEnabled = LocalExpressiveMotionEnabled.current && enableAnimation
+    val liteMode = LocalLiteMode.current
+    val motionEnabled = LocalExpressiveMotionEnabled.current &&
+        LocalElectricAnimationsEnabled.current &&
+        enableAnimation
     val (drawableRes, ringColor, desc) = when (state) {
         ScheduledState.SERVICE_SCHEDULED -> Triple(
             R.drawable.luz_isla_service,
@@ -62,11 +67,15 @@ fun IslaEmblemBadge(
     }
 
     val isServiceActive = state == ScheduledState.SERVICE_SCHEDULED
-    val haloShape = rememberMorphPolygonShape(
-        morph = LuzIslaExpressiveShapes.EmblemMorph,
-        active = isServiceActive && motionEnabled,
-        motionEnabled = motionEnabled
-    )
+    val haloShape = if (isServiceActive && !liteMode) {
+        rememberMorphPolygonShape(
+            morph = LuzIslaExpressiveShapes.EmblemMorph,
+            active = motionEnabled,
+            motionEnabled = motionEnabled
+        )
+    } else {
+        CircleShape
+    }
 
     val pulseScale: Float
     val haloRotation: Float
@@ -101,7 +110,7 @@ fun IslaEmblemBadge(
         contentAlignment = Alignment.Center,
         modifier = modifier.size(size)
     ) {
-        if (isServiceActive) {
+        if (isServiceActive && !liteMode) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -118,13 +127,19 @@ fun IslaEmblemBadge(
             shape = CircleShape,
             color = Color(0xFF0E283D),
             border = BorderStroke(1.8.dp, ringColor.copy(alpha = 0.85f)),
-            shadowElevation = 3.dp,
+            shadowElevation = if (liteMode) 0.dp else 3.dp,
             modifier = Modifier
-                .size(if (isServiceActive) size * 0.92f else size)
-                .graphicsLayer {
-                    scaleX = pulseScale
-                    scaleY = pulseScale
-                }
+                .size(if (isServiceActive && !liteMode) size * 0.92f else size)
+                .then(
+                    if (motionEnabled && isServiceActive) {
+                        Modifier.graphicsLayer {
+                            scaleX = pulseScale
+                            scaleY = pulseScale
+                        }
+                    } else {
+                        Modifier
+                    }
+                )
         ) {
             Box(
                 contentAlignment = Alignment.Center,

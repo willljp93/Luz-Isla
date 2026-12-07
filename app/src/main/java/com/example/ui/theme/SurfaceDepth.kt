@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -34,10 +35,13 @@ fun rememberAtmosphericBlurSupported(): Boolean {
 fun Modifier.expressiveAtmosphericBlur(
     radius: Dp = 18.dp,
     enabled: Boolean = true
-): Modifier = if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-    blur(radius = radius)
-} else {
-    this
+): Modifier = composed {
+    val blurSupported = LocalAtmosphericBlurSupported.current
+    if (enabled && blurSupported && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        this.blur(radius = radius)
+    } else {
+        this
+    }
 }
 
 fun expressiveSurfaceOverlayColor(

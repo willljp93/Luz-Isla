@@ -243,7 +243,7 @@ class HomeViewModel(
             sunriseMinutes = prefs.sunriseMinutes,
             sunsetMinutes = prefs.sunsetMinutes,
             isDaytime = isDay,
-            enableElectricAnimations = prefs.enableElectricAnimations,
+            enableElectricAnimations = prefs.enableElectricAnimations && !prefs.liteMode,
             dynamicLauncherIconEnabled = prefs.dynamicLauncherIconEnabled,
             centerTimelineOnNow = prefs.centerTimelineOnNow,
             timelineHourStepHours = prefs.timelineHourStepHours,

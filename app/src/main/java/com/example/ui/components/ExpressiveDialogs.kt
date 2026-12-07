@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.ui.theme.LocalLiteMode
 import com.example.ui.theme.LuzIslaExpressiveShapes
 import com.example.ui.theme.expressiveHairlineBorder
 import com.example.ui.theme.expressivePressScale
@@ -92,11 +93,12 @@ fun ExpressiveDialogShell(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        val liteMode = LocalLiteMode.current
         Surface(
             shape = ExpressiveDialogTokens.ContainerShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = ExpressiveDialogTokens.TonalElevation,
-            shadowElevation = ExpressiveDialogTokens.ShadowElevation,
+            shadowElevation = if (liteMode) 0.dp else ExpressiveDialogTokens.ShadowElevation,
             border = expressiveHairlineBorder(
                 color = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant,
                 alpha = if (isDestructive) 0.45f else 0.85f

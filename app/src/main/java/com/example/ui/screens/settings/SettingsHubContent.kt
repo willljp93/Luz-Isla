@@ -59,7 +59,7 @@ enum class SettingsDestination(
     ),
     TIMEZONE_FORMAT(
         title = "Zona horaria y formato",
-        subtitle = "Huso horario GMT/IANA y reloj de 12 h o 24 h"
+        subtitle = "Huso horario, reloj de 12 h o 24 h e inicio de semana"
     ),
     DATA_SYNC(
         title = "Sincronización",
@@ -106,6 +106,11 @@ fun SettingsHubContent(
         "Manual (${ScheduleEngine.formatGmtOffset(activeZone, nowInstant)})"
     }
     val formatLabel = if (p.use24HourFormat) "24 horas" else "12 horas"
+    val weekStartLabel = when (p.calendarWeekStart) {
+        com.example.domain.engine.CalendarWeekStart.AUTOMATIC -> "Semana auto"
+        com.example.domain.engine.CalendarWeekStart.SUNDAY -> "Inicio domingo"
+        com.example.domain.engine.CalendarWeekStart.MONDAY_ISO -> "Inicio lunes"
+    }
 
     val notificationSubtitle = when {
         !state.notificationSummary.anyAlertEnabled && !p.notifyAppUpdates ->
@@ -174,6 +179,7 @@ fun SettingsHubContent(
                             PersonalizationGroup(
                                 themeLabel = themeLabel,
                                 widgetStyleLabel = p.widgetCardStyle.label,
+                                liteMode = p.liteMode,
                                 onNavigate = onNavigate
                             )
                             Spacer(modifier = Modifier.size(6.dp))
@@ -190,6 +196,7 @@ fun SettingsHubContent(
                             TimeAndFormatGroup(
                                 tzLabel = tzLabel,
                                 formatLabel = formatLabel,
+                                weekStartLabel = weekStartLabel,
                                 onNavigate = onNavigate
                             )
                             Spacer(modifier = Modifier.size(6.dp))
@@ -207,6 +214,7 @@ fun SettingsHubContent(
                         PersonalizationGroup(
                             themeLabel = themeLabel,
                             widgetStyleLabel = p.widgetCardStyle.label,
+                            liteMode = p.liteMode,
                             onNavigate = onNavigate
                         )
                     }
@@ -216,6 +224,7 @@ fun SettingsHubContent(
                         TimeAndFormatGroup(
                             tzLabel = tzLabel,
                             formatLabel = formatLabel,
+                            weekStartLabel = weekStartLabel,
                             onNavigate = onNavigate
                         )
                     }
@@ -247,14 +256,16 @@ fun SettingsHubContent(
 private fun PersonalizationGroup(
     themeLabel: String,
     widgetStyleLabel: String,
+    liteMode: Boolean,
     onNavigate: (SettingsDestination) -> Unit
 ) {
     PreferenceSectionHeader("Personalización")
     PreferenceGroupCard {
+        val litePrefix = if (liteMode) "Modo Lite activo • " else ""
         PreferenceNavigationRow(
             icon = Icons.Filled.Palette,
             title = "Apariencia e interfaz",
-            subtitle = "Tema $themeLabel • Widgets: $widgetStyleLabel • Barra e ícono",
+            subtitle = "${litePrefix}Tema $themeLabel • Widgets: $widgetStyleLabel • Barra e ícono",
             badgeText = themeLabel,
             onClick = { onNavigate(SettingsDestination.APPEARANCE) },
             modifier = Modifier.testTag("settings_hub_appearance")
@@ -266,6 +277,7 @@ private fun PersonalizationGroup(
 private fun TimeAndFormatGroup(
     tzLabel: String,
     formatLabel: String,
+    weekStartLabel: String,
     onNavigate: (SettingsDestination) -> Unit
 ) {
     PreferenceSectionHeader("Hora y formato")
@@ -273,7 +285,7 @@ private fun TimeAndFormatGroup(
         PreferenceNavigationRow(
             icon = Icons.Filled.Schedule,
             title = "Zona horaria y formato",
-            subtitle = "$tzLabel • $formatLabel",
+            subtitle = "$tzLabel • $formatLabel • $weekStartLabel",
             badgeText = formatLabel,
             onClick = { onNavigate(SettingsDestination.TIMEZONE_FORMAT) },
             modifier = Modifier.testTag("settings_hub_timezone_format")

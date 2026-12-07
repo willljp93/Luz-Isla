@@ -59,6 +59,7 @@ import com.example.domain.engine.ScheduleEngine
 import com.example.domain.model.RuleSource
 import com.example.domain.model.ScheduledState
 import com.example.domain.model.TimelineSegment
+import com.example.ui.theme.LocalElectricAnimationsEnabled
 import com.example.ui.theme.LocalElectricStatusColors
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -127,7 +128,8 @@ fun Timeline24hBar(
     val hasServiceSegments = remember(segments) {
         segments.any { it.state == ScheduledState.SERVICE_SCHEDULED }
     }
-    val electricPhase = if (enableElectricAnimations && hasServiceSegments) {
+    val electricAnimationsEnabled = LocalElectricAnimationsEnabled.current && enableElectricAnimations
+    val electricPhase = if (electricAnimationsEnabled && hasServiceSegments) {
         val transition = rememberInfiniteTransition(label = "timeline_electric_flow")
         val phase by transition.animateFloat(
             initialValue = 0f,

@@ -102,9 +102,17 @@ fun rememberMorphPolygonShape(
     active: Boolean,
     motionEnabled: Boolean = LocalExpressiveMotionEnabled.current
 ): Shape {
+    if (LocalLiteMode.current) {
+        return androidx.compose.foundation.shape.CircleShape
+    }
+    if (!motionEnabled) {
+        return remember(morph, active) {
+            MorphPolygonShape(morph, if (active) 1f else 0f)
+        }
+    }
     val progress by animateFloatAsState(
         targetValue = if (active) 1f else 0f,
-        animationSpec = LuzIslaMotion.bouncySpring(motionEnabled),
+        animationSpec = LuzIslaMotion.bouncySpring(true),
         label = "morph_polygon_progress"
     )
     return remember(morph, progress) {

@@ -44,7 +44,10 @@ import com.example.ui.screens.settings.ExportBundle
 import com.example.ui.screens.settings.ExportConfigDialog
 import com.example.ui.screens.settings.ModifiedJsonWarningDialog
 import com.example.ui.screens.settings.PendingModifiedImportWarning
+import com.example.ui.theme.LocalAtmosphericBlurSupported
+import com.example.ui.theme.LocalElectricAnimationsEnabled
 import com.example.ui.theme.LocalExpressiveMotionEnabled
+import com.example.ui.theme.LocalLiteMode
 import com.example.ui.theme.LuzIslaTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -65,25 +68,44 @@ class ExpressiveUiComponentsTest {
 
     @Test
     fun luzIslaThemePropagatesExpressiveMotionPreference() {
-        var enableMotion by mutableStateOf(true)
+        var enableElectric by mutableStateOf(true)
+        var liteMode by mutableStateOf(false)
         var observedMotion = false
+        var observedElectric = false
+        var observedLite = false
+        var observedBlur = false
 
         composeRule.setContent {
             LuzIslaTheme(
                 themeMode = ThemeMode.DARK,
-                enableElectricAnimations = enableMotion
+                enableElectricAnimations = enableElectric,
+                liteMode = liteMode
             ) {
                 observedMotion = LocalExpressiveMotionEnabled.current
+                observedElectric = LocalElectricAnimationsEnabled.current
+                observedLite = LocalLiteMode.current
+                observedBlur = LocalAtmosphericBlurSupported.current
                 Text("Tema")
             }
         }
 
         composeRule.waitForIdle()
         assertTrue(observedMotion)
+        assertTrue(observedElectric)
+        assertFalse(observedLite)
 
-        enableMotion = false
+        enableElectric = false
+        composeRule.waitForIdle()
+        assertTrue(observedMotion)
+        assertFalse(observedElectric)
+
+        enableElectric = true
+        liteMode = true
         composeRule.waitForIdle()
         assertFalse(observedMotion)
+        assertFalse(observedElectric)
+        assertTrue(observedLite)
+        assertFalse(observedBlur)
     }
 
     @Test

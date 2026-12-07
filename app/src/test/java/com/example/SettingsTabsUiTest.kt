@@ -15,6 +15,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -931,5 +933,46 @@ class SettingsTabsUiTest {
         assertEquals(com.example.data.repository.ImportMergeMode.REPLACE_ALL_INCLUDING_PERSONAL, capturedMode)
         assertEquals(true, capturedPersonal)
         assertEquals(true, capturedReplaceNames)
+    }
+
+    @Test
+    fun liteModeTogglePersistsAndOverridesElectricAnimations() {
+        composeRule.setContent {
+            LuzIslaTheme(themeMode = ThemeMode.LIGHT, dynamicColor = false) {
+                Box(modifier = Modifier.width(360.dp).height(840.dp)) {
+                    SettingsScreen(viewModel = viewModel)
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_hub_appearance").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_lite_mode_switch"))
+        composeRule.onNodeWithTag("settings_lite_mode_switch").assertIsOff()
+        composeRule.onNodeWithTag("settings_electric_animations_switch")
+            .assertIsEnabled()
+            .assertIsOn()
+
+        // Enable Modo Lite
+        composeRule.onNodeWithTag("settings_lite_mode_switch").performClick()
+        composeRule.waitUntil(3_000) { viewModel.uiState.value.prefs.liteMode }
+
+        composeRule.onNodeWithTag("settings_lite_mode_switch").assertIsOn()
+        composeRule.onNodeWithTag("settings_electric_animations_switch")
+            .assertIsNotEnabled()
+            .assertIsOff()
+        assertTrue(viewModel.uiState.value.prefs.enableElectricAnimations)
+
+        // Disable Modo Lite and ensure electric animations switch is re-enabled and restored
+        composeRule.onNodeWithTag("settings_lite_mode_switch").performClick()
+        composeRule.waitUntil(3_000) { !viewModel.uiState.value.prefs.liteMode }
+
+        composeRule.onNodeWithTag("settings_lite_mode_switch").assertIsOff()
+        composeRule.onNodeWithTag("settings_electric_animations_switch")
+            .assertIsEnabled()
+            .assertIsOn()
     }
 }

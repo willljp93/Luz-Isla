@@ -378,6 +378,12 @@ class SettingsViewModel(
         }
     }
 
+    fun setLiteMode(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setLiteMode(enabled)
+        }
+    }
+
     fun setBottomBarBehavior(behavior: BottomBarBehavior) {
         viewModelScope.launch {
             prefsRepo.setBottomBarBehavior(behavior)

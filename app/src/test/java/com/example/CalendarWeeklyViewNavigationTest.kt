@@ -233,8 +233,8 @@ class CalendarWeeklyViewNavigationTest {
             }
         }
 
-        // Navigate to Appearance
-        composeRule.onNodeWithTag("settings_hub_appearance").performClick()
+        // Navigate to Zona horaria y formato
+        composeRule.onNodeWithTag("settings_hub_timezone_format").performClick()
 
         // Scroll to and verify week start options
         composeRule.onNodeWithTag("settings_detail_list")

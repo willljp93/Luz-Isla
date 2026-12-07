@@ -105,8 +105,10 @@ import com.example.ui.components.rememberHeroDayNightBrush
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalAtmosphericBlurSupported
 import com.example.ui.theme.LocalBottomOverlayPadding
+import com.example.ui.theme.LocalElectricAnimationsEnabled
 import com.example.ui.theme.LocalElectricStatusColors
 import com.example.ui.theme.LocalExpressiveMotionEnabled
+import com.example.ui.theme.LocalLiteMode
 import com.example.ui.theme.LuzIslaExpressiveShapes
 import com.example.ui.theme.LuzIslaMotion
 import com.example.ui.theme.asTabularNumeric
@@ -135,7 +137,9 @@ fun HomeScreen(
         }
     }
 
-    val electricPulse = if (state.enableElectricAnimations) {
+    val liteMode = LocalLiteMode.current
+    val electricAnimationsEnabled = LocalElectricAnimationsEnabled.current && state.enableElectricAnimations
+    val electricPulse = if (electricAnimationsEnabled) {
         val transition = rememberInfiniteTransition(label = "electric_status_pulse")
         val value by transition.animateFloat(
             initialValue = 0.55f,
@@ -193,7 +197,7 @@ fun HomeScreen(
                     shape = MaterialTheme.shapes.extraLarge,
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
                     modifier = Modifier.fillMaxWidth(),
-                    shadowElevation = 4.dp
+                    shadowElevation = if (liteMode) 0.dp else 4.dp
                 ) {
                     Box(modifier = Modifier.background(heroBrush)) {
                         if (blurSupported && isPrimaryService) {
@@ -904,12 +908,15 @@ private fun RichCircuitCard(
         else -> MaterialTheme.colorScheme.surfaceContainerLowest
     }
 
+    val liteMode = LocalLiteMode.current
     val cardInteraction = remember { MutableInteractionSource() }
     Card(
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = cardContainer),
         border = BorderStroke(if (circuit.isPrimaryHome) 2.dp else 1.2.dp, animatedBorderColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (circuit.isPrimaryHome) 3.dp else if (isHighlighted) 2.dp else 1.dp),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = if (liteMode) 0.dp else if (circuit.isPrimaryHome) 3.dp else if (isHighlighted) 2.dp else 1.dp
+        ),
         modifier = Modifier
             .fillMaxWidth()
             .expressivePressScale(cardInteraction, pressedScale = 0.985f)
@@ -1289,40 +1296,42 @@ private fun StatusEmblemIconBox(
     boxSize: Dp,
     iconSize: Dp
 ) {
+    val liteMode = LocalLiteMode.current
+    val activeElectricAnimations = LocalElectricAnimationsEnabled.current && enableAnimations
     val isService = state == ScheduledState.SERVICE_SCHEDULED
     val isOutage = state == ScheduledState.OUTAGE_SCHEDULED
 
     val borderColor = when {
-        enableAnimations && isService -> accent.copy(alpha = 0.42f + 0.58f * electricPulse)
-        enableAnimations && isOutage -> accent.copy(alpha = 0.16f + 0.24f * (1f - electricPulse))
+        activeElectricAnimations && isService -> accent.copy(alpha = 0.42f + 0.58f * electricPulse)
+        activeElectricAnimations && isOutage -> accent.copy(alpha = 0.16f + 0.24f * (1f - electricPulse))
         else -> accent.copy(alpha = 0.35f)
     }
 
     val haloBrush = when {
-        enableAnimations && isService -> Brush.radialGradient(
+        !liteMode && activeElectricAnimations && isService -> Brush.radialGradient(
             colors = listOf(
                 accent.copy(alpha = 0.36f * electricPulse),
                 container
             )
         )
-        enableAnimations && isOutage -> Brush.radialGradient(
+        !liteMode && activeElectricAnimations && isOutage -> Brush.radialGradient(
             colors = listOf(
                 Color.Black.copy(alpha = 0.14f * electricPulse),
                 container.copy(alpha = 0.78f)
             )
         )
-        else -> Brush.linearGradient(listOf(container, container))
+        else -> null
     }
 
     val iconScale = when {
-        !enableAnimations -> 1f
+        !activeElectricAnimations -> 1f
         isService -> 0.94f + 0.14f * electricPulse
         isOutage -> 0.92f + 0.05f * (1f - electricPulse)
         else -> 1f
     }
 
     val iconAlpha = when {
-        !enableAnimations -> 1f
+        !activeElectricAnimations -> 1f
         isService -> 0.85f + 0.15f * electricPulse
         isOutage -> 0.65f + 0.25f * (1f - electricPulse)
         else -> 1f
@@ -1330,15 +1339,15 @@ private fun StatusEmblemIconBox(
 
     Surface(
         shape = LuzIslaExpressiveShapes.SquircleShape,
-        color = Color.Transparent,
-        border = BorderStroke(if (enableAnimations && isService) 1.6.dp else 1.dp, borderColor),
+        color = if (haloBrush == null) container else Color.Transparent,
+        border = BorderStroke(if (activeElectricAnimations && isService) 1.6.dp else 1.dp, borderColor),
         modifier = Modifier.size(boxSize)
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .fillMaxSize()
-                .background(haloBrush)
+                .then(if (haloBrush != null) Modifier.background(haloBrush) else Modifier)
         ) {
             Icon(
                 imageVector = icon,
@@ -1346,11 +1355,17 @@ private fun StatusEmblemIconBox(
                 tint = accent,
                 modifier = Modifier
                     .size(iconSize)
-                    .graphicsLayer {
-                        scaleX = iconScale
-                        scaleY = iconScale
-                        alpha = iconAlpha
-                    }
+                    .then(
+                        if (activeElectricAnimations) {
+                            Modifier.graphicsLayer {
+                                scaleX = iconScale
+                                scaleY = iconScale
+                                alpha = iconAlpha
+                            }
+                        } else {
+                            Modifier
+                        }
+                    )
             )
         }
     }

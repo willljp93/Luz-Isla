@@ -7,6 +7,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -128,6 +130,7 @@ import com.example.ui.theme.LocalAtmosphericBlurSupported
 import com.example.ui.theme.LocalBottomOverlayPadding
 import com.example.ui.theme.LocalExpressiveMotionEnabled
 import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.LocalLiteMode
 import com.example.ui.theme.LuzIslaMotion
 import com.example.ui.theme.LuzIslaTheme
 import com.example.ui.theme.expressiveAtmosphericBlur
@@ -175,7 +178,8 @@ class MainActivity : ComponentActivity() {
             LuzIslaTheme(
                 themeMode = currentPrefs?.themeMode ?: com.example.domain.model.ThemeMode.SYSTEM,
                 dynamicColor = currentPrefs?.dynamicColor ?: false,
-                enableElectricAnimations = currentPrefs?.enableElectricAnimations ?: true
+                enableElectricAnimations = currentPrefs?.enableElectricAnimations ?: true,
+                liteMode = currentPrefs?.liteMode ?: false
             ) {
                 if (currentPrefs == null) {
                     val blurSupported = LocalAtmosphericBlurSupported.current
@@ -316,6 +320,7 @@ private fun LuzIslaApp(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     val motionEnabled = LocalExpressiveMotionEnabled.current
+    val liteMode = LocalLiteMode.current
     val blurSupported = LocalAtmosphericBlurSupported.current
     val isDark = LocalIsDarkTheme.current
 
@@ -519,24 +524,40 @@ private fun LuzIslaApp(
                         navController = navController,
                         startDestination = HomeRoute,
                         enterTransition = {
-                            fadeIn(animationSpec = LuzIslaMotion.effectTween(motionEnabled, 200)) +
-                                scaleIn(
-                                    initialScale = 0.98f,
-                                    animationSpec = LuzIslaMotion.spatialSpring(motionEnabled)
-                                )
+                            if (motionEnabled) {
+                                fadeIn(animationSpec = LuzIslaMotion.effectTween(true, 200)) +
+                                    scaleIn(
+                                        initialScale = 0.98f,
+                                        animationSpec = LuzIslaMotion.spatialSpring(true)
+                                    )
+                            } else {
+                                EnterTransition.None
+                            }
                         },
                         exitTransition = {
-                            fadeOut(animationSpec = LuzIslaMotion.effectTween(motionEnabled, 140))
+                            if (motionEnabled) {
+                                fadeOut(animationSpec = LuzIslaMotion.effectTween(true, 140))
+                            } else {
+                                ExitTransition.None
+                            }
                         },
                         popEnterTransition = {
-                            fadeIn(animationSpec = LuzIslaMotion.effectTween(motionEnabled, 200)) +
-                                scaleIn(
-                                    initialScale = 0.985f,
-                                    animationSpec = LuzIslaMotion.spatialSpring(motionEnabled)
-                                )
+                            if (motionEnabled) {
+                                fadeIn(animationSpec = LuzIslaMotion.effectTween(true, 200)) +
+                                    scaleIn(
+                                        initialScale = 0.985f,
+                                        animationSpec = LuzIslaMotion.spatialSpring(true)
+                                    )
+                            } else {
+                                EnterTransition.None
+                            }
                         },
                         popExitTransition = {
-                            fadeOut(animationSpec = LuzIslaMotion.effectTween(motionEnabled, 140))
+                            if (motionEnabled) {
+                                fadeOut(animationSpec = LuzIslaMotion.effectTween(true, 140))
+                            } else {
+                                ExitTransition.None
+                            }
                         },
                         modifier = Modifier.weight(1f)
                     ) {
@@ -610,7 +631,7 @@ private fun LuzIslaApp(
                                     blurSupported = blurSupported
                                 ),
                                 tonalElevation = 3.dp,
-                                shadowElevation = 4.dp,
+                                shadowElevation = if (liteMode) 0.dp else 4.dp,
                                 border = expressiveHairlineBorder(alpha = 0.72f),
                                 modifier = Modifier
                                     .padding(bottom = 6.dp)
@@ -682,7 +703,7 @@ private fun LuzIslaApp(
                                 blurSupported = blurSupported
                             ),
                             tonalElevation = 4.dp,
-                            shadowElevation = 6.dp,
+                            shadowElevation = if (liteMode) 0.dp else 6.dp,
                             border = expressiveHairlineBorder(alpha = 0.75f),
                             modifier = Modifier
                                 .defaultMinSize(minWidth = 64.dp, minHeight = 48.dp)
@@ -731,6 +752,7 @@ internal fun ExpressiveFloatingBottomBar(
     motionEnabled: Boolean,
     onSelectTab: (Any) -> Unit
 ) {
+    val liteMode = LocalLiteMode.current
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = expressiveSurfaceOverlayColor(
@@ -739,7 +761,7 @@ internal fun ExpressiveFloatingBottomBar(
             blurSupported = blurSupported
         ),
         tonalElevation = 6.dp,
-        shadowElevation = 8.dp,
+        shadowElevation = if (liteMode) 0.dp else 8.dp,
         border = expressiveHairlineBorder(
             color = MaterialTheme.colorScheme.outlineVariant,
             alpha = if (isDark) 0.72f else 0.85f
@@ -760,38 +782,57 @@ internal fun ExpressiveFloatingBottomBar(
                 val selected = isSelected(tab)
                 val showUpdateDot = tab.route == SettingsRoute && hasAppUpdateAvailable
                 val interactionSource = remember { MutableInteractionSource() }
-                val indicatorBg by animateColorAsState(
-                    targetValue = if (selected) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        Color.Transparent
-                    },
-                    animationSpec = LuzIslaMotion.effectTween(motionEnabled, 200),
-                    label = "nav_pill_bg_${tab.testTag}"
-                )
-                val iconTint by animateColorAsState(
-                    targetValue = if (selected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    animationSpec = LuzIslaMotion.effectTween(motionEnabled, 180),
-                    label = "nav_icon_tint_${tab.testTag}"
-                )
-                val labelColor by animateColorAsState(
-                    targetValue = if (selected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    animationSpec = LuzIslaMotion.effectTween(motionEnabled, 180),
-                    label = "nav_label_color_${tab.testTag}"
-                )
-                val iconScale by animateFloatAsState(
-                    targetValue = if (selected) 1.08f else 1f,
-                    animationSpec = LuzIslaMotion.bouncySpring(motionEnabled),
-                    label = "nav_icon_scale_${tab.testTag}"
-                )
+                val indicatorBgTarget = if (selected) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    Color.Transparent
+                }
+                val iconTintTarget = if (selected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                val labelColorTarget = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                val indicatorBg = if (motionEnabled) {
+                    animateColorAsState(
+                        targetValue = indicatorBgTarget,
+                        animationSpec = LuzIslaMotion.effectTween(true, 200),
+                        label = "nav_pill_bg_${tab.testTag}"
+                    ).value
+                } else {
+                    indicatorBgTarget
+                }
+                val iconTint = if (motionEnabled) {
+                    animateColorAsState(
+                        targetValue = iconTintTarget,
+                        animationSpec = LuzIslaMotion.effectTween(true, 180),
+                        label = "nav_icon_tint_${tab.testTag}"
+                    ).value
+                } else {
+                    iconTintTarget
+                }
+                val labelColor = if (motionEnabled) {
+                    animateColorAsState(
+                        targetValue = labelColorTarget,
+                        animationSpec = LuzIslaMotion.effectTween(true, 180),
+                        label = "nav_label_color_${tab.testTag}"
+                    ).value
+                } else {
+                    labelColorTarget
+                }
+                val iconScale = if (motionEnabled) {
+                    animateFloatAsState(
+                        targetValue = if (selected) 1.08f else 1f,
+                        animationSpec = LuzIslaMotion.bouncySpring(true),
+                        label = "nav_icon_scale_${tab.testTag}"
+                    ).value
+                } else {
+                    1f
+                }
 
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
