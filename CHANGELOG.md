@@ -32,6 +32,23 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 
 ---
 
+## [2026.12.06.2] - 2026-12-06 (`Build 26120602`)
+
+### Resumen breve
+- Separación visual de la línea de tiempo, estabilidad offline en CI de Robolectric y auditoría integral de textos UX.
+
+### Agregado
+- **Auditoría y mejora integral de textos UX Writing (`Microcopy`)**: reescritura de todos los títulos, subtítulos y descripciones de Ajustes, pantallas y menús para ofrecer expresiones más claras, concisas, naturales y consistentes con los lineamientos de Material 3 Expressive.
+- **Documentación de diseño de textos (`docs/REVISION_TEXTOS_UI.md`)**: glosario y guía de estilo aplicados para estandarizar el vocabulario técnico y de usuario en toda la aplicación.
+
+### Cambiado
+- **Independencia de la vista centrada frente a los datos y totales**: la preferencia *«Centrar la vista en la hora actual»* (`±12 h`) se aplica exclusivamente a la representación visual del gráfico de 24 horas, mientras que los totales diarios, los intervalos, los filtros y la efectividad de los grupos calculan siempre sobre el día completo de 00:00 a 24:00.
+
+### Corregido
+- **Estabilidad de pruebas unitarias y de integración en GitHub Actions**: incorporación de espejo Maven Central GCS y tarea de preparación local para artefactos instrumentados de Robolectric, eliminando errores HTTP 429 de límite de tasa en compilaciones remotas de CI.
+
+---
+
 ## [2026.12.06.1] - 2026-12-06 (`Build 26120601`)
 
 ### Resumen breve

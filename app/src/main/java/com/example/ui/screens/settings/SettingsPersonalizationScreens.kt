@@ -90,7 +90,7 @@ fun LazyListScope.appearanceDetailItems(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PreferenceRadioCard(
                     title = "Automático del sistema",
-                    subtitle = "Sigue automáticamente el modo claro u oscuro de Android",
+                    subtitle = "Usa el mismo tema claro u oscuro que tiene Android",
                     icon = Icons.Filled.BrightnessAuto,
                     selected = p.themeMode == ThemeMode.SYSTEM,
                     onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
@@ -98,7 +98,7 @@ fun LazyListScope.appearanceDetailItems(
                 )
                 PreferenceRadioCard(
                     title = "Claro",
-                    subtitle = "Superficies luminosas pensadas para máxima legibilidad de día",
+                    subtitle = "Muestra fondos y superficies claras",
                     icon = Icons.Filled.LightMode,
                     selected = p.themeMode == ThemeMode.LIGHT,
                     onClick = { onSetThemeMode(ThemeMode.LIGHT) },
@@ -106,7 +106,7 @@ fun LazyListScope.appearanceDetailItems(
                 )
                 PreferenceRadioCard(
                     title = "Oscuro",
-                    subtitle = "Menor fatiga visual en entornos nocturnos o cortes de energía",
+                    subtitle = "Muestra fondos oscuros para entornos con poca luz",
                     icon = Icons.Filled.DarkMode,
                     selected = p.themeMode == ThemeMode.DARK,
                     onClick = { onSetThemeMode(ThemeMode.DARK) },
@@ -116,8 +116,8 @@ fun LazyListScope.appearanceDetailItems(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 PreferenceGroupCard {
                     PreferenceSwitchRow(
-                        title = "Colores dinámicos del sistema",
-                        subtitle = "Adapta la paleta de acentos al fondo de pantalla (Android 12+)",
+                        title = "Colores dinámicos",
+                        subtitle = "Adapta los colores de la aplicación al fondo de pantalla (Android 12 o posterior)",
                         icon = Icons.Filled.Palette,
                         checked = p.dynamicColor,
                         onCheckedChange = onSetDynamicColor,
@@ -133,8 +133,8 @@ fun LazyListScope.appearanceDetailItems(
             PreferenceSectionHeader("Comportamiento e interfaz")
             PreferenceGroupCard {
                 PreferenceSwitchRow(
-                    title = "Centrar línea de tiempo en la hora actual",
-                    subtitle = "En Hoy muestra una ventana móvil de 12 h antes y 12 h después con Ahora fijo al centro",
+                    title = "Centrar la vista en la hora actual",
+                    subtitle = "En la vista Hoy, coloca la hora actual en el centro y muestra 12 horas a cada lado",
                     icon = Icons.Filled.Timeline,
                     checked = p.centerTimelineOnNow,
                     onCheckedChange = onSetCenterTimelineOnNow,
@@ -147,8 +147,8 @@ fun LazyListScope.appearanceDetailItems(
                 )
                 PreferenceInsetDivider()
                 PreferenceSwitchRow(
-                    title = "Mostrar info detallada por defecto",
-                    subtitle = "Despliega automáticamente la explicación de cada categoría en Circuitos > Programación",
+                    title = "Mostrar explicaciones automáticamente",
+                    subtitle = "Muestra las explicaciones de cada categoría en Circuitos > Programación",
                     icon = Icons.Outlined.Info,
                     checked = p.showProgrammingCategoryInfoByDefault,
                     onCheckedChange = onSetShowProgrammingInfoDefault,
@@ -156,8 +156,8 @@ fun LazyListScope.appearanceDetailItems(
                 )
                 PreferenceInsetDivider()
                 PreferenceSwitchRow(
-                    title = "Animaciones sutiles de estado eléctrico",
-                    subtitle = "Pulso luminoso discreto en tarjetas y emblemas con servicio activo",
+                    title = "Animar los estados eléctricos",
+                    subtitle = "Muestra un pulso suave en las tarjetas y el emblema cuando hay servicio",
                     icon = Icons.Filled.AutoAwesome,
                     checked = p.enableElectricAnimations,
                     onCheckedChange = onSetEnableElectricAnimations,
@@ -348,7 +348,7 @@ fun LazyListScope.timezoneAndFormatDetailItems(
 
     item(key = "tz_source_group") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PreferenceSectionHeader("Origen de zona horaria")
+            PreferenceSectionHeader("Zona horaria")
             PreferenceRadioCard(
                 title = "Automático (${ScheduleEngine.formatGmtOffset(systemZone, nowInstant)})",
                 subtitle = detectedLabel,
@@ -363,7 +363,7 @@ fun LazyListScope.timezoneAndFormatDetailItems(
                 } else {
                     "Manual (elegir huso horario)"
                 },
-                subtitle = "Configura una zona GMT o IANA fija sin depender del sistema",
+                subtitle = "Usa una zona horaria fija, independientemente de la configuración del teléfono",
                 icon = Icons.Filled.Tune,
                 selected = !prefs.useSystemTimezone,
                 onClick = onOpenTimezoneDialog,
@@ -380,7 +380,7 @@ fun LazyListScope.timezoneAndFormatDetailItems(
                 Icon(Icons.Filled.Language, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Seleccionar huso horario / GMT",
+                    text = "Elegir zona horaria",
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -390,7 +390,7 @@ fun LazyListScope.timezoneAndFormatDetailItems(
 
     item(key = "tz_format_group") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PreferenceSectionHeader("Formato de reloj")
+            PreferenceSectionHeader("Formato de hora")
             PreferenceRadioCard(
                 title = "12 horas (AM / PM)",
                 subtitle = "Ejemplo: ${ScheduleEngine.formatTime12h(currentNowMillis, activeZone)}",
@@ -473,7 +473,7 @@ private fun TimelineHourStepSliderRow(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Intervalo de horas en la línea",
+                        text = "Intervalo entre marcas horarias",
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -498,7 +498,7 @@ private fun TimelineHourStepSliderRow(
                     }
                 }
                 Text(
-                    text = "Define cada cuántas horas aparecen etiquetas (2 h, 3 h o 4 h). Su tamaño se ajusta automáticamente para evitar solapamientos.",
+                    text = "Elige cada cuántas horas aparecen las etiquetas: 2, 3 o 4 horas.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
