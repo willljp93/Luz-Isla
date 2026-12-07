@@ -91,6 +91,7 @@ import com.example.ui.theme.LocalElectricStatusColors
 import com.example.ui.theme.LocalExpressiveMotionEnabled
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.LuzIslaMotion
+import com.example.ui.theme.asTabularNumeric
 import com.example.ui.theme.expressivePressScale
 import com.example.ui.theme.expressiveSurfaceOverlayColor
 import java.time.LocalDate
@@ -160,31 +161,32 @@ fun CalendarScreen(
                                 .fillMaxWidth()
                                 .padding(vertical = 6.dp)
                         ) {
-                            val isToday = state.selectedDate == today
-                            val todayInteraction = remember { MutableInteractionSource() }
-                            val todayBg by animateColorAsState(
-                                targetValue = if (isToday) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                            val isWeeklyMode = state.viewMode == CalendarViewMode.WEEKLY_7_DAYS
+                            val isCurrentPeriod = if (isWeeklyMode) state.isCurrentWeek else state.selectedDate == today
+                            val periodInteraction = remember { MutableInteractionSource() }
+                            val periodBg by animateColorAsState(
+                                targetValue = if (isCurrentPeriod) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
                                 animationSpec = LuzIslaMotion.snappySpring(motionEnabled),
-                                label = "calendar_today_bg"
+                                label = "calendar_period_bg"
                             )
-                            val todayBorder by animateColorAsState(
-                                targetValue = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                            val periodBorder by animateColorAsState(
+                                targetValue = if (isCurrentPeriod) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
                                 animationSpec = LuzIslaMotion.snappySpring(motionEnabled),
-                                label = "calendar_today_border"
+                                label = "calendar_period_border"
                             )
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                color = todayBg,
-                                border = BorderStroke(1.dp, todayBorder),
+                                color = periodBg,
+                                border = BorderStroke(1.dp, periodBorder),
                                 modifier = Modifier
                                     .defaultMinSize(minHeight = 48.dp)
-                                    .expressivePressScale(todayInteraction, pressedScale = 0.95f)
+                                    .expressivePressScale(periodInteraction, pressedScale = 0.95f)
                                     .clip(RoundedCornerShape(14.dp))
                                     .clickable(
-                                        interactionSource = todayInteraction,
+                                        interactionSource = periodInteraction,
                                         indication = ripple()
                                     ) { viewModel.selectDate(today) }
-                                    .testTag("calendar_today_button")
+                                    .testTag(if (isWeeklyMode) "calendar_current_week_button" else "calendar_today_button")
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -192,16 +194,16 @@ fun CalendarScreen(
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
                                 ) {
                                     Icon(
-                                        Icons.Filled.CalendarToday,
-                                        contentDescription = "Ir a hoy",
-                                        tint = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        imageVector = if (isWeeklyMode) Icons.Filled.DateRange else Icons.Filled.CalendarToday,
+                                        contentDescription = if (isWeeklyMode) "Ir a esta semana" else "Ir a hoy",
+                                        tint = if (isCurrentPeriod) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Text(
-                                        text = "Hoy",
+                                        text = if (isWeeklyMode) "Esta semana" else "Hoy",
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = if (isToday) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                        color = if (isCurrentPeriod) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
                                         softWrap = false
                                     )
@@ -222,53 +224,102 @@ fun CalendarScreen(
                                     modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)
                                 ) {
                                     IconButton(
-                                        onClick = { viewModel.shiftDays(-1) },
+                                        onClick = { viewModel.shiftCalendarPeriod(-1) },
                                         modifier = Modifier
                                             .size(48.dp)
-                                            .testTag("calendar_prev_day")
+                                            .testTag(if (isWeeklyMode) "calendar_prev_week" else "calendar_prev_day")
                                     ) {
-                                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Día anterior")
+                                        Icon(
+                                            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                            contentDescription = if (isWeeklyMode) "Semana anterior" else "Día anterior"
+                                        )
                                     }
-                                    AnimatedContent(
-                                        targetState = state.selectedDate,
-                                        transitionSpec = {
-                                            fadeIn(LuzIslaMotion.effectTween(motionEnabled, 180)) togetherWith
-                                                fadeOut(LuzIslaMotion.effectTween(motionEnabled, 140))
-                                        },
-                                        label = "calendar_date_title",
-                                        modifier = Modifier.weight(1f)
-                                    ) { targetDate ->
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Text(
-                                                text = ScheduleEngine.formatDateEs(targetDate),
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            if (targetDate == LocalDate.of(2026, 11, 19) ||
-                                                targetDate == LocalDate.of(2026, 11, 20)
+
+                                    if (isWeeklyMode) {
+                                        AnimatedContent(
+                                            targetState = Triple(state.weekStart, state.weekEnd, state.weekNumber),
+                                            transitionSpec = {
+                                                fadeIn(LuzIslaMotion.effectTween(motionEnabled, 180)) togetherWith
+                                                    fadeOut(LuzIslaMotion.effectTween(motionEnabled, 140))
+                                            },
+                                            label = "calendar_week_title",
+                                            modifier = Modifier.weight(1f)
+                                        ) { (_, _, _) ->
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                modifier = Modifier.fillMaxWidth()
                                             ) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(6.dp),
+                                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                                                    modifier = Modifier.testTag("calendar_week_number")
+                                                ) {
+                                                    Text(
+                                                        text = "SEMANA ${state.weekNumber} · ${state.weekYear}",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                                    )
+                                                }
                                                 Text(
-                                                    text = "Histórico de prueba",
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = statusColors.favorite,
+                                                    text = state.weekRangeText,
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSurface,
                                                     maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.testTag("calendar_week_range")
                                                 )
                                             }
                                         }
+                                    } else {
+                                        AnimatedContent(
+                                            targetState = state.selectedDate,
+                                            transitionSpec = {
+                                                fadeIn(LuzIslaMotion.effectTween(motionEnabled, 180)) togetherWith
+                                                    fadeOut(LuzIslaMotion.effectTween(motionEnabled, 140))
+                                            },
+                                            label = "calendar_date_title",
+                                            modifier = Modifier.weight(1f)
+                                        ) { targetDate ->
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Text(
+                                                    text = ScheduleEngine.formatDateEs(targetDate),
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                if (targetDate == LocalDate.of(2026, 11, 19) ||
+                                                    targetDate == LocalDate.of(2026, 11, 20)
+                                                ) {
+                                                    Text(
+                                                        text = "Histórico de prueba",
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = statusColors.favorite,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
+
                                     IconButton(
-                                        onClick = { viewModel.shiftDays(1) },
+                                        onClick = { viewModel.shiftCalendarPeriod(1) },
                                         modifier = Modifier
                                             .size(48.dp)
-                                            .testTag("calendar_next_day")
+                                            .testTag(if (isWeeklyMode) "calendar_next_week" else "calendar_next_day")
                                     ) {
-                                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Día siguiente")
+                                        Icon(
+                                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                            contentDescription = if (isWeeklyMode) "Semana siguiente" else "Día siguiente"
+                                        )
                                     }
                                 }
                             }
@@ -735,20 +786,31 @@ fun CalendarScreen(
                             }
                         } else {
                             items(state.weeklyTimeline.entries.toList(), key = { it.key.toEpochDay() }) { (day, segments) ->
+                                val isDaySelected = day == state.selectedDate
+                                val isDayToday = day == today
+                                val dayNameShort = day.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale("es", "ES"))
+                                    .replace(".", "").uppercase()
+                                val dayNumberStr = String.format(java.util.Locale.ROOT, "%02d", day.dayOfMonth)
+
                                 Surface(
                                     shape = MaterialTheme.shapes.medium,
-                                    color = if (day == today) {
-                                        MaterialTheme.colorScheme.surfaceContainerLow
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceContainerLowest
+                                    color = when {
+                                        isDaySelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+                                        isDayToday -> MaterialTheme.colorScheme.surfaceContainerLow
+                                        else -> MaterialTheme.colorScheme.surfaceContainerLowest
                                     },
                                     border = BorderStroke(
-                                        width = if (day == today) 1.5.dp else 1.dp,
-                                        color = if (day == today) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant
+                                        width = if (isDaySelected) 1.8.dp else if (isDayToday) 1.4.dp else 1.dp,
+                                        color = when {
+                                            isDaySelected -> MaterialTheme.colorScheme.primary
+                                            isDayToday -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                                            else -> MaterialTheme.colorScheme.outlineVariant
+                                        }
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable { viewModel.selectDate(day) }
+                                        .testTag("calendar_week_day_$day")
                                 ) {
                                     Column(
                                         modifier = Modifier.padding(14.dp),
@@ -759,17 +821,76 @@ fun CalendarScreen(
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            Text(
-                                                text = ScheduleEngine.formatDateEs(day),
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                            if (day == today) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    color = if (isDaySelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
+                                                ) {
+                                                    Text(
+                                                        text = "$dayNameShort $dayNumberStr",
+                                                        style = MaterialTheme.typography.labelMedium.asTabularNumeric(),
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = if (isDaySelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                    )
+                                                }
                                                 Text(
-                                                    text = "Hoy",
-                                                    style = MaterialTheme.typography.labelMedium,
+                                                    text = ScheduleEngine.formatDateEs(day),
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = if (isDaySelected) FontWeight.Bold else FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                if (isDayToday) {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(6.dp),
+                                                        color = MaterialTheme.colorScheme.primaryContainer
+                                                    ) {
+                                                        Text(
+                                                            text = "Hoy",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                        )
+                                                    }
+                                                }
+                                                if (isDaySelected) {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(6.dp),
+                                                        color = MaterialTheme.colorScheme.secondaryContainer
+                                                    ) {
+                                                        Text(
+                                                            text = "Seleccionado",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                        )
+                                                    }
+                                                }
+                                                Text(
+                                                    text = "Detalle",
+                                                    style = MaterialTheme.typography.labelSmall,
                                                     color = MaterialTheme.colorScheme.primary,
-                                                    fontWeight = FontWeight.Bold
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    modifier = Modifier
+                                                        .clickable {
+                                                            viewModel.selectDate(day)
+                                                            viewModel.selectViewMode(CalendarViewMode.BY_CIRCUIT)
+                                                        }
+                                                        .padding(start = 2.dp)
                                                 )
                                             }
                                         }
@@ -783,7 +904,11 @@ fun CalendarScreen(
                                             sunriseMinutes = state.sunriseMinutes,
                                             sunsetMinutes = state.sunsetMinutes,
                                             hourStepHours = state.timelineHourStepHours,
-                                            enableElectricAnimations = state.enableElectricAnimations
+                                            enableElectricAnimations = state.enableElectricAnimations,
+                                            onSegmentTap = {
+                                                viewModel.selectDate(day)
+                                                viewModel.selectViewMode(CalendarViewMode.BY_CIRCUIT)
+                                            }
                                         )
                                     }
                                 }

@@ -226,6 +226,7 @@ fun SettingsScreen(
                                         onSetShowProgrammingInfoDefault = viewModel::setShowProgrammingCategoryInfoByDefault,
                                         onSetWidgetCardStyle = viewModel::setWidgetCardStyle,
                                         onSetDynamicLauncherIcon = viewModel::setDynamicLauncherIconEnabled,
+                                        onSetCalendarWeekStart = viewModel::setCalendarWeekStart,
                                         onReplayOnboarding = viewModel::replayOnboarding
                                     )
                                 }

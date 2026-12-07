@@ -403,6 +403,12 @@ class SettingsViewModel(
         }
     }
 
+    fun setCalendarWeekStart(weekStart: com.example.domain.engine.CalendarWeekStart) {
+        viewModelScope.launch {
+            prefsRepo.setCalendarWeekStart(weekStart)
+        }
+    }
+
     fun setUpdateCheckIntervalHours(hours: Int) {
         val normalized = UserPreferencesRepository.normalizeUpdateCheckInterval(hours)
         viewModelScope.launch {

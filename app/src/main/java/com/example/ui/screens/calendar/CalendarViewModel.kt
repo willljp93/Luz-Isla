@@ -6,6 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.preferences.UserPreferences
 import com.example.data.preferences.UserPreferencesRepository
 import com.example.data.repository.LuzIslaRepository
+import com.example.domain.engine.CalendarWeekDefinition
+import com.example.domain.engine.CalendarWeekStart
+import com.example.domain.engine.CalendarWeekUtils
 import com.example.domain.engine.ScheduleEngine
 import com.example.domain.model.Circuit
 import com.example.domain.model.ScheduleGroup
@@ -81,6 +84,14 @@ data class CalendarUiState(
     val groupTimelines: List<GroupTimelineRow> = emptyList(),
     val fixedTimelines: List<FixedScheduleGroupRow> = emptyList(),
     val weeklyTimeline: Map<LocalDate, List<TimelineSegment>> = emptyMap(),
+    val calendarWeekStart: CalendarWeekStart = CalendarWeekStart.AUTOMATIC,
+    val weekDefinition: CalendarWeekDefinition = CalendarWeekUtils.resolveWeekDefinition(CalendarWeekStart.AUTOMATIC),
+    val weekStart: LocalDate = LocalDate.now(ScheduleEngine.HAVANA_ZONE),
+    val weekEnd: LocalDate = LocalDate.now(ScheduleEngine.HAVANA_ZONE).plusDays(6),
+    val weekNumber: Int = 1,
+    val weekYear: Int = 2026,
+    val weekRangeText: String = "",
+    val isCurrentWeek: Boolean = false,
     val hasAnyForecastOnSelectedDate: Boolean = false,
     val use24h: Boolean = false,
     val zoneId: ZoneId = ScheduleEngine.HAVANA_ZONE,
@@ -312,8 +323,17 @@ class CalendarViewModel(
                 )
             }
 
+        val weekDef = CalendarWeekUtils.resolveWeekDefinition(prefs.calendarWeekStart)
+        val weekStart = CalendarWeekUtils.startOfWeek(date, weekDef)
+        val weekEnd = CalendarWeekUtils.endOfWeek(date, weekDef)
+        val weekNumber = CalendarWeekUtils.weekNumber(date, weekDef)
+        val weekYear = CalendarWeekUtils.weekBasedYear(date, weekDef)
+        val weekRangeText = CalendarWeekUtils.formatWeekRangeEs(weekStart, weekEnd)
+        val currentWeekStart = CalendarWeekUtils.startOfWeek(today, weekDef)
+        val isCurrentWeek = weekStart == currentWeekStart
+
         val weekly = if (effectiveCode != null) {
-            ScheduleEngine.getTimelineForNextDays(effectiveCode, snapshot, date, 7, zoneId)
+            ScheduleEngine.getTimelineForNextDays(effectiveCode, snapshot, weekStart, 7, zoneId)
         } else {
             emptyMap()
         }
@@ -340,6 +360,14 @@ class CalendarViewModel(
             groupTimelines = groupRows,
             fixedTimelines = fixedRows,
             weeklyTimeline = weekly,
+            calendarWeekStart = prefs.calendarWeekStart,
+            weekDefinition = weekDef,
+            weekStart = weekStart,
+            weekEnd = weekEnd,
+            weekNumber = weekNumber,
+            weekYear = weekYear,
+            weekRangeText = weekRangeText,
+            isCurrentWeek = isCurrentWeek,
             hasAnyForecastOnSelectedDate = hasData,
             use24h = prefs.use24HourFormat,
             zoneId = zoneId,
@@ -359,9 +387,17 @@ class CalendarViewModel(
         selectedSegment.value = null
     }
 
-    fun shiftDays(delta: Long) {
-        selectedDate.value = selectedDate.value.plusDays(delta)
+    fun shiftCalendarPeriod(delta: Long) {
+        if (viewMode.value == CalendarViewMode.WEEKLY_7_DAYS) {
+            selectedDate.value = selectedDate.value.plusWeeks(delta)
+        } else {
+            selectedDate.value = selectedDate.value.plusDays(delta)
+        }
         selectedSegment.value = null
+    }
+
+    fun shiftDays(delta: Long) {
+        shiftCalendarPeriod(delta)
     }
 
     fun selectViewMode(mode: CalendarViewMode) {

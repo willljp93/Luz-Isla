@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.domain.engine.CalendarWeekStart
 import com.example.domain.model.BottomBarBehavior
 import com.example.domain.model.ThemeMode
 import com.example.domain.model.WidgetCardStyle
@@ -91,7 +92,8 @@ data class UserPreferences(
     val lastChangelogSyncEpochMillis: Long = 0L,
     val cachedLiteChangelogMarkdown: String = "",
     val lastLiteChangelogSyncEpochMillis: Long = 0L,
-    val circuitSortModeKey: String = "CODE"
+    val circuitSortModeKey: String = "CODE",
+    val calendarWeekStart: CalendarWeekStart = CalendarWeekStart.AUTOMATIC
 )
 
 class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
@@ -168,6 +170,7 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         val CACHED_LITE_CHANGELOG_MARKDOWN = stringPreferencesKey("cached_lite_changelog_markdown")
         val LAST_LITE_CHANGELOG_SYNC_MILLIS = longPreferencesKey("last_lite_changelog_sync_millis")
         val CIRCUIT_SORT_MODE = stringPreferencesKey("circuit_sort_mode")
+        val CALENDAR_WEEK_START = stringPreferencesKey("calendar_week_start")
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -200,6 +203,10 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
             versionName = prefs[Keys.ACTIVE_CONFIG_VERSION_NAME].orEmpty(),
             fallbackTimestampMillis = activeTs
         )
+        val parsedWeekStart = runCatching {
+            CalendarWeekStart.valueOf(prefs[Keys.CALENDAR_WEEK_START] ?: CalendarWeekStart.AUTOMATIC.name)
+        }.getOrDefault(CalendarWeekStart.AUTOMATIC)
+
         UserPreferences(
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
             themeMode = runCatching {
@@ -276,7 +283,8 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
             lastChangelogSyncEpochMillis = prefs[Keys.LAST_CHANGELOG_SYNC_MILLIS] ?: 0L,
             cachedLiteChangelogMarkdown = prefs[Keys.CACHED_LITE_CHANGELOG_MARKDOWN].orEmpty(),
             lastLiteChangelogSyncEpochMillis = prefs[Keys.LAST_LITE_CHANGELOG_SYNC_MILLIS] ?: 0L,
-            circuitSortModeKey = normalizeCircuitSortModeKey(prefs[Keys.CIRCUIT_SORT_MODE])
+            circuitSortModeKey = normalizeCircuitSortModeKey(prefs[Keys.CIRCUIT_SORT_MODE]),
+            calendarWeekStart = parsedWeekStart
         )
     }
 
@@ -297,6 +305,12 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setCircuitSortMode(modeKey: String) {
         dataStore.edit { prefs ->
             prefs[Keys.CIRCUIT_SORT_MODE] = normalizeCircuitSortModeKey(modeKey)
+        }
+    }
+
+    suspend fun setCalendarWeekStart(weekStart: CalendarWeekStart) {
+        dataStore.edit { prefs ->
+            prefs[Keys.CALENDAR_WEEK_START] = weekStart.name
         }
     }
 
