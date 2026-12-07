@@ -156,35 +156,7 @@ fun SettingsHubContent(
             item(key = "settings_hub_header") {
                 AdaptiveScreenHeader(
                     title = "Ajustes",
-                    subtitle = "Preferencias visuales, reloj, datos y notificaciones",
-                    trailingContent = {
-                        Surface(
-                            shape = LuzIslaExpressiveShapes.SquircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = expressiveHairlineBorder()
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
-                                IslaEmblemBadge(
-                                    state = state.primaryHomeState,
-                                    enableAnimation = false,
-                                    size = 22.dp
-                                )
-                                Text(
-                                    text = "v${AppVersionConfig.APP_VERSION_NAME}",
-                                    style = MaterialTheme.typography.labelMedium.asTabularNumeric(),
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
+                    subtitle = "Preferencias visuales, reloj, datos y notificaciones"
                 )
             }
 
