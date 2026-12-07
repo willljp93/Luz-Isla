@@ -425,7 +425,7 @@ fun CircuitDetailBottomSheet(
                 testTag = "detail_day_hours_summary"
             )
             TimelineIntervalsSummaryList(
-                segments = displayedTodaySegments,
+                segments = evaluation.todaySegments,
                 selectedSegment = selectedSegment,
                 use24h = use24h,
                 zoneId = zoneId,

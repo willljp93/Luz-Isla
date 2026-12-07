@@ -217,8 +217,8 @@ class CalendarViewModel(
             )
         }
 
-        val effectiveRangeStart = windowStart ?: date.atStartOfDay(zoneId).toInstant().toEpochMilli()
-        val effectiveRangeEnd = windowEnd ?: date.plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
+        val selectedDayStartMillis = date.atStartOfDay(zoneId).toInstant().toEpochMilli()
+        val selectedDayEndMillis = date.plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
         val activeCodeSet = activeCircuits.map { it.code.trim().uppercase() }.toSet()
 
         val groupRows = snapshot.groups
@@ -226,8 +226,8 @@ class CalendarViewModel(
                 ScheduleEngine.isGroupEffectiveInRange(
                     group = group,
                     snapshot = snapshot,
-                    rangeStartMillis = effectiveRangeStart,
-                    rangeEndMillis = effectiveRangeEnd
+                    rangeStartMillis = selectedDayStartMillis,
+                    rangeEndMillis = selectedDayEndMillis
                 )
             }
             .map { group ->
@@ -251,7 +251,8 @@ class CalendarViewModel(
         val fixedCircuitEntries = activeCircuits
             .filter { it.scheduleType == ScheduleType.FIXED }
             .map { circuit ->
-                val segs = if (windowStart != null && windowEnd != null) {
+                val fullDaySegs = daySegmentsByCode[circuit.code].orEmpty()
+                val visualSegs = if (windowStart != null && windowEnd != null) {
                     ScheduleEngine.buildTimelineForRange(
                         circuitCode = circuit.code,
                         snapshot = snapshot,
@@ -260,20 +261,23 @@ class CalendarViewModel(
                         zoneId = zoneId
                     )
                 } else {
-                    daySegmentsByCode[circuit.code].orEmpty()
+                    fullDaySegs
                 }
-                val signature = segs.joinToString("|") { "${it.startMillis}:${it.endMillis}:${it.state.name}" }
-                Triple(circuit, segs, signature)
+                Triple(circuit, fullDaySegs, visualSegs)
             }
 
         val fixedRows = fixedCircuitEntries
-            .groupBy { it.third }
+            .groupBy { entry ->
+                val fullDaySegs = entry.second
+                fullDaySegs.joinToString("|") { "${it.startMillis}:${it.endMillis}:${it.state.name}" }
+            }
             .entries
             .mapIndexed { idx, (signature, entries) ->
                 val circuits = entries.map { it.first }
-                val segs = entries.first().second
-                val serviceSegs = segs.filter { it.state == ScheduledState.SERVICE_SCHEDULED }
-                val hasUnknown = segs.any { it.state == ScheduledState.UNKNOWN }
+                val fullDaySegs = entries.first().second
+                val visualSegs = entries.first().third
+                val serviceSegs = fullDaySegs.filter { it.state == ScheduledState.SERVICE_SCHEDULED }
+                val hasUnknown = fullDaySegs.any { it.state == ScheduledState.UNKNOWN }
                 val prefixes = circuits.mapNotNull { c ->
                     val rules = snapshot.fixedRules.filter { it.circuitCode.equals(c.code, ignoreCase = true) }
                     val rawLabel = rules.firstOrNull { it.label.isNotBlank() }?.label
@@ -293,7 +297,7 @@ class CalendarViewModel(
                 val title = when {
                     timeWindowText != null && commonPrefix != null -> "$commonPrefix · $timeWindowText"
                     timeWindowText != null -> "Horario fijo · $timeWindowText"
-                    hasUnknown && serviceSegs.isEmpty() && segs.all { it.state == ScheduledState.UNKNOWN } ->
+                    hasUnknown && serviceSegs.isEmpty() && fullDaySegs.all { it.state == ScheduledState.UNKNOWN } ->
                         "Horario fijo sin programación"
                     else -> commonPrefix ?: "Sin servicio programado"
                 }
@@ -304,7 +308,7 @@ class CalendarViewModel(
                     title = title,
                     subtitle = subtitle,
                     circuits = circuits,
-                    segments = segs
+                    segments = visualSegs
                 )
             }
 
@@ -314,7 +318,7 @@ class CalendarViewModel(
             emptyMap()
         }
 
-        val hasData = circuitRows.any { row -> row.segments.any { it.state != ScheduledState.UNKNOWN } }
+        val hasData = circuitRows.any { row -> row.fullDaySegments.any { it.state != ScheduledState.UNKNOWN } }
 
         CalendarUiState(
             isLoading = false,

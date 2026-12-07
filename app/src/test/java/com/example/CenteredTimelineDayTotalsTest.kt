@@ -188,7 +188,8 @@ class CenteredTimelineDayTotalsTest {
     @Test
     fun `calendar screen uses full 24h day segments for totals when center timeline on now is enabled`() {
         val zone = ScheduleEngine.HAVANA_ZONE
-        val today = Instant.now().atZone(zone).toLocalDate()
+        val nowMillis = System.currentTimeMillis()
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
         val todayBit = dayMask(today.dayOfWeek.value)
         val otherDaysMask = 0b1111111 and todayBit.inv()
 
@@ -230,8 +231,9 @@ class CenteredTimelineDayTotalsTest {
             vmStore,
             CalendarViewModel.Factory(repository, prefsRepo)
         )[CalendarViewModel::class.java]
+        viewModel.selectDate(today)
         val loadedState = runBlocking {
-            viewModel.uiState.first { !it.isLoading && it.circuitTimelines.isNotEmpty() }
+            viewModel.uiState.first { !it.isLoading && it.circuitTimelines.isNotEmpty() && it.selectedDate == today && it.centerTimelineOnNow }
         }
         assertTrue(loadedState.centerTimelineOnNow)
         assertNotNull(loadedState.windowStartMillis)
