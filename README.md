@@ -144,7 +144,7 @@ También puedes consultar nuevas versiones desde **Ajustes → Actualizaciones y
 - Gradle Wrapper incluido en el repositorio (`Gradle 9.9.3`).
 
 ### Versionado y Package ID
-La fuente única de verdad es [`version.properties`](version.properties) con formato `YYYY.MM.DD.N` y `versionCode` compacto `YYMMDDNN` (por ejemplo, `2026.12.07.2` → `26120702`). `app/build.gradle.kts` valida calendario y rango `1..99` directamente desde `version.properties`, usa `com.aistudio.luzisla.ijvapp` como `applicationId` predeterminado de desarrollo local y acepta `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId` (`com.threeare.luzisla` en Releases oficiales).
+La fuente única de verdad es [`version.properties`](version.properties) con formato `YYYY.MM.DD.N` y `versionCode` compacto `YYMMDDNN` (por ejemplo, `2026.12.08.1` → `26120801`). `app/build.gradle.kts` valida calendario y rango `1..99` directamente desde `version.properties`, usa `com.aistudio.luzisla.ijvapp` como `applicationId` predeterminado de desarrollo local y acepta `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId` (`com.threeare.luzisla` en Releases oficiales).
 
 ### Comandos
 

@@ -199,7 +199,7 @@ La carpeta pública [`ConfCircuitos/`](../ConfCircuitos/) contiene la configurac
 
 ### Versionado único (`version.properties`)
 `version.properties` centraliza el versionado diario `YYYY.MM.DD.N`:
-- Formato compacto `versionCode = (YY * 1_000_000) + (MM * 10_000) + (DD * 100) + N` (por ejemplo `2026.12.07.2` → `26120702`).
+- Formato compacto `versionCode = (YY * 1_000_000) + (MM * 10_000) + (DD * 100) + N` (por ejemplo `2026.12.08.1` → `26120801`).
 
 `app/build.gradle.kts` lee directamente `version.properties` como fuente predeterminada (con validación estricta de fecha real de calendario `LocalDate` y `APP_VERSION_BUILD` en `1..99`, fallando si falta o es inválido) y acepta sobrescritura validada mediante `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId` (manteniendo `com.aistudio.luzisla.ijvapp` como predeterminado de desarrollo local y exigiendo `com.threeare.luzisla` en Releases oficiales).
 

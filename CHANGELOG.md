@@ -32,6 +32,27 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 
 ---
 
+## [2026.12.08.1] - 2026-12-08 (`Build 26120801`)
+
+### Resumen breve
+- Actualización a Room 2.8.5 y Serialization 1.13.0, limpieza integral del proyecto y corrección del flujo Release.
+
+### Agregado
+- **Validación ligera de PRs automáticos de `version.properties` (`validate_version_bump_pr.py`, `prepare_version_bump_pr.py`)**: excepción segura en `.github/workflows/android-ci.yml` para ramas `automation/bump-version-after-*` hacia `main` que modifiquen exclusivamente `version.properties`, omitiendo descargas de JDK/Gradle y compilaciones redundantes mientras mantiene el *check* requerido `build-and-test`, junto con documentación en `docs/RELEASE_AUTOMATION.md` y pruebas en `scripts/test_release_automation.py`.
+- **Reglas en `.gitignore`**: exclusión automática de `public/assets/aistudio/` y `__pycache__/` para mantener adjuntos temporales y cachés de Python fuera del repositorio.
+
+### Cambiado
+- **Actualización coordinada de dependencias**: consolidación completa de la familia **Room** (`room-runtime`, `room-ktx`, `room-compiler`, `room-testing`) de `2.7.0` a **`2.8.5`** (conservando el esquema `AppDatabase` v7 y sus migraciones) y actualización de **`kotlinx-serialization-json`** de `1.8.0` a **`1.13.0`**.
+- **Documentación y preparación para lanzamiento oficial**: sincronización de `version.properties`, `CHANGELOG.md`, `CHANGELOG_LITE.md`, `AppChangelogCatalog`, `README.md`, `SECURITY.md`, `PRIVACY.md` y `docs/FUNCIONES_Y_ARQUITECTURA.md` para la versión `2026.12.08.1`.
+
+### Corregido
+- **Visualización y ejecución del workflow `Release Oficial – Luz Isla` (`.github/workflows/release.yml`)**: reemplazadas las referencias directas a `secrets.*` dentro de condiciones `if:` mediante el paso `Detect GitHub App Credentials for Release Bot`, evitando errores de análisis YAML en GitHub Actions y habilitando la preparación idempotente de PR con auto-merge seguro.
+
+### Eliminado
+- **Limpieza integral de dependencias, código muerto y recursos sin uso**: eliminadas entradas comentadas y librerías no utilizadas del catálogo Gradle (CameraX, Firebase, Auth/Credentials, Coil, Retrofit, Moshi, Accompanist, ZXing y Location), duplicados transitivos (`material-icons-core`, `kotlinx-coroutines-core`), plugins `google-services` y `secrets` junto con `.env.example`, plantillas de prueba de ejemplo (`ExampleUnitTest`, `ExampleInstrumentedTest` y `androidTest`), 13 recursos XML/drawable/cadenas sin uso (`UnusedResources`), 44 importaciones huérfanas, 4 tokens de color sin uso, métodos auxiliares muertos y el flujo legado de historial completo (manteniendo `CHANGELOG_LITE.md` como única fuente dinámica).
+
+---
+
 ## [2026.12.07.2] - 2026-12-07 (`Build 26120702`)
 
 ### Resumen breve

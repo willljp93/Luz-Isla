@@ -6,7 +6,7 @@ Las correcciones de seguridad y estabilidad se publican sobre la versión oficia
 
 | Versión | Estado |
 |---|---|
-| `2026.12.06.1` y posteriores (`2026.12.07.2` actual) | Soportada |
+| `2026.12.06.1` y posteriores (`2026.12.08.1` actual) | Soportada |
 | Anteriores a `2026.12.06.1` | Sin soporte activo (actualizar al último Release) |
 
 ---
