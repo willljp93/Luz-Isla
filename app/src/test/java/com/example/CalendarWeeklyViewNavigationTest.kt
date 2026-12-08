@@ -12,11 +12,9 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.AppDatabase
-import com.example.data.local.SeedDataProvider
 import com.example.data.preferences.UserPreferencesRepository
 import com.example.data.repository.LuzIslaRepository
 import com.example.domain.engine.CalendarWeekStart
-import com.example.domain.engine.CalendarWeekUtils
 import com.example.ui.screens.calendar.CalendarScreen
 import com.example.ui.screens.calendar.CalendarViewMode
 import com.example.ui.screens.calendar.CalendarViewModel
@@ -35,8 +33,6 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test

@@ -80,9 +80,3 @@ val FavoriteGoldBgDark = Color(0xFF452C08)
 val FavoriteGoldOnBgDark = Color(0xFFFDE68A)
 val FavoriteStarGold = Color(0xFFFFC107)
 
-// Expressive accent & atmospheric aura tokens
-val TurquoiseAccent = Color(0xFF14B8A6)
-val EmeraldAuraLight = Color(0xFF34D399)
-val EmeraldAuraDark = Color(0xFF10B981)
-val SolarAmberAura = Color(0xFFF59E0B)
-

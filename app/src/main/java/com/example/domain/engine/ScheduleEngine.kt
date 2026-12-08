@@ -1,12 +1,8 @@
 package com.example.domain.engine
 
 import com.example.domain.model.Circuit
-import com.example.domain.model.CircuitRelation
 import com.example.domain.model.CircuitStatusEvaluation
-import com.example.domain.model.ExplicitForecast
-import com.example.domain.model.FixedScheduleRule
 import com.example.domain.model.IntervalKind
-import com.example.domain.model.ManualException
 import com.example.domain.model.RelationType
 import com.example.domain.model.RotationCycle
 import com.example.domain.model.RuleSource
@@ -177,16 +173,6 @@ object ScheduleEngine {
             isTechnicalOffsetZoneId(zoneId.id) -> "Huso horario $gmt"
             else -> formatZoneSummary(zoneId, atInstant)
         }
-    }
-
-    fun isSameInstantOffset(
-        first: ZoneId,
-        second: ZoneId,
-        atInstant: Instant = Instant.now()
-    ): Boolean {
-        val a = runCatching { first.rules.getOffset(atInstant).totalSeconds }.getOrNull()
-        val b = runCatching { second.rules.getOffset(atInstant).totalSeconds }.getOrNull()
-        return a != null && a == b
     }
 
     fun parseManualZoneId(raw: String): ZoneId {

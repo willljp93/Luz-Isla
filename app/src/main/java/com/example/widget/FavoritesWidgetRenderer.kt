@@ -18,7 +18,6 @@ import com.example.notifications.ScheduleNotificationManager
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
-import kotlin.math.roundToInt
 
 internal object FavoritesWidgetRenderer {
 

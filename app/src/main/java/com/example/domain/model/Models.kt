@@ -93,10 +93,7 @@ data class ScheduleGroup(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val memberCodes: List<String> = emptyList()
-) {
-    val cycleDurationMinutes: Int
-        get() = (serviceDurationMinutes + outageDurationMinutes).coerceAtLeast(1)
-}
+)
 
 @Serializable
 data class FixedScheduleRule(

@@ -624,11 +624,6 @@ class LuzIslaRepository(
         prefsRepo.markForecastUpdatedNow()
     }
 
-    suspend fun deleteExplicitForecast(forecastId: String) {
-        forecastDao.deleteById(forecastId)
-        prefsRepo.markForecastUpdatedNow()
-    }
-
     suspend fun upsertManualException(exception: ManualException) {
         exceptionDao.upsert(ManualExceptionEntity.fromDomain(exception, RecordOrigin.LOCAL))
         prefsRepo.markForecastUpdatedNow()

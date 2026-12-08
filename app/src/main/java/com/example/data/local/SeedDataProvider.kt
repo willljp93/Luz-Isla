@@ -171,8 +171,4 @@ object SeedDataProvider {
             )
         )
     }
-
-    fun initialRelations(): List<CircuitRelationEntity> = emptyList()
-
-    fun initialHistoricalTestForecasts(): List<ExplicitForecastEntity> = emptyList()
 }

@@ -15,7 +15,6 @@ import com.example.domain.model.ScheduleSnapshot
 import com.example.domain.model.ScheduleType
 import com.example.domain.model.ThemeMode
 import com.example.domain.model.WidgetCardStyle
-import com.example.widget.FavoritesSummaryWidgetProvider
 import com.example.widget.FavoritesWidgetRenderer
 import com.example.widget.PrimaryFavoriteWidgetProvider
 import com.example.widget.ResolvedWidgetSurface

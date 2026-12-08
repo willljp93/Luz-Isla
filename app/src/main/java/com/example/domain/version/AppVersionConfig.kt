@@ -91,18 +91,4 @@ object AppVersionConfig {
         }
         return formatDateBuildVersion(today, nextBuild) to nextBuild
     }
-
-    fun nextBuildLabelAfter(currentVersionName: String, forDate: LocalDate): String {
-        val parts = currentVersionName.trim().split('.')
-        val curYear = parts.getOrNull(0)?.toIntOrNull()
-        val curMonth = parts.getOrNull(1)?.toIntOrNull()
-        val curDay = parts.getOrNull(2)?.toIntOrNull()
-        val curBuild = parts.getOrNull(3)?.toIntOrNull() ?: 0
-        val nextBuild = if (curYear == forDate.year && curMonth == forDate.monthValue && curDay == forDate.dayOfMonth) {
-            curBuild + 1
-        } else {
-            1
-        }
-        return formatDateBuildVersion(forDate, nextBuild)
-    }
 }

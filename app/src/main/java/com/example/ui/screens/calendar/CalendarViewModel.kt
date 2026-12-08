@@ -3,7 +3,6 @@ package com.example.ui.screens.calendar
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.example.data.preferences.UserPreferences
 import com.example.data.preferences.UserPreferencesRepository
 import com.example.data.repository.LuzIslaRepository
 import com.example.domain.engine.CalendarWeekDefinition
@@ -420,10 +419,6 @@ class CalendarViewModel(
             selectedDate.value = selectedDate.value.plusDays(delta)
         }
         selectedSegment.value = null
-    }
-
-    fun shiftDays(delta: Long) {
-        shiftCalendarPeriod(delta)
     }
 
     fun selectViewMode(mode: CalendarViewMode) {

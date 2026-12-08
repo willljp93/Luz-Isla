@@ -15,7 +15,6 @@ import com.example.sync.HttpsSyncManager
 import com.example.sync.SyncErrorType
 import com.example.sync.SyncOutcome
 import com.example.transfer.ConfigCodec
-import com.example.transfer.LuzIslaConfigPayload
 import com.example.transfer.Sha256Status
 import com.example.ui.screens.settings.SettingsViewModel
 import androidx.lifecycle.ViewModelProvider

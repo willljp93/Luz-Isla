@@ -37,7 +37,6 @@ import com.example.sync.ShareHelper
 import com.example.sync.SolarSyncOutcome
 import com.example.sync.SunriseSunsetService
 import com.example.sync.SyncFetchResult
-import com.example.sync.SyncOutcome
 import com.example.sync.UpdateCheckResult
 import okhttp3.OkHttpClient
 import com.example.transfer.ConfigCodec

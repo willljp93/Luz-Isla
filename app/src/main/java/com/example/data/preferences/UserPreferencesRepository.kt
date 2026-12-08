@@ -88,8 +88,6 @@ data class UserPreferences(
     val widgetCircuitMap: Map<Int, String> = emptyMap(),
     val widgetCardStyle: WidgetCardStyle = WidgetCardStyle.SYSTEM,
     val widgetStyleMap: Map<Int, WidgetCardStyle> = emptyMap(),
-    val cachedChangelogMarkdown: String = "",
-    val lastChangelogSyncEpochMillis: Long = 0L,
     val cachedLiteChangelogMarkdown: String = "",
     val lastLiteChangelogSyncEpochMillis: Long = 0L,
     val circuitSortModeKey: String = "CODE",
@@ -166,8 +164,6 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         val WIDGET_CIRCUIT_MAP = stringPreferencesKey("widget_circuit_map")
         val WIDGET_CARD_STYLE = stringPreferencesKey("widget_card_style")
         val WIDGET_STYLE_MAP = stringPreferencesKey("widget_style_map")
-        val CACHED_CHANGELOG_MARKDOWN = stringPreferencesKey("cached_changelog_markdown")
-        val LAST_CHANGELOG_SYNC_MILLIS = longPreferencesKey("last_changelog_sync_millis")
         val CACHED_LITE_CHANGELOG_MARKDOWN = stringPreferencesKey("cached_lite_changelog_markdown")
         val LAST_LITE_CHANGELOG_SYNC_MILLIS = longPreferencesKey("last_lite_changelog_sync_millis")
         val CIRCUIT_SORT_MODE = stringPreferencesKey("circuit_sort_mode")
@@ -281,21 +277,12 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
             widgetCircuitMap = parsedWidgetMap,
             widgetCardStyle = parsedGlobalWidgetStyle,
             widgetStyleMap = parsedWidgetStyleMap,
-            cachedChangelogMarkdown = prefs[Keys.CACHED_CHANGELOG_MARKDOWN].orEmpty(),
-            lastChangelogSyncEpochMillis = prefs[Keys.LAST_CHANGELOG_SYNC_MILLIS] ?: 0L,
             cachedLiteChangelogMarkdown = prefs[Keys.CACHED_LITE_CHANGELOG_MARKDOWN].orEmpty(),
             lastLiteChangelogSyncEpochMillis = prefs[Keys.LAST_LITE_CHANGELOG_SYNC_MILLIS] ?: 0L,
             circuitSortModeKey = normalizeCircuitSortModeKey(prefs[Keys.CIRCUIT_SORT_MODE]),
             calendarWeekStart = parsedWeekStart,
             liteMode = prefs[Keys.LITE_MODE] ?: false
         )
-    }
-
-    suspend fun saveCachedChangelog(markdown: String, timestamp: Long = System.currentTimeMillis()) {
-        dataStore.edit { prefs ->
-            prefs[Keys.CACHED_CHANGELOG_MARKDOWN] = markdown
-            prefs[Keys.LAST_CHANGELOG_SYNC_MILLIS] = timestamp
-        }
     }
 
     suspend fun saveCachedLiteChangelog(markdown: String, timestamp: Long = System.currentTimeMillis()) {

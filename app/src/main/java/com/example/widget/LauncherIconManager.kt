@@ -24,8 +24,6 @@ object LauncherIconManager {
         appInForeground = inForeground
     }
 
-    fun isAppInForeground(): Boolean = appInForeground
-
     fun hasPendingSync(): Boolean = pendingSync != null
 
     @VisibleForTesting

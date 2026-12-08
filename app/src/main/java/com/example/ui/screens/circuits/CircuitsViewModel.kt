@@ -14,7 +14,6 @@ import com.example.domain.model.ManualException
 import com.example.domain.model.RelationType
 import com.example.domain.model.RotationCycle
 import com.example.domain.model.ScheduleGroup
-import com.example.domain.model.ScheduleSnapshot
 import com.example.domain.model.ScheduleType
 import com.example.notifications.ScheduleNotificationManager
 import com.example.widget.WidgetUpdateHelper
@@ -30,7 +29,6 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.UUID
-import java.util.concurrent.atomic.AtomicLong
 
 enum class CircuitsPrimaryTab(val label: String) {
     CIRCUIT_EDITOR("Edición"),
@@ -258,10 +256,6 @@ class CircuitsViewModel(
 
     fun setFavoritesOnly(enabled: Boolean) {
         favoritesOnly.value = enabled
-    }
-
-    fun toggleFavoritesOnly() {
-        favoritesOnly.value = !favoritesOnly.value
     }
 
     fun toggleShowInactive() {
@@ -732,11 +726,6 @@ class CircuitsViewModel(
 
         fun formatEpochDateStr(epochMillis: Long, zoneId: ZoneId = ScheduleEngine.HAVANA_ZONE): String =
             Instant.ofEpochMilli(epochMillis).atZone(zoneId).toLocalDate().toString()
-
-        fun formatEpochTime24Str(epochMillis: Long, zoneId: ZoneId = ScheduleEngine.HAVANA_ZONE): String {
-            val lt = Instant.ofEpochMilli(epochMillis).atZone(zoneId).toLocalTime()
-            return String.format("%02d:%02d", lt.hour, lt.minute)
-        }
     }
 
     class Factory(
