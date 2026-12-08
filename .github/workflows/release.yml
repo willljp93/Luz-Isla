@@ -633,9 +633,28 @@ jobs:
             release-apks/*.apk
             release-apks/*.txt
 
+      - name: Detect GitHub App Credentials for Release Bot
+        id: bot_creds
+        if: github.ref_type == 'tag' || inputs.sync_version_properties
+        env:
+          CLIENT_ID: ${{ secrets.RELEASE_BOT_CLIENT_ID }}
+          APP_ID: ${{ secrets.RELEASE_BOT_APP_ID }}
+          PRIVATE_KEY: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+        run: |
+          if [ -n "$CLIENT_ID" ] && [ -n "$PRIVATE_KEY" ]; then
+            echo "has_client=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_client=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -n "$APP_ID" ] && [ -n "$PRIVATE_KEY" ]; then
+            echo "has_appid=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_appid=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Create GitHub App Token (Client ID) for Automated PR
         id: app_token_client
-        if: (github.ref_type == 'tag' || inputs.sync_version_properties) && secrets.RELEASE_BOT_CLIENT_ID != '' && secrets.RELEASE_BOT_PRIVATE_KEY != ''
+        if: (github.ref_type == 'tag' || inputs.sync_version_properties) && steps.bot_creds.outputs.has_client == 'true'
         continue-on-error: true
         uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3.1.1
         with:
@@ -648,7 +667,7 @@ jobs:
 
       - name: Create GitHub App Token (App ID) for Automated PR
         id: app_token_appid
-        if: (github.ref_type == 'tag' || inputs.sync_version_properties) && steps.app_token_client.outputs.token == '' && secrets.RELEASE_BOT_APP_ID != '' && secrets.RELEASE_BOT_PRIVATE_KEY != ''
+        if: (github.ref_type == 'tag' || inputs.sync_version_properties) && steps.app_token_client.outputs.token == '' && steps.bot_creds.outputs.has_appid == 'true'
         continue-on-error: true
         uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3.1.1
         with:

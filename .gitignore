@@ -10,6 +10,7 @@ local.properties
 app/build/
 .build-outputs/
 .aistudio/
+public/assets/aistudio/
 captures/
 
 # IntelliJ / Android Studio IDE caches
