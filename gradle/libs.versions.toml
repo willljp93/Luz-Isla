@@ -22,7 +22,7 @@ okhttp = "4.12.0"
 datastorePreferences = "1.1.7"
 robolectric = "4.16.1"
 workRuntimeKtx = "2.10.0"
-kotlinxSerializationJson = "1.8.0"
+kotlinxSerializationJson = "1.13.0"
 desugarJdkLibs = "2.1.4"
 
 
