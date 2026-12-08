@@ -5,6 +5,7 @@ on:
     branches: [ main, master ]
     paths-ignore:
       - 'ConfCircuitos/**'
+      - 'version.properties'
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
@@ -27,20 +28,24 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Check if changes are outside ConfCircuitos
+      - name: Classify PR changes for CI execution mode
         id: changes
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            BASE_SHA="${{ github.event.pull_request.base.sha }}"
-            HEAD_SHA="${{ github.event.pull_request.head.sha }}"
-            CHANGED=$(git diff --name-only "$BASE_SHA...$HEAD_SHA" || true)
-            if [ -n "$CHANGED" ] && ! echo "$CHANGED" | grep -qvE '^ConfCircuitos/'; then
-              echo "skip_build=true" >> "$GITHUB_OUTPUT"
-              echo "Solo se modificaron archivos en ConfCircuitos/; se omite la compilación y pruebas de la app."
-              exit 0
-            fi
-          fi
-          echo "skip_build=false" >> "$GITHUB_OUTPUT"
+          python3 scripts/validate_version_bump_pr.py classify \
+            --event-name "${{ github.event_name }}" \
+            --base-ref "${{ github.event.pull_request.base.ref }}" \
+            --head-ref "${{ github.event.pull_request.head.ref }}" \
+            --base-sha "${{ github.event.pull_request.base.sha }}" \
+            --head-sha "${{ github.event.pull_request.head.sha }}"
+
+      - name: Validate Automated Version Bump
+        if: github.event_name == 'pull_request' && steps.changes.outputs.skip_reason == 'version_bump'
+        run: |
+          python3 scripts/validate_version_bump_pr.py validate \
+            --base-ref "${{ github.event.pull_request.base.ref }}" \
+            --head-ref "${{ github.event.pull_request.head.ref }}" \
+            --base-sha "${{ github.event.pull_request.base.sha }}" \
+            --head-sha "${{ github.event.pull_request.head.sha }}"
 
       - name: Check CHANGELOG_LITE synchronization
         if: steps.changes.outputs.skip_build != 'true'

@@ -633,10 +633,38 @@ jobs:
             release-apks/*.apk
             release-apks/*.txt
 
+      - name: Create GitHub App Token (Client ID) for Automated PR
+        id: app_token_client
+        if: (github.ref_type == 'tag' || inputs.sync_version_properties) && secrets.RELEASE_BOT_CLIENT_ID != '' && secrets.RELEASE_BOT_PRIVATE_KEY != ''
+        continue-on-error: true
+        uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3.1.1
+        with:
+          client-id: ${{ secrets.RELEASE_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Create GitHub App Token (App ID) for Automated PR
+        id: app_token_appid
+        if: (github.ref_type == 'tag' || inputs.sync_version_properties) && steps.app_token_client.outputs.token == '' && secrets.RELEASE_BOT_APP_ID != '' && secrets.RELEASE_BOT_PRIVATE_KEY != ''
+        continue-on-error: true
+        uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3.1.1
+        with:
+          app-id: ${{ secrets.RELEASE_BOT_APP_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Create Pull Request to Bump version.properties for Next Cycle
         if: github.ref_type == 'tag' || inputs.sync_version_properties
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.app_token_client.outputs.token || steps.app_token_appid.outputs.token || secrets.GITHUB_TOKEN }}
+          PR_AUTH_TOKEN: ${{ steps.app_token_client.outputs.token || steps.app_token_appid.outputs.token || '' }}
+          PR_TOKEN_SOURCE: ${{ (steps.app_token_client.outputs.token || steps.app_token_appid.outputs.token) != '' && 'github_app' || 'github_token' }}
           REPO_SLUG: ${{ github.repository }}
           NEXT_YEAR: ${{ needs.build-release.outputs.next_year }}
           NEXT_MONTH: ${{ needs.build-release.outputs.next_month }}
@@ -644,124 +672,4 @@ jobs:
           NEXT_BUILD: ${{ needs.build-release.outputs.next_build }}
           RELEASED_VNAME: ${{ needs.build-release.outputs.version_name }}
           RELEASE_TAG: ${{ needs.build-release.outputs.release_tag }}
-        run: |
-          python3 - <<'PY'
-          import os
-          import subprocess
-
-          def run(cmd, check=True):
-              res = subprocess.run(cmd, capture_output=True, text=True)
-              if check and res.returncode != 0:
-                  raise SystemExit(f"Command {' '.join(cmd)} failed ({res.returncode}):\n{res.stdout}\n{res.stderr}")
-              return res
-
-          def append_summary(markdown_text):
-              summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "")
-              if summary_path:
-                  with open(summary_path, "a", encoding="utf-8") as sf:
-                      sf.write(markdown_text + "\n")
-
-          next_year = int(os.environ["NEXT_YEAR"])
-          next_month = int(os.environ["NEXT_MONTH"])
-          next_day = int(os.environ["NEXT_DAY"])
-          next_build = int(os.environ["NEXT_BUILD"])
-          released_vname = os.environ["RELEASED_VNAME"]
-          release_tag = os.environ["RELEASE_TAG"]
-          repo_slug = os.environ["REPO_SLUG"]
-
-          # Always base PR on latest origin/main so main ruleset & concurrency are respected
-          run(["git", "fetch", "origin", "main"])
-          branch_name = f"automation/bump-version-after-{released_vname}"
-          run(["git", "checkout", "-B", branch_name, "origin/main"])
-
-          cur_props = {}
-          if os.path.exists("version.properties"):
-              with open("version.properties", "r", encoding="utf-8") as f:
-                  for line in f:
-                      line = line.strip()
-                      if line and not line.startswith("#") and "=" in line:
-                          k, v = line.split("=", 1)
-                          cur_props[k.strip()] = int(v.strip())
-
-          cur_tuple = (
-              cur_props.get("APP_VERSION_YEAR", 0),
-              cur_props.get("APP_VERSION_MONTH", 0),
-              cur_props.get("APP_VERSION_DAY", 0),
-              cur_props.get("APP_VERSION_BUILD", 0),
-          )
-          next_tuple = (next_year, next_month, next_day, next_build)
-
-          if cur_tuple >= next_tuple:
-              print(f"origin/main already at {cur_tuple} >= target {next_tuple}; no bump PR needed.")
-              raise SystemExit(0)
-
-          new_content = (
-              "# Fuente única de verdad para el versionado AÑO.MES.DÍA.COMPILACIÓN (YYYY.MM.DD.N)\n"
-              f"APP_VERSION_YEAR={next_year}\n"
-              f"APP_VERSION_MONTH={next_month}\n"
-              f"APP_VERSION_DAY={next_day}\n"
-              f"APP_VERSION_BUILD={next_build}\n"
-          )
-          with open("version.properties", "w", encoding="utf-8") as f:
-              f.write(new_content)
-
-          run(["git", "config", "user.name", "github-actions[bot]"])
-          run(["git", "config", "user.email", "github-actions[bot]@users.noreply.github.com"])
-          run(["git", "add", "version.properties"])
-
-          next_vname = f"{next_year}.{next_month:02d}.{next_day:02d}.{next_build}"
-          msg = f"chore: bump version.properties after release v{released_vname} to {next_vname}"
-          run(["git", "commit", "-m", msg])
-          run(["git", "push", "--force-with-lease", "origin", branch_name])
-
-          pr_title = f"chore: actualizar version.properties a {next_vname} tras {release_tag}"
-          pr_body = (
-              f"Actualiza `version.properties` al siguiente ciclo (`{next_vname}`) tras la publicación oficial de `{release_tag}`.\n\n"
-              "Este Pull Request respeta la protección de `main` y ejecuta la verificación automática de CI antes de integrarse."
-          )
-          compare_url = f"https://github.com/{repo_slug}/compare/main...{branch_name}?expand=1"
-
-          existing = run(["gh", "pr", "list", "--head", branch_name, "--state", "open", "--json", "url"], check=False)
-          if existing.returncode == 0 and existing.stdout.strip() not in ("", "[]"):
-              print(f"Open PR already exists for {branch_name}: {existing.stdout.strip()}")
-          else:
-              pr_res = run(
-                  ["gh", "pr", "create", "--base", "main", "--head", branch_name, "--title", pr_title, "--body", pr_body],
-                  check=False,
-              )
-              if pr_res.returncode == 0:
-                  pr_url = pr_res.stdout.strip()
-                  print(f"Created PR: {pr_url}")
-                  append_summary(f"### Siguiente ciclo de versión\n- PR creado automáticamente: {pr_url}")
-                  merge_res = run(["gh", "pr", "merge", branch_name, "--auto", "--squash", "--delete-branch"], check=False)
-                  if merge_res.returncode == 0:
-                      print("Auto-merge programado exitosamente para el PR.")
-                  else:
-                      print("Auto-merge no programado (puede requerir habilitar 'Allow auto-merge' en Settings del repositorio).")
-              else:
-                  err_detail = f"{pr_res.stdout}\n{pr_res.stderr}".strip()
-                  if "not permitted to create or approve pull requests" in err_detail:
-                      print(
-                          f"::warning::La rama '{branch_name}' ya fue subida con version.properties={next_vname}, "
-                          "pero GitHub Actions no tiene permiso para crear Pull Requests. "
-                          "Activa Settings -> Actions -> General -> 'Allow GitHub Actions to create and approve pull requests' "
-                          f"o abre el PR manualmente aquí: {compare_url}"
-                      )
-                      append_summary(
-                          f"### Acción opcional: actualizar `version.properties` a `{next_vname}`\n"
-                          f"El Release `{release_tag}` se publicó correctamente y la rama `{branch_name}` fue subida, "
-                          "pero el repositorio aún no permite que GitHub Actions abra Pull Requests.\n\n"
-                          f"- Abrir el PR en 1 clic: {compare_url}\n"
-                          "- Para automatizarlo en próximos releases: **Settings → Actions → General → Workflow permissions → Allow GitHub Actions to create and approve pull requests**."
-                      )
-                  else:
-                      print(
-                          f"::warning::El Release '{release_tag}' se publicó y la rama '{branch_name}' fue subida, "
-                          f"pero no se pudo crear el PR automáticamente ({err_detail}). Ábrelo manualmente aquí: {compare_url}"
-                      )
-                      append_summary(
-                          f"### Acción opcional: actualizar `version.properties` a `{next_vname}`\n"
-                          f"- Rama subida: `{branch_name}`\n"
-                          f"- Abrir PR manualmente: {compare_url}"
-                      )
-          PY
+        run: python3 scripts/prepare_version_bump_pr.py

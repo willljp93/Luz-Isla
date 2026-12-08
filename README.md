@@ -122,6 +122,7 @@ También puedes consultar nuevas versiones desde **Ajustes → Actualizaciones y
 | [Seguridad](SECURITY.md) | Reporte de vulnerabilidades y verificación criptográfica de APK oficiales. |
 | [Changelog](CHANGELOG.md) | Historial completo de cambios del proyecto. |
 | [Changelog Lite](CHANGELOG_LITE.md) | Historial resumido sincronizado automáticamente para lectura dentro de la app. |
+| [Automatización de Releases](docs/RELEASE_AUTOMATION.md) | Validación ligera de `version.properties`, idempotencia de PR, auto-merge y configuración de GitHub App. |
 | [Configuración comunitaria](ConfCircuitos/luz_isla_config.json) | JSON de configuración utilizado como fuente predeterminada de sincronización. |
 | [Todas las versiones](https://github.com/willljp93/Luz-Isla/releases) | APK, checksums y notas de cada publicación. |
 
@@ -171,7 +172,7 @@ Generar APK separados por arquitectura (por ejemplo con ID de paquete oficial):
 ./gradlew :app:assembleRelease -PenableAbiSplits=true -PoverrideApplicationId=com.threeare.luzisla
 ```
 
-El repositorio incluye dos workflows en GitHub Actions: **Android CI** (`.github/workflows/android-ci.yml`), automático en cada cambio fuera de `ConfCircuitos/**` para validar `CHANGELOG_LITE.md`, pruebas, lint y APK sin publicar versiones, y **Release Oficial** (`.github/workflows/release.yml`), manual mediante *Run workflow* (o etiquetas `v*`) para compilar los APK Release firmados, verificar su firma criptográfica y metadatos, publicar los instaladores en GitHub Releases (extrayendo las notas completas sin `### Resumen breve`) y abrir un Pull Request para actualizar `version.properties`.
+El repositorio incluye dos workflows en GitHub Actions: **Android CI** (`.github/workflows/android-ci.yml`), automático en cada `push` fuera de `ConfCircuitos/**` y `version.properties` y en cada `pull_request` (con validación ligera para PRs automáticos exclusivos de `version.properties` y compilación completa para cambios de código), y **Release Oficial** (`.github/workflows/release.yml`), manual mediante *Run workflow* (o etiquetas `v*`) para compilar los APK Release firmados, verificar su firma criptográfica y metadatos, publicar los instaladores en GitHub Releases y preparar de forma idempotente el PR con auto-merge seguro para actualizar `version.properties`. Ver [Automatización de Releases](docs/RELEASE_AUTOMATION.md).
 
 ## Reportar problemas o sugerir mejoras
 
