@@ -1,6 +1,7 @@
 package com.example.domain.engine
 
 import com.example.domain.model.Circuit
+import com.example.domain.model.CircuitRelation
 import com.example.domain.model.CircuitStatusEvaluation
 import com.example.domain.model.IntervalKind
 import com.example.domain.model.RelationType
@@ -19,7 +20,9 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Arrays
 import java.util.Locale
+import java.util.PriorityQueue
 import kotlin.math.abs
 
 object ScheduleEngine {
@@ -27,7 +30,15 @@ object ScheduleEngine {
     val HAVANA_ZONE: ZoneId = ZoneId.of("America/Havana")
     const val MILLIS_PER_MINUTE = 60_000L
     private const val MINUTES_PER_DAY = 1440
+    private const val LOOKBACK_DAYS = 7L
     private const val LOOKAHEAD_DAYS = 14L
+
+    private const val PRIORITY_MANUAL_EXCEPTION = 1
+    private const val PRIORITY_EXPLICIT_FORECAST = 2
+    private const val PRIORITY_SYNCHRONIZED_RELATION = 3
+    private const val PRIORITY_FIXED_SERVICE = 3
+    private const val PRIORITY_ROTATING_GROUP = 3
+    private const val PRIORITY_FIXED_OUTAGE_BASE = 4
 
     private val GMT_OFFSET_REGEX = Regex("^(?:GMT|UTC)?\\s*([+-]?\\d{1,2})(?::(\\d{2}))?$", RegexOption.IGNORE_CASE)
 
@@ -251,11 +262,12 @@ object ScheduleEngine {
         val todayStart = today.atStartOfDay(zoneId).toInstant().toEpochMilli()
         val todayEnd = today.plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
 
+        val lookbackStart = today.minusDays(LOOKBACK_DAYS).atStartOfDay(zoneId).toInstant().toEpochMilli()
         val lookaheadEnd = today.plusDays(LOOKAHEAD_DAYS).atStartOfDay(zoneId).toInstant().toEpochMilli()
         val fullTimeline = buildTimelineForRange(
             circuitCode = circuit.code,
             snapshot = snapshot,
-            rangeStartMillis = todayStart,
+            rangeStartMillis = lookbackStart,
             rangeEndMillis = lookaheadEnd,
             visitedCircuits = emptySet(),
             zoneId = zoneId
@@ -288,7 +300,7 @@ object ScheduleEngine {
             following?.startMillis ?: cur.endMillis.takeIf { it < lookaheadEnd }
         }
 
-        val group = resolveEffectiveGroupAt(circuit, snapshot, nowMillis)
+        val group = resolveEffectiveGroupAt(circuit, snapshot, nowMillis, zoneId)
         val relations = snapshot.relations.filter {
             it.sourceCircuitCode.equals(circuit.code, ignoreCase = true) ||
                 it.targetCircuitCode.equals(circuit.code, ignoreCase = true)
@@ -441,7 +453,7 @@ object ScheduleEngine {
                             label = if (ex.hasService) "Excepción: Con servicio" else "Excepción: Sin servicio",
                             notes = ex.reason,
                             isHistoricalTest = false,
-                            priority = 1
+                            priority = PRIORITY_MANUAL_EXCEPTION
                         )
                     }
                     cursor = cursor.plusDays(1)
@@ -465,18 +477,24 @@ object ScheduleEngine {
                             label = if (isService) "Programado: Con servicio" else "Programado: Sin servicio",
                             notes = fc.notes,
                             isHistoricalTest = fc.isHistoricalTest,
-                            priority = 2
+                            priority = PRIORITY_EXPLICIT_FORECAST
                         )
                     }
                 }
             }
 
         // Priority 3: Synchronized Relation overrides rotating group / fixed rule when enabled
-        val syncRelation = snapshot.relations.firstOrNull {
-            it.sourceCircuitCode.equals(circuit.code, ignoreCase = true) &&
-                it.syncRuleEnabled &&
-                it.relationType != RelationType.INFORMATIVA
-        }
+        val syncRelation = snapshot.relations
+            .filter {
+                it.sourceCircuitCode.equals(circuit.code, ignoreCase = true) &&
+                    it.syncRuleEnabled &&
+                    it.relationType != RelationType.INFORMATIVA
+            }
+            .minWithOrNull(
+                compareBy<CircuitRelation> { relationSyncPrecedence(it.relationType) }
+                    .thenBy { it.targetCircuitCode.trim().uppercase() }
+                    .thenBy { it.id }
+            )
         if (syncRelation != null) {
             val targetSegments = buildTimelineForRange(
                 circuitCode = syncRelation.targetCircuitCode,
@@ -503,7 +521,7 @@ object ScheduleEngine {
                         label = relationLabel,
                         notes = syncRelation.notes.ifBlank { relationLabel },
                         isHistoricalTest = seg.isHistoricalTest,
-                        priority = 3
+                        priority = PRIORITY_SYNCHRONIZED_RELATION
                     )
                 }
             }
@@ -535,7 +553,7 @@ object ScheduleEngine {
                                         label = "Horario fijo: Fuera de servicio",
                                         notes = "",
                                         isHistoricalTest = false,
-                                        priority = 4
+                                        priority = PRIORITY_FIXED_OUTAGE_BASE
                                     )
                                 }
                                 matchingRules.forEach { rule ->
@@ -549,7 +567,7 @@ object ScheduleEngine {
                                             label = rule.label.ifBlank { "Horario fijo" },
                                             notes = rule.label,
                                             isHistoricalTest = false,
-                                            priority = 3
+                                            priority = PRIORITY_FIXED_SERVICE
                                         )
                                     }
                                 }
@@ -563,17 +581,31 @@ object ScheduleEngine {
                     val rotatingCandidates = resolveCandidateRotatingGroups(circuit, snapshot)
                     if (rotatingCandidates.isNotEmpty()) {
                         val splitPoints = sortedSetOf(rangeStartMillis, rangeEndMillis)
-                        rotatingCandidates
-                            .mapNotNull { it.cycle?.referenceEpochMillis }
+                        val cycleCandidates = rotatingCandidates.mapNotNull { it.cycle }
+                        cycleCandidates
+                            .map { it.referenceEpochMillis }
                             .filter { it in (rangeStartMillis + 1L) until rangeEndMillis }
                             .forEach { splitPoints += it }
+                        cycleCandidates
+                            .minWithOrNull(compareBy<RotationCycle> { it.referenceEpochMillis }.thenBy { it.id })
+                            ?.let { earliest ->
+                                val earliestDayStart = Instant.ofEpochMilli(earliest.referenceEpochMillis)
+                                    .atZone(zoneId)
+                                    .toLocalDate()
+                                    .atStartOfDay(zoneId)
+                                    .toInstant()
+                                    .toEpochMilli()
+                                if (earliestDayStart in (rangeStartMillis + 1L) until rangeEndMillis) {
+                                    splitPoints += earliestDayStart
+                                }
+                            }
 
                         val orderedPoints = splitPoints.toList()
                         for (i in 0 until orderedPoints.size - 1) {
                             val subStart = orderedPoints[i]
                             val subEnd = orderedPoints[i + 1]
                             if (subEnd <= subStart) continue
-                            val group = selectEffectiveRotatingGroupAt(rotatingCandidates, subStart) ?: continue
+                            val group = selectEffectiveRotatingGroupAt(rotatingCandidates, subStart, zoneId) ?: continue
                             candidates += generateRotatingCandidates(group, subStart, subEnd)
                         }
                     }
@@ -619,7 +651,8 @@ object ScheduleEngine {
 
     fun selectEffectiveRotatingGroupAt(
         candidates: List<RotatingGroupCandidate>,
-        atMillis: Long
+        atMillis: Long,
+        zoneId: ZoneId = HAVANA_ZONE
     ): ScheduleGroup? {
         if (candidates.isEmpty()) return null
         val cycleCandidates = candidates.filter { it.cycle != null }
@@ -627,21 +660,28 @@ object ScheduleEngine {
             // Option B: Among active cycles containing this circuit, pick the started cycle
             // with the most recent referenceEpochMillis at `atMillis`.
             val started = cycleCandidates.filter { it.cycle!!.referenceEpochMillis <= atMillis }
-            val chosen = if (started.isNotEmpty()) {
-                started.maxWithOrNull(
+            if (started.isNotEmpty()) {
+                return started.maxWithOrNull(
                     compareBy<RotatingGroupCandidate> { it.cycle!!.referenceEpochMillis }
                         .thenBy { it.cycle!!.id }
                         .thenBy { it.group.id }
-                )
-            } else {
-                // Before all active cycles' reference timestamps, fall back to earliest cycle.
-                cycleCandidates.minWithOrNull(
-                    compareBy<RotatingGroupCandidate> { it.cycle!!.referenceEpochMillis }
-                        .thenBy { it.cycle!!.id }
-                        .thenBy { it.group.id }
-                )
+                )?.group
             }
-            return chosen?.group
+            // If no cycle has reached its exact timestamp yet, align with resolveGoverningActiveCycleForDay:
+            // activate the earliest cycle starting at 00:00 of its activation calendar day; dates before
+            // that activation day remain UNKNOWN.
+            val earliest = cycleCandidates.minWithOrNull(
+                compareBy<RotatingGroupCandidate> { it.cycle!!.referenceEpochMillis }
+                    .thenBy { it.cycle!!.id }
+                    .thenBy { it.group.id }
+            ) ?: return null
+            val earliestDayStart = Instant.ofEpochMilli(earliest.cycle!!.referenceEpochMillis)
+                .atZone(zoneId)
+                .toLocalDate()
+                .atStartOfDay(zoneId)
+                .toInstant()
+                .toEpochMilli()
+            return if (atMillis >= earliestDayStart) earliest.group else null
         }
         return candidates.firstOrNull()?.group
     }
@@ -649,11 +689,13 @@ object ScheduleEngine {
     fun resolveEffectiveGroupAt(
         circuit: Circuit,
         snapshot: ScheduleSnapshot,
-        atMillis: Long
+        atMillis: Long,
+        zoneId: ZoneId = HAVANA_ZONE
     ): ScheduleGroup? {
         val activeChoice = selectEffectiveRotatingGroupAt(
             candidates = resolveCandidateRotatingGroups(circuit, snapshot),
-            atMillis = atMillis
+            atMillis = atMillis,
+            zoneId = zoneId
         )
         if (activeChoice != null) return activeChoice
         return circuit.groupId?.let { gid -> snapshot.groups.firstOrNull { it.id == gid } }
@@ -664,7 +706,8 @@ object ScheduleEngine {
         group: ScheduleGroup,
         snapshot: ScheduleSnapshot,
         rangeStartMillis: Long,
-        rangeEndMillis: Long
+        rangeEndMillis: Long,
+        zoneId: ZoneId = HAVANA_ZONE
     ): Boolean {
         if (!group.isActive) return false
         val parentCycles = snapshot.parentCyclesForGroup(group.id)
@@ -692,11 +735,22 @@ object ScheduleEngine {
             return memberCodes.any { code ->
                 val circuit = activeCircuits.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: return@any false
                 val cands = resolveCandidateRotatingGroups(circuit, snapshot)
-                checkPoints.any { t -> selectEffectiveRotatingGroupAt(cands, t)?.id == group.id }
+                checkPoints.any { t -> selectEffectiveRotatingGroupAt(cands, t, zoneId)?.id == group.id }
             }
         }
 
         val allActiveCycles = snapshot.cycles.filter { it.isActive }
+        val earliestCycle = allActiveCycles.minWithOrNull(
+            compareBy<RotationCycle> { it.referenceEpochMillis }.thenBy { it.id }
+        )
+        val earliestDayStart = earliestCycle?.let {
+            Instant.ofEpochMilli(it.referenceEpochMillis)
+                .atZone(zoneId)
+                .toLocalDate()
+                .atStartOfDay(zoneId)
+                .toInstant()
+                .toEpochMilli()
+        }
         return activeParentCycles.any { cyc ->
             checkPoints.any { t ->
                 val started = allActiveCycles.filter { it.referenceEpochMillis <= t }
@@ -704,10 +758,10 @@ object ScheduleEngine {
                     started.maxWithOrNull(
                         compareBy<RotationCycle> { it.referenceEpochMillis }.thenBy { it.id }
                     )
+                } else if (earliestCycle != null && earliestDayStart != null && t >= earliestDayStart) {
+                    earliestCycle
                 } else {
-                    allActiveCycles.minWithOrNull(
-                        compareBy<RotationCycle> { it.referenceEpochMillis }.thenBy { it.id }
-                    )
+                    null
                 }
                 effective?.id == cyc.id
             }
@@ -770,9 +824,32 @@ object ScheduleEngine {
             .map { it to null }
     }
 
+    private fun relationSyncPrecedence(type: RelationType): Int = when (type) {
+        RelationType.DEPENDIENTE -> 0
+        RelationType.HORARIO_INVERSO -> 1
+        RelationType.MISMO_HORARIO -> 2
+        RelationType.PERSONALIZADA -> 3
+        RelationType.INFORMATIVA -> 4
+    }
+
+    /**
+     * Equal-priority tie-breaker: favors OUTAGE_SCHEDULED over SERVICE_SCHEDULED for user safety,
+     * and confirmed states over UNKNOWN.
+     */
+    private fun statePrecedenceRank(state: ScheduledState): Int = when (state) {
+        ScheduledState.OUTAGE_SCHEDULED -> 0
+        ScheduledState.SERVICE_SCHEDULED -> 1
+        ScheduledState.UNKNOWN -> 2
+    }
+
     private fun mapRelationState(targetState: ScheduledState, type: RelationType): ScheduledState {
         return when (type) {
-            RelationType.MISMO_HORARIO, RelationType.DEPENDIENTE, RelationType.PERSONALIZADA -> targetState
+            RelationType.MISMO_HORARIO, RelationType.PERSONALIZADA -> targetState
+            RelationType.DEPENDIENTE -> if (targetState == ScheduledState.SERVICE_SCHEDULED) {
+                ScheduledState.SERVICE_SCHEDULED
+            } else {
+                ScheduledState.OUTAGE_SCHEDULED
+            }
             RelationType.HORARIO_INVERSO -> when (targetState) {
                 ScheduledState.SERVICE_SCHEDULED -> ScheduledState.OUTAGE_SCHEDULED
                 ScheduledState.OUTAGE_SCHEDULED -> ScheduledState.SERVICE_SCHEDULED
@@ -815,7 +892,7 @@ object ScheduleEngine {
                     label = "${group.name} (Con servicio)",
                     notes = group.description,
                     isHistoricalTest = false,
-                    priority = 3
+                    priority = PRIORITY_ROTATING_GROUP
                 )
             }
             if (cycleEnd > rangeStartMillis && serviceEnd < rangeEndMillis) {
@@ -827,7 +904,7 @@ object ScheduleEngine {
                     label = "${group.name} (Sin servicio)",
                     notes = group.description,
                     isHistoricalTest = false,
-                    priority = 3
+                    priority = PRIORITY_ROTATING_GROUP
                 )
             }
             idx++
@@ -835,28 +912,87 @@ object ScheduleEngine {
         return result
     }
 
+    private class IndexedCandidate(
+        val startMillis: Long,
+        val endMillis: Long,
+        val orderIndex: Int,
+        val candidate: CandidateInterval
+    )
+
     private fun resolveCandidatesToSegments(
         candidates: List<CandidateInterval>,
         rangeStartMillis: Long,
         rangeEndMillis: Long
     ): List<TimelineSegment> {
-        val points = sortedSetOf(rangeStartMillis, rangeEndMillis)
-        candidates.forEach {
-            if (it.startMillis in rangeStartMillis..rangeEndMillis) points += it.startMillis
-            if (it.endMillis in rangeStartMillis..rangeEndMillis) points += it.endMillis
+        if (rangeEndMillis <= rangeStartMillis) return emptyList()
+
+        val bounded = ArrayList<IndexedCandidate>(candidates.size)
+        for (i in candidates.indices) {
+            val c = candidates[i]
+            val s = maxOf(c.startMillis, rangeStartMillis)
+            val e = minOf(c.endMillis, rangeEndMillis)
+            if (e > s) {
+                bounded += IndexedCandidate(startMillis = s, endMillis = e, orderIndex = i, candidate = c)
+            }
+        }
+        if (bounded.isEmpty()) {
+            return listOf(
+                TimelineSegment(
+                    startMillis = rangeStartMillis,
+                    endMillis = rangeEndMillis,
+                    state = ScheduledState.UNKNOWN,
+                    source = RuleSource.NONE
+                )
+            )
         }
 
-        val sortedPoints = points.toList()
-        val rawSegments = mutableListOf<TimelineSegment>()
-        for (i in 0 until sortedPoints.size - 1) {
-            val segStart = sortedPoints[i]
-            val segEnd = sortedPoints[i + 1]
+        val rawPoints = LongArray(bounded.size * 2 + 2)
+        var pointCount = 0
+        rawPoints[pointCount++] = rangeStartMillis
+        rawPoints[pointCount++] = rangeEndMillis
+        for (item in bounded) {
+            rawPoints[pointCount++] = item.startMillis
+            rawPoints[pointCount++] = item.endMillis
+        }
+        Arrays.sort(rawPoints, 0, pointCount)
+        var uniqueCount = 0
+        for (i in 0 until pointCount) {
+            if (uniqueCount == 0 || rawPoints[i] != rawPoints[uniqueCount - 1]) {
+                rawPoints[uniqueCount++] = rawPoints[i]
+            }
+        }
+
+        val byStart = bounded.sortedWith(compareBy<IndexedCandidate> { it.startMillis }.thenBy { it.orderIndex })
+        val activeQueue = PriorityQueue<IndexedCandidate>(
+            compareBy<IndexedCandidate> { it.candidate.priority }
+                .thenBy { statePrecedenceRank(it.candidate.state) }
+                .thenBy { it.orderIndex }
+        )
+
+        val rawSegments = ArrayList<TimelineSegment>(uniqueCount - 1)
+        var cursor = 0
+        for (i in 0 until uniqueCount - 1) {
+            val segStart = rawPoints[i]
+            val segEnd = rawPoints[i + 1]
             if (segEnd <= segStart) continue
 
-            val active = candidates
-                .filter { segStart >= it.startMillis && segEnd <= it.endMillis }
-                .minWithOrNull(compareBy<CandidateInterval> { it.priority }.thenBy { it.state.ordinal })
+            while (cursor < byStart.size && byStart[cursor].startMillis <= segStart) {
+                val item = byStart[cursor]
+                if (item.endMillis > segStart) {
+                    activeQueue.add(item)
+                }
+                cursor++
+            }
+            while (true) {
+                val top = activeQueue.peek() ?: break
+                if (top.endMillis <= segStart) {
+                    activeQueue.poll()
+                } else {
+                    break
+                }
+            }
 
+            val active = activeQueue.peek()?.candidate
             val segment = if (active != null) {
                 TimelineSegment(
                     startMillis = segStart,

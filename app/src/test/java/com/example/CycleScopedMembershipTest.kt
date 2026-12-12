@@ -3,8 +3,10 @@ package com.example
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -13,6 +15,8 @@ import com.example.data.preferences.UserPreferencesRepository
 import com.example.data.repository.LuzIslaRepository
 import com.example.domain.engine.ScheduleEngine
 import com.example.domain.model.Circuit
+import com.example.domain.model.CircuitRelation
+import com.example.domain.model.RelationType
 import com.example.domain.model.RotationCycle
 import com.example.domain.model.RuleSource
 import com.example.domain.model.ScheduleGroup
@@ -20,6 +24,7 @@ import com.example.domain.model.ScheduleSnapshot
 import com.example.domain.model.ScheduleType
 import com.example.domain.model.ScheduledState
 import com.example.ui.screens.circuits.GroupMembersPickerDialog
+import com.example.ui.screens.circuits.RelationEditorDialog
 import com.example.ui.theme.LuzIslaTheme
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -396,5 +401,147 @@ class CycleScopedMembershipTest {
         composeRule.waitForIdle()
 
         assertEquals(setOf("A210"), confirmed)
+    }
+
+    @Test
+    fun `issue 25 - dates before earliest active cycle evaluate to UNKNOWN consistently across engine and cycle views`() {
+        val nov21 = LocalDate.of(2026, 11, 21)
+        val nov22 = LocalDate.of(2026, 11, 22)
+        val nov23 = LocalDate.of(2026, 11, 23)
+        val ref1 = epochAt(nov22, 12, 0)
+        val ref2 = epochAt(LocalDate.of(2026, 12, 4), 8, 0)
+
+        val circuit = Circuit(code = "A210", groupId = "g1", scheduleType = ScheduleType.ROTATING)
+        val g1 = ScheduleGroup(
+            id = "g1",
+            name = "G1",
+            serviceDurationMinutes = 240,
+            outageDurationMinutes = 720,
+            referenceEpochMillis = ref1,
+            phaseOffsetMinutes = 0,
+            isActive = true,
+            memberCodes = listOf("A210")
+        )
+        val g2 = ScheduleGroup(
+            id = "g2",
+            name = "G2",
+            serviceDurationMinutes = 180,
+            outageDurationMinutes = 720,
+            referenceEpochMillis = ref2,
+            phaseOffsetMinutes = 0,
+            isActive = true,
+            memberCodes = listOf("A210")
+        )
+        val cyc1 = RotationCycle(
+            id = "cyc1",
+            name = "Ciclo 1",
+            serviceDurationMinutes = 240,
+            outageDurationMinutes = 720,
+            referenceEpochMillis = ref1,
+            orderedGroupIds = listOf("g1"),
+            isActive = true
+        )
+        val cyc2 = RotationCycle(
+            id = "cyc2",
+            name = "Ciclo 2",
+            serviceDurationMinutes = 180,
+            outageDurationMinutes = 720,
+            referenceEpochMillis = ref2,
+            orderedGroupIds = listOf("g2"),
+            isActive = true
+        )
+        val snapshot = ScheduleSnapshot(
+            circuits = listOf(circuit),
+            groups = listOf(g1, g2),
+            fixedRules = emptyList(),
+            explicitForecasts = emptyList(),
+            manualExceptions = emptyList(),
+            relations = emptyList(),
+            cycles = listOf(cyc1, cyc2)
+        )
+
+        val candidates = ScheduleEngine.resolveCandidateRotatingGroups(circuit, snapshot)
+        // Before earliest cycle's activation day -> no rotating group active, timeline is UNKNOWN
+        assertEquals(null, ScheduleEngine.selectEffectiveRotatingGroupAt(candidates, epochAt(nov21, 18, 0)))
+        assertFalse(ScheduleEngine.isGroupEffectiveInRange(g1, snapshot, epochAt(nov21, 0, 0), epochAt(nov22, 0, 0)))
+        assertEquals(null, ScheduleEngine.resolveGoverningActiveCycleForDay(snapshot, nov21, zone))
+        assertTrue(ScheduleEngine.resolveEffectiveGroupsForDay(snapshot, nov21, zone).isEmpty())
+
+        val evalNov21 = ScheduleEngine.evaluateCircuit(circuit, snapshot, Instant.ofEpochMilli(epochAt(nov21, 18, 0)), zone)
+        assertEquals(ScheduledState.UNKNOWN, evalNov21.state)
+        assertEquals(RuleSource.NONE, evalNov21.ruleSource)
+
+        // On activation day Nov 22, modular schedule matches resolveGoverningActiveCycleForDay:
+        // 00:00..12:00 OUTAGE, 12:00..16:00 SERVICE, 16:00..24:00 OUTAGE
+        val nov22Segments = ScheduleEngine.getTimelineForDay("A210", snapshot, nov22, zone)
+        assertEquals(3, nov22Segments.size)
+        assertEquals(ScheduledState.OUTAGE_SCHEDULED, nov22Segments[0].state)
+        assertEquals(epochAt(nov22, 12, 0), nov22Segments[0].endMillis)
+        assertEquals(ScheduledState.SERVICE_SCHEDULED, nov22Segments[1].state)
+        assertEquals(epochAt(nov22, 16, 0), nov22Segments[1].endMillis)
+        assertEquals(ScheduledState.OUTAGE_SCHEDULED, nov22Segments[2].state)
+        assertEquals(epochAt(nov23, 0, 0), nov22Segments[2].endMillis)
+        assertTrue(ScheduleEngine.isGroupEffectiveInRange(g1, snapshot, epochAt(nov22, 0, 0), epochAt(nov23, 0, 0)))
+    }
+
+    @Test
+    fun `issue 26 - saving a second synchronized relation disables previous active sync and dialog warns user`() = runTest {
+        val (db, repo) = createInMemoryRepository()
+        try {
+            val a210 = Circuit(code = "A210", customName = "Camilo")
+            val a060 = Circuit(code = "A060", customName = "Nueva Gerona")
+            val a080 = Circuit(code = "A080", customName = "Chacón")
+            repo.upsertCircuit(a210)
+            repo.upsertCircuit(a060)
+            repo.upsertCircuit(a080)
+
+            val firstSync = CircuitRelation(
+                id = "rel_1",
+                sourceCircuitCode = "A210",
+                targetCircuitCode = "A060",
+                relationType = RelationType.MISMO_HORARIO,
+                syncRuleEnabled = true
+            )
+            val infoRel = CircuitRelation(
+                id = "rel_info",
+                sourceCircuitCode = "A210",
+                targetCircuitCode = "A080",
+                relationType = RelationType.INFORMATIVA,
+                syncRuleEnabled = false
+            )
+            repo.upsertRelation(firstSync)
+            repo.upsertRelation(infoRel)
+
+            // Saving another active synchronized relation for A210 automatically turns off sync on rel_1
+            val secondSync = CircuitRelation(
+                id = "rel_2",
+                sourceCircuitCode = "A210",
+                targetCircuitCode = "A080",
+                relationType = RelationType.DEPENDIENTE,
+                syncRuleEnabled = true
+            )
+            repo.upsertRelation(secondSync)
+
+            val stored = repo.getCurrentSnapshot().relations.associateBy { it.id }
+            assertFalse(stored.getValue("rel_1").syncRuleEnabled)
+            assertTrue(stored.getValue("rel_2").syncRuleEnabled)
+            assertFalse(stored.getValue("rel_info").syncRuleEnabled)
+
+            composeRule.setContent {
+                LuzIslaTheme {
+                    RelationEditorDialog(
+                        circuits = listOf(a210, a060, a080),
+                        existing = null,
+                        existingRelations = listOf(stored.getValue("rel_2"), stored.getValue("rel_info")),
+                        onDismiss = {},
+                        onSave = { _, _, _, _, _, _ -> }
+                    )
+                }
+            }
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("relation_sync_conflict_warning").performScrollTo().assertIsDisplayed()
+        } finally {
+            db.close()
+        }
     }
 }

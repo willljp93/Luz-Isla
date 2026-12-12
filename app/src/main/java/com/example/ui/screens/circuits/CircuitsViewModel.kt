@@ -139,9 +139,10 @@ class CircuitsViewModel(
             grp.id to snapshot.membersOfGroup(grp.id).toSet()
         }
         val activeCycles = snapshot.cycles.filter { it.isActive }
-        val governingCycleIdNow = (activeCycles.filter { it.referenceEpochMillis <= nowMillis }
+        val governingCycleIdNow = activeCycles
+            .filter { it.referenceEpochMillis <= nowMillis }
             .maxWithOrNull(compareBy<RotationCycle> { it.referenceEpochMillis }.thenBy { it.id })
-            ?: activeCycles.minWithOrNull(compareBy<RotationCycle> { it.referenceEpochMillis }.thenBy { it.id }))?.id
+            ?.id
 
         val persistedMode = CircuitSortMode.fromKey(prefs.circuitSortModeKey)
         val activeSortMode = controls.pendingSortMode ?: persistedMode
@@ -601,6 +602,19 @@ class CircuitsViewModel(
             statusMessage.value = "Selecciona dos circuitos distintos para la relación."
             return
         }
+        val effectiveSync = syncEnabled && type != RelationType.INFORMATIVA
+        val replacedTargets = if (effectiveSync) {
+            uiState.value.relations
+                .filter {
+                    it.id != id &&
+                        it.sourceCircuitCode.equals(src, ignoreCase = true) &&
+                        it.syncRuleEnabled &&
+                        it.relationType != RelationType.INFORMATIVA
+                }
+                .map { it.targetCircuitCode }
+        } else {
+            emptyList()
+        }
         viewModelScope.launch {
             repository.upsertRelation(
                 CircuitRelation(
@@ -608,12 +622,16 @@ class CircuitsViewModel(
                     sourceCircuitCode = src,
                     targetCircuitCode = tgt,
                     relationType = type,
-                    syncRuleEnabled = syncEnabled,
+                    syncRuleEnabled = effectiveSync,
                     notes = notes.trim()
                 )
             )
             refreshSystemHooks()
-            statusMessage.value = "Relación $src → $tgt guardada."
+            statusMessage.value = if (replacedTargets.isNotEmpty()) {
+                "Relación $src → $tgt guardada. Se desactivó la sincronización previa con ${replacedTargets.joinToString(", ")}."
+            } else {
+                "Relación $src → $tgt guardada."
+            }
         }
     }
 

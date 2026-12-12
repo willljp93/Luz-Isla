@@ -32,23 +32,23 @@ app/src/main/java/com/example/
 
 ## 2. Motor de cálculo (`ScheduleEngine`)
 
-`ScheduleEngine` evalúa cualquier instante o ventana temporal trabajando en la zona horaria activa del usuario (por defecto `America/Havana`) mediante intervalos semiabiertos **`[inicioMillis, finMillis)`**.
+`ScheduleEngine` evalúa cualquier instante o ventana temporal trabajando en la zona horaria activa del usuario (por defecto `America/Havana`) mediante intervalos semiabiertos **`[inicioMillis, finMillis)`**. Para preservar la hora real de inicio de bloques que cruzan la medianoche desde días anteriores sin recortar `currentIntervalStartMillis` a las `00:00`, `evaluateCircuit(...)` construye la línea de tiempo con una ventana de retrospectiva de **7 días** (`LOOKBACK_DAYS = 7`) y **14 días** hacia adelante (`LOOKAHEAD_DAYS = 14`), manteniendo `todaySegments` estrictamente acotado al día actual.
 
 ### Jerarquía estricta de precedencia
 
-Para determinar el estado de un circuito en un instante dado, el motor aplica el siguiente orden de prioridad de mayor a menor:
+Para determinar el estado de un circuito en un instante dado, el motor aplica el siguiente orden de prioridad de mayor a menor y resuelve los intervalos mediante un algoritmo *sweep-line* con cola de prioridad en complejidad **`O(K log K)`** (con desempate conservador para la seguridad del usuario cuando dos candidatos tienen idéntica prioridad: **`OUTAGE_SCHEDULED` > `SERVICE_SCHEDULED` > `UNKNOWN`**):
 
-1. **Excepciones manuales (`ManualException`)**: soporta excepciones de 1 día o rangos continuos (`dateEpochDay` .. `endDateEpochDay`) con cruce de medianoche opcional.
-2. **Horarios por fecha (`ExplicitForecast`)**: bloques asignados explícitamente a una fecha y lista de circuitos (`SERVICE` u `OUTAGE`).
-3. **Relaciones sincronizadas (`CircuitRelation` con `syncRuleEnabled = true`)**:
-   - `MISMO_HORARIO`: replica los segmentos del circuito referencia.
-   - `HORARIO_INVERSO`: invierte `SERVICE` ↔ `OUTAGE` respecto al circuito referencia.
-   - `DEPENDIENTE`: habilita `SERVICE` únicamente durante los bloques con servicio del circuito referencia.
+1. **Excepciones manuales (`ManualException`, prioridad 1)**: soporta excepciones de 1 día o rangos continuos (`dateEpochDay` .. `endDateEpochDay`) con cruce de medianoche opcional. Ante dos excepciones superpuestas sobre el mismo circuito, prevalece **`Sin servicio`** por prudencia.
+2. **Horarios por fecha (`ExplicitForecast`, prioridad 2)**: bloques asignados explícitamente a una fecha y lista de circuitos (`SERVICE` u `OUTAGE`). En caso de superposición entre dos pronósticos del mismo nivel, prevalece **`Sin servicio`**.
+3. **Relaciones sincronizadas (`CircuitRelation` con `syncRuleEnabled = true`, prioridad 3)**:
+   - `MISMO_HORARIO`: replica los segmentos del circuito referencia (`SERVICE`, `OUTAGE` o `UNKNOWN`).
+   - `HORARIO_INVERSO`: invierte `SERVICE` ↔ `OUTAGE` respecto al circuito referencia (conservando `UNKNOWN` si no hay programación).
+   - `DEPENDIENTE`: habilita `SERVICE` únicamente cuando el circuito referencia tiene **`SERVICE_SCHEDULED`** confirmado; cuando el referencia está `OUTAGE_SCHEDULED` o `UNKNOWN`, el dependiente se evalúa como **`OUTAGE_SCHEDULED`**.
    - `PERSONALIZADA`: replica los intervalos de estado del circuito referencia conservando notas propias.
-   *(Incluye protección anti-ciclos para evitar recursión infinita si dos circuitos se referencian mutuamente).*
+   - *Unicidad y determinismo*: la UI advierte y `LuzIslaRepository.upsertRelation` desactiva automáticamente sincronizaciones previas del mismo circuito origen al guardar una nueva relación sincronizada. Si una configuración externa importada contiene múltiples relaciones sincronizadas activas para un mismo origen, `ScheduleEngine` selecciona de forma determinista (independiente del orden del JSON) según precedencia (`DEPENDIENTE` > `HORARIO_INVERSO` > `MISMO_HORARIO` > `PERSONALIZADA`), código destino y `id`. *(Incluye protección anti-ciclos para evitar recursión infinita si dos circuitos se referencian mutuamente).*
 4. **Programación base del circuito**:
-   - **Reglas fijas (`FixedScheduleRule`)**: máscara semanal de 7 bits (`bit 0 = Lunes` .. `bit 6 = Domingo`), inicio/fin diario (con soporte de cruce de medianoche) y vigencia opcional (`validFromEpochDay` / `validToEpochDay`).
-   - **Grupos rotativos (`ScheduleGroup` / `RotationCycle`)**: aritmética modular continua usando `referenceEpochMillis`, `phaseOffsetMinutes`, `serviceDurationMinutes` y `outageDurationMinutes`.
+   - **Reglas fijas (`FixedScheduleRule`)**: máscara semanal de 7 bits (`bit 0 = Lunes` .. `bit 6 = Domingo`), inicio/fin diario (con soporte de cruce de medianoche) y vigencia opcional (`validFromEpochDay` / `validToEpochDay`). Emite base `OUTAGE_SCHEDULED` (prioridad 4) y ventanas de servicio `SERVICE_SCHEDULED` (prioridad 3).
+   - **Grupos rotativos (`ScheduleGroup` / `RotationCycle`, prioridad 3)**: aritmética modular continua usando `referenceEpochMillis`, `phaseOffsetMinutes`, `serviceDurationMinutes` y `outageDurationMinutes`. Cuando existen ciclos rotativos activos, las fechas y horas previas al `referenceEpochMillis` del primer ciclo activo se evalúan como **`ScheduledState.UNKNOWN`** tanto en el cálculo de línea de tiempo (`selectEffectiveRotatingGroupAt`) como en la vista de *Rotativos* (`resolveGoverningActiveCycleForDay`, `resolveEffectiveGroupsForDay` e `isGroupEffectiveInRange`).
 5. **Sin información (`ScheduledState.UNKNOWN`)**.
 
 ### Ventana de línea de tiempo, resumen diario y rueda 3D
@@ -57,7 +57,7 @@ Para determinar el estado de un circuito en un instante dado, el motor aplica el
   - **Ticks mayores con etiqueta** cada **2 h**, **3 h** o **4 h** según `timelineHourStepHours`, escalando automáticamente el tamaño tipográfico cuando hay mayor densidad para evitar solapamientos. En modo centrado ±12 h se alinean a horas exactas en punto sin minutos.
   - **Cambio de día**: identifica los cruces de medianoche (`12am` / `00h`) para alternar el tono de las etiquetas del día contiguo.
 - `ScheduleEngine.centeredWindowBounds(...)` alinea el inicio y el fin de la ventana centrada `±12 h` al minuto exacto (`24 h = 1440 min`) para la representación visual centrada en **Ahora**, mientras que `ScheduleEngine.summarizeTimelineDurations(...)`, los intervalos diarios en *Calendario → Detallado* (`fullDaySegments`) y `TimelineDailyHoursSummaryCard` calculan y muestran siempre el día completo de **24 h** (`00:00` – `24:00`).
-- `ScheduleEngine.resolveGoverningActiveCycleForDay(...)` y `resolveEffectiveGroupsForDay(...)` determinan el único ciclo activo vigente para la fecha seleccionada en *Calendario → Rotativos* (mostrando únicamente el ciclo nuevo el día de transición) y exponen la metadata de activación (`ActiveCycleBannerUi`) en la barra superior de fecha.
+- `ScheduleEngine.resolveGoverningActiveCycleForDay(...)` y `resolveEffectiveGroupsForDay(...)` determinan el único ciclo activo vigente para la fecha seleccionada en *Calendario → Rotativos* (mostrando únicamente el ciclo nuevo el día de transición, y sin grupos en fechas previas al primer ciclo activo) y exponen la metadata de activación (`ActiveCycleBannerUi`) en la barra superior de fecha.
 - `CalendarWeekUtils` centraliza el cálculo de semanas naturales de 7 días y su numeración anual usando `LocalePreferences` / `WeekFields.of(locale)` (Automático Android), `WeekFields.of(DayOfWeek.SUNDAY, 1)` (Domingo) o `WeekFields.ISO` (Lunes ISO 8601).
 - `LocalLiteMode` propaga el modo de bajo consumo gráfico desactivando resortes de animación, escala táctil, desenfoques, elevaciones y pulsos eléctricos cuando está activo.
 - `Continuous3DTickerTimeline` adapta toda su paleta de tambor, texto, retícula y degradados automáticamente al tema **Claro** u **Oscuro** activo.

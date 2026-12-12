@@ -406,6 +406,187 @@ class ScheduleEngineTest {
         assertEquals("7h 27m", ScheduleEngine.formatDurationHuman(a210Segs.first().durationMillis))
         assertEquals("33m", ScheduleEngine.formatDurationHuman(a210Segs.last().durationMillis))
     }
+
+    @Test
+    fun `issue 22 - cross-midnight current period preserves real start time from previous day without clipping todaySegments`() {
+        val nov30 = LocalDate.of(2026, 11, 30)
+        val dec1 = LocalDate.of(2026, 12, 1)
+        val group = ScheduleGroup(
+            id = "g1",
+            name = "Grupo 1",
+            serviceDurationMinutes = 240,
+            outageDurationMinutes = 720,
+            referenceEpochMillis = havanaMillis(nov30, 22, 0),
+            phaseOffsetMinutes = 0
+        )
+        val circuit = Circuit(code = "A210", groupId = "g1", scheduleType = ScheduleType.ROTATING)
+        val snapshot = ScheduleSnapshot(listOf(circuit), listOf(group), emptyList(), emptyList(), emptyList(), emptyList())
+
+        val evalDec1At0100 = ScheduleEngine.evaluateCircuit(
+            circuit,
+            snapshot,
+            java.time.Instant.ofEpochMilli(havanaMillis(dec1, 1, 0))
+        )
+        assertEquals(ScheduledState.SERVICE_SCHEDULED, evalDec1At0100.state)
+        assertEquals(havanaMillis(nov30, 22, 0), evalDec1At0100.currentIntervalStartMillis)
+        assertEquals(havanaMillis(dec1, 2, 0), evalDec1At0100.currentIntervalEndMillis)
+        assertEquals(3600_000L, evalDec1At0100.remainingMillis)
+        assertEquals(havanaMillis(dec1, 14, 0), evalDec1At0100.nextServiceStartMillis)
+        assertEquals(havanaMillis(dec1, 0, 0), evalDec1At0100.todaySegments.first().startMillis)
+        assertEquals(havanaMillis(dec1, 2, 0), evalDec1At0100.todaySegments.first().endMillis)
+
+        // Multi-day forecast crossing midnight also preserves previous-day start when evaluated after 00:00
+        val dec31 = LocalDate.of(2026, 12, 31)
+        val jan1 = LocalDate.of(2027, 1, 1)
+        val customCircuit = Circuit("A177", scheduleType = ScheduleType.CUSTOM)
+        val fc1 = ExplicitForecast("fc1", dec31.toEpochDay(), 20 * 60, 24 * 60, listOf("A177"), IntervalKind.SERVICE, "Bloque continuo")
+        val fc2 = ExplicitForecast("fc2", jan1.toEpochDay(), 0, 2 * 60, listOf("A177"), IntervalKind.SERVICE, "Bloque continuo")
+        val forecastSnap = ScheduleSnapshot(listOf(customCircuit), emptyList(), emptyList(), listOf(fc1, fc2), emptyList(), emptyList())
+
+        val evalJan1At0100 = ScheduleEngine.evaluateCircuit(
+            customCircuit,
+            forecastSnap,
+            java.time.Instant.ofEpochMilli(havanaMillis(jan1, 1, 0))
+        )
+        assertEquals(havanaMillis(dec31, 20, 0), evalJan1At0100.currentIntervalStartMillis)
+        assertEquals(havanaMillis(jan1, 2, 0), evalJan1At0100.currentIntervalEndMillis)
+        assertEquals(havanaMillis(jan1, 0, 0), evalJan1At0100.todaySegments.first().startMillis)
+    }
+
+    @Test
+    fun `issue 23 - equal priority overlapping exceptions and forecasts resolve to outage deterministically`() {
+        val date = LocalDate.of(2026, 12, 2)
+        val circuit = Circuit("A030", scheduleType = ScheduleType.NONE)
+
+        val exService = ManualException("ex_svc", "A030", date.toEpochDay(), 10 * 60, 12 * 60, hasService = true, reason = "Servicio")
+        val exOutage = ManualException("ex_out", "A030", date.toEpochDay(), 10 * 60, 12 * 60, hasService = false, reason = "Avería")
+
+        val snapExOrder1 = ScheduleSnapshot(listOf(circuit), emptyList(), emptyList(), emptyList(), listOf(exService, exOutage), emptyList())
+        val snapExOrder2 = ScheduleSnapshot(listOf(circuit), emptyList(), emptyList(), emptyList(), listOf(exOutage, exService), emptyList())
+
+        listOf(snapExOrder1, snapExOrder2).forEach { snap ->
+            val eval = ScheduleEngine.evaluateCircuit(circuit, snap, java.time.Instant.ofEpochMilli(havanaMillis(date, 11, 0)))
+            assertEquals(ScheduledState.OUTAGE_SCHEDULED, eval.state)
+            assertEquals(RuleSource.MANUAL_EXCEPTION, eval.ruleSource)
+        }
+
+        val fcService = ExplicitForecast("fc_svc", date.toEpochDay(), 14 * 60, 18 * 60, listOf("A030"), IntervalKind.SERVICE, "Prog servicio")
+        val fcOutage = ExplicitForecast("fc_out", date.toEpochDay(), 15 * 60, 17 * 60, listOf("A030"), IntervalKind.OUTAGE, "Prog afectación")
+
+        val snapFcOrder1 = ScheduleSnapshot(listOf(circuit), emptyList(), emptyList(), listOf(fcService, fcOutage), emptyList(), emptyList())
+        val snapFcOrder2 = ScheduleSnapshot(listOf(circuit), emptyList(), emptyList(), listOf(fcOutage, fcService), emptyList(), emptyList())
+
+        listOf(snapFcOrder1, snapFcOrder2).forEach { snap ->
+            val eval = ScheduleEngine.evaluateCircuit(circuit, snap, java.time.Instant.ofEpochMilli(havanaMillis(date, 16, 0)))
+            assertEquals(ScheduledState.OUTAGE_SCHEDULED, eval.state)
+            assertEquals(RuleSource.EXPLICIT_FORECAST, eval.ruleSource)
+        }
+    }
+
+    @Test
+    fun `issue 24 - dependiente requires confirmed service and yields outage on target unknown unlike mismo horario`() {
+        val date = LocalDate.of(2026, 12, 2)
+        val unknownRef = Circuit("A900", scheduleType = ScheduleType.NONE)
+        val fixedRef = Circuit("A060", scheduleType = ScheduleType.FIXED)
+        val fixedRule = FixedScheduleRule("f60", "A060", 0b1111111, 8 * 60, 12 * 60)
+
+        val depUnknown = Circuit("A901", scheduleType = ScheduleType.NONE)
+        val sameUnknown = Circuit("A902", scheduleType = ScheduleType.NONE)
+        val depFixed = Circuit("A903", scheduleType = ScheduleType.NONE)
+
+        val snapshot = ScheduleSnapshot(
+            circuits = listOf(unknownRef, fixedRef, depUnknown, sameUnknown, depFixed),
+            groups = emptyList(),
+            fixedRules = listOf(fixedRule),
+            explicitForecasts = emptyList(),
+            manualExceptions = emptyList(),
+            relations = listOf(
+                CircuitRelation("r_dep_unk", "A901", "A900", RelationType.DEPENDIENTE, syncRuleEnabled = true),
+                CircuitRelation("r_same_unk", "A902", "A900", RelationType.MISMO_HORARIO, syncRuleEnabled = true),
+                CircuitRelation("r_dep_fix", "A903", "A060", RelationType.DEPENDIENTE, syncRuleEnabled = true)
+            )
+        )
+
+        val evalDepUnknown = ScheduleEngine.evaluateCircuit(depUnknown, snapshot, java.time.Instant.ofEpochMilli(havanaMillis(date, 10, 0)))
+        assertEquals(ScheduledState.OUTAGE_SCHEDULED, evalDepUnknown.state)
+        assertEquals(RuleSource.SYNCHRONIZED_RELATION, evalDepUnknown.ruleSource)
+
+        val evalSameUnknown = ScheduleEngine.evaluateCircuit(sameUnknown, snapshot, java.time.Instant.ofEpochMilli(havanaMillis(date, 10, 0)))
+        assertEquals(ScheduledState.UNKNOWN, evalSameUnknown.state)
+        assertEquals(RuleSource.NONE, evalSameUnknown.ruleSource)
+
+        val evalDepFixedService = ScheduleEngine.evaluateCircuit(depFixed, snapshot, java.time.Instant.ofEpochMilli(havanaMillis(date, 10, 0)))
+        assertEquals(ScheduledState.SERVICE_SCHEDULED, evalDepFixedService.state)
+        assertEquals(RuleSource.SYNCHRONIZED_RELATION, evalDepFixedService.ruleSource)
+
+        val evalDepFixedOutage = ScheduleEngine.evaluateCircuit(depFixed, snapshot, java.time.Instant.ofEpochMilli(havanaMillis(date, 14, 0)))
+        assertEquals(ScheduledState.OUTAGE_SCHEDULED, evalDepFixedOutage.state)
+        assertEquals(RuleSource.SYNCHRONIZED_RELATION, evalDepFixedOutage.ruleSource)
+    }
+
+    @Test
+    fun `issue 26 - multiple active synchronized relations resolve deterministically regardless of snapshot list order`() {
+        val date = LocalDate.of(2026, 12, 2)
+        val refA = Circuit("A060", scheduleType = ScheduleType.FIXED)
+        val refB = Circuit("A070", scheduleType = ScheduleType.FIXED)
+        val src = Circuit("A210", scheduleType = ScheduleType.NONE)
+        val ruleA = FixedScheduleRule("f60", "A060", 0b1111111, 8 * 60, 12 * 60)
+        val ruleB = FixedScheduleRule("f70", "A070", 0b1111111, 14 * 60, 18 * 60)
+
+        val relMismo = CircuitRelation("r1", "A210", "A060", RelationType.MISMO_HORARIO, syncRuleEnabled = true)
+        val relDependiente = CircuitRelation("r2", "A210", "A070", RelationType.DEPENDIENTE, syncRuleEnabled = true)
+
+        val snap1 = ScheduleSnapshot(listOf(refA, refB, src), emptyList(), listOf(ruleA, ruleB), emptyList(), emptyList(), listOf(relMismo, relDependiente))
+        val snap2 = ScheduleSnapshot(listOf(refA, refB, src), emptyList(), listOf(ruleA, ruleB), emptyList(), emptyList(), listOf(relDependiente, relMismo))
+
+        val at1000 = java.time.Instant.ofEpochMilli(havanaMillis(date, 10, 0))
+        val at1500 = java.time.Instant.ofEpochMilli(havanaMillis(date, 15, 0))
+
+        val eval1At1000 = ScheduleEngine.evaluateCircuit(src, snap1, at1000)
+        val eval2At1000 = ScheduleEngine.evaluateCircuit(src, snap2, at1000)
+        assertEquals(eval1At1000.copy(relations = eval1At1000.relations.sortedBy { it.id }), eval2At1000.copy(relations = eval2At1000.relations.sortedBy { it.id }))
+
+        val eval1At1500 = ScheduleEngine.evaluateCircuit(src, snap1, at1500)
+        val eval2At1500 = ScheduleEngine.evaluateCircuit(src, snap2, at1500)
+        assertEquals(eval1At1500.copy(relations = eval1At1500.relations.sortedBy { it.id }), eval2At1500.copy(relations = eval2At1500.relations.sortedBy { it.id }))
+        assertEquals(
+            ScheduleEngine.getTimelineForDay("A210", snap1, date),
+            ScheduleEngine.getTimelineForDay("A210", snap2, date)
+        )
+    }
+
+    @Test
+    fun `issue 27 - short 1-minute imported rotating cycle resolves across 21-day window fast and accurately`() {
+        val startDate = LocalDate.of(2026, 12, 1)
+        val group = ScheduleGroup(
+            id = "g_fast",
+            name = "Fast 1m/1m",
+            serviceDurationMinutes = 1,
+            outageDurationMinutes = 1,
+            referenceEpochMillis = havanaMillis(startDate, 0, 0),
+            phaseOffsetMinutes = 0
+        )
+        val circuit = Circuit("A210", groupId = "g_fast", scheduleType = ScheduleType.ROTATING)
+        val snapshot = ScheduleSnapshot(listOf(circuit), listOf(group), emptyList(), emptyList(), emptyList(), emptyList())
+
+        val startedNanos = System.nanoTime()
+        val eval = ScheduleEngine.evaluateCircuit(
+            circuit,
+            snapshot,
+            java.time.Instant.ofEpochMilli(havanaMillis(startDate.plusDays(1), 12, 0))
+        )
+        val elapsedMillis = (System.nanoTime() - startedNanos) / 1_000_000L
+
+        assertTrue("Expected sweep-line evaluation < 5000ms, took ${elapsedMillis}ms", elapsedMillis < 5000L)
+        assertEquals(1440, eval.todaySegments.size)
+        assertEquals(ScheduledState.SERVICE_SCHEDULED, eval.todaySegments[0].state)
+        assertEquals(ScheduledState.OUTAGE_SCHEDULED, eval.todaySegments[1].state)
+        assertEquals(ScheduleEngine.MILLIS_PER_MINUTE, eval.todaySegments[0].durationMillis)
+        assertEquals(
+            24L * 60L * ScheduleEngine.MILLIS_PER_MINUTE,
+            eval.todaySegments.sumOf { it.durationMillis }
+        )
+    }
 }
 
 

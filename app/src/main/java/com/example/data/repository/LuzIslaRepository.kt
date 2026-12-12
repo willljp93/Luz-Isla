@@ -17,6 +17,7 @@ import com.example.domain.model.CircuitRelation
 import com.example.domain.model.ExplicitForecast
 import com.example.domain.model.FixedScheduleRule
 import com.example.domain.model.ManualException
+import com.example.domain.model.RelationType
 import com.example.domain.model.RotationCycle
 import com.example.domain.model.ScheduleGroup
 import com.example.domain.model.ScheduleSnapshot
@@ -635,7 +636,32 @@ class LuzIslaRepository(
     }
 
     suspend fun upsertRelation(relation: CircuitRelation) {
-        relationDao.upsert(CircuitRelationEntity.fromDomain(relation, RecordOrigin.LOCAL))
+        val normalized = relation.copy(
+            sourceCircuitCode = relation.sourceCircuitCode.trim().uppercase(),
+            targetCircuitCode = relation.targetCircuitCode.trim().uppercase(),
+            syncRuleEnabled = relation.syncRuleEnabled && relation.relationType != RelationType.INFORMATIVA
+        )
+        database.withTransaction {
+            if (normalized.syncRuleEnabled) {
+                val conflicting = relationDao.getAllOnce().filter { existing ->
+                    existing.id != normalized.id &&
+                        existing.sourceCircuitCode.equals(normalized.sourceCircuitCode, ignoreCase = true) &&
+                        existing.syncRuleEnabled &&
+                        existing.relationType != RelationType.INFORMATIVA.name
+                }
+                if (conflicting.isNotEmpty()) {
+                    relationDao.upsertAll(
+                        conflicting.map {
+                            it.copy(
+                                syncRuleEnabled = false,
+                                dataOrigin = RecordOrigin.LOCAL.name
+                            )
+                        }
+                    )
+                }
+            }
+            relationDao.upsert(CircuitRelationEntity.fromDomain(normalized, RecordOrigin.LOCAL))
+        }
         prefsRepo.markForecastUpdatedNow()
     }
 

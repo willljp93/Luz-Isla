@@ -1077,6 +1077,7 @@ fun CircuitsScreen(
         RelationEditorDialog(
             circuits = state.allCircuits,
             existing = existing,
+            existingRelations = state.relations,
             onDismiss = { editingRelation = null },
             onSave = viewModel::saveRelation
         )

@@ -109,11 +109,11 @@ Contiene 5 subsecciones:
 | :--- | :--- | :--- |
 | **Mismo horario** | Copia exactamente los bloques con y sin servicio del circuito referencia. | Ramales o subcircuitos acoplados al mismo alimentador. |
 | **Horario inverso** | Invierte el estado del circuito referencia (cuando el referencia tiene servicio, el dependiente queda sin servicio, y viceversa). | Circuitos en alternancia directa o transferencia opuesta. |
-| **Dependiente** | Solo tiene servicio en los intervalos donde el circuito referencia tiene servicio (útil para cargas subordinadas). | Subestaciones o circuitos que dependen de otro principal. |
+| **Dependiente** | Solo tiene servicio en los intervalos donde el circuito referencia tiene servicio confirmado; en cualquier otro caso (apagón o sin programación) queda sin servicio. | Subestaciones o circuitos que dependen de otro principal. |
 | **Personalizada** | Sigue los intervalos del circuito referencia manteniendo tus notas y motivo propios. | Casos especiales documentados por el usuario. |
 | **Informativa** | No modifica la programación; únicamente muestra el vínculo en los **Detalles** del circuito. | Notas de vecindad o respaldo eléctrico manual. |
 
-> **Prioridad de las relaciones:** cuando una relación tiene activada **Aplicar sincronización automática**, tiene prioridad sobre el grupo rotativo o la regla fija del circuito dependiente, pero siempre respeta por encima las **Excepciones manuales** y los **Horarios por fecha**.
+> **Prioridad de las relaciones:** cada circuito puede mantener como máximo **una relación sincronizada activa** (si activas otra sobre el mismo circuito, la anterior pasa a solo informativa). Cuando una relación tiene activada **Aplicar sincronización automática**, tiene prioridad sobre el grupo rotativo o la regla fija del circuito dependiente, pero siempre respeta por encima las **Excepciones manuales** y los **Horarios por fecha**.
 
 ---
 

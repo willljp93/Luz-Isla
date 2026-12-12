@@ -687,6 +687,7 @@ fun ExceptionEditorDialog(
 fun RelationEditorDialog(
     circuits: List<Circuit>,
     existing: CircuitRelation?,
+    existingRelations: List<CircuitRelation> = emptyList(),
     onDismiss: () -> Unit,
     onSave: (String?, String, String, RelationType, Boolean, String) -> Unit
 ) {
@@ -701,6 +702,20 @@ fun RelationEditorDialog(
     var notes by remember { mutableStateOf(existing?.notes ?: "") }
     var pickTarget by remember { mutableStateOf<String?>(null) } // "SRC" or "TGT"
 
+    val effectiveSync = type != RelationType.INFORMATIVA && syncEnabled
+    val conflictingActiveRelations = remember(src, effectiveSync, existingRelations, existing) {
+        if (!effectiveSync) {
+            emptyList()
+        } else {
+            existingRelations.filter { rel ->
+                rel.id != existing?.id &&
+                    rel.sourceCircuitCode.equals(src, ignoreCase = true) &&
+                    rel.syncRuleEnabled &&
+                    rel.relationType != RelationType.INFORMATIVA
+            }
+        }
+    }
+
     CompactFormDialog(
         title = "Relación entre circuitos",
         subtitle = "Vínculo entre circuitos",
@@ -713,7 +728,7 @@ fun RelationEditorDialog(
                 src,
                 tgt,
                 type,
-                type != RelationType.INFORMATIVA && syncEnabled,
+                effectiveSync,
                 notes
             )
             onDismiss()
@@ -768,7 +783,7 @@ fun RelationEditorDialog(
             RelationType.HORARIO_INVERSO ->
                 "Horario inverso: cuando el circuito referencia tiene servicio, el dependiente está sin servicio, y viceversa."
             RelationType.DEPENDIENTE ->
-                "Dependiente: este circuito solo tiene servicio cuando el circuito referencia está con servicio."
+                "Dependiente: este circuito solo tiene servicio cuando el circuito referencia tiene servicio confirmado; de lo contrario permanece sin servicio."
             RelationType.PERSONALIZADA ->
                 "Personalizada: sigue los cambios de estado del circuito referencia con tus propias notas descriptivas."
             RelationType.INFORMATIVA ->
@@ -794,6 +809,35 @@ fun RelationEditorDialog(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+        if (conflictingActiveRelations.isNotEmpty()) {
+            val prevTargets = conflictingActiveRelations.joinToString(", ") { it.targetCircuitCode }
+            Surface(
+                shape = ExpressiveDialogTokens.SectionCardShape,
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                border = expressiveHairlineBorder(alpha = 0.65f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("relation_sync_conflict_warning")
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "$src ya tiene sincronización activa con $prevTargets. Al guardar, solo permanecerá activa esta relación.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+            }
         }
         CompactDialogTextField(
             value = notes,
