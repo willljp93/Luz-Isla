@@ -1,218 +1,218 @@
 {
     "schemaVersion": 1,
-    "configVersion": 26120501,
-    "configVersionName": "2026.12.05.1",
-    "generatedAtIso": "2026-12-05T08:12:36.002Z",
+    "configVersion": 26121101,
+    "configVersionName": "2026.12.11.1",
+    "generatedAtIso": "2026-12-12T01:23:15.059Z",
     "sourceName": "Luz Isla",
     "includesPersonalData": true,
     "circuits": [
         {
+            "code": "A220",
+            "customName": "Los Paneles",
+            "comment": "paneles 1 y 2",
+            "groupId": "grp_67eed1cf",
+            "scheduleType": "ROTATING",
+            "isActive": true,
+            "isFavorite": true,
+            "isPrimaryHome": true,
+            "displayOrder": 0,
+            "createdAt": 1796581761403,
+            "updatedAt": 1797032103698
+        },
+        {
             "code": "A888",
-            "customName": "",
-            "comment": "Anteriormente A147",
+            "customName": "A147",
+            "comment": "",
             "groupId": "grp_3a88c42b",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
             "isPrimaryHome": false,
-            "displayOrder": 0,
-            "createdAt": 1796455595463,
-            "updatedAt": 1796457284601
-        },
-        {
-            "code": "A220",
-            "customName": "Los Paneles",
-            "comment": "",
-            "groupId": "grp_3a88c42b",
-            "scheduleType": "ROTATING",
-            "isActive": true,
-            "isFavorite": true,
-            "isPrimaryHome": true,
             "displayOrder": 1,
-            "createdAt": 1796455595463,
-            "updatedAt": 1796457284601
+            "createdAt": 1796581761403,
+            "updatedAt": 1797032793002
         },
         {
             "code": "A480",
             "customName": "",
             "comment": "",
-            "groupId": "grp_ec3c1196",
+            "groupId": "grp_ba9037ab",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
             "isPrimaryHome": false,
             "displayOrder": 2,
-            "createdAt": 1796455595463,
-            "updatedAt": 1796458343905
+            "createdAt": 1796581761403,
+            "updatedAt": 1797031817362
         },
         {
             "code": "A177",
-            "customName": "Chacón",
-            "comment": "Reparto Chacón",
-            "groupId": "grp_g1",
-            "scheduleType": "ROTATING",
-            "isActive": true,
+            "customName": "",
+            "comment": "",
+            "groupId": null,
+            "scheduleType": "NONE",
+            "isActive": false,
             "isFavorite": false,
             "isPrimaryHome": false,
             "displayOrder": 3,
-            "createdAt": 1796455595463,
-            "updatedAt": 1796455600095
+            "createdAt": 1796581761403,
+            "updatedAt": 1797038486823
         },
         {
             "code": "A060",
             "customName": "",
             "comment": "",
-            "groupId": "grp_g2",
+            "groupId": "grp_ba9037ab",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
             "isPrimaryHome": false,
             "displayOrder": 4,
-            "createdAt": 1796455595463,
-            "updatedAt": 1796457582025
+            "createdAt": 1796581761403,
+            "updatedAt": 1797031817362
         },
         {
             "code": "A090",
             "customName": "",
             "comment": "",
-            "groupId": "grp_g2",
+            "groupId": "grp_ba9037ab",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
             "isPrimaryHome": false,
             "displayOrder": 5,
-            "createdAt": 1796455595463,
-            "updatedAt": 1796457582025
+            "createdAt": 1796581761403,
+            "updatedAt": 1797031817362
         },
         {
             "code": "A040",
             "customName": "",
             "comment": "",
-            "groupId": "grp_g2",
+            "groupId": "grp_3e173876",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
             "isPrimaryHome": false,
             "displayOrder": 6,
-            "createdAt": 1796455595463,
-            "updatedAt": 1796457582025
+            "createdAt": 1796581761403,
+            "updatedAt": 1797031857648
         },
         {
             "code": "A070",
             "customName": "",
             "comment": "",
-            "groupId": "grp_g3",
+            "groupId": "grp_3e173876",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
             "isPrimaryHome": false,
             "displayOrder": 7,
-            "createdAt": 1796455595463,
-            "updatedAt": 1796457591025
+            "createdAt": 1796581761403,
+            "updatedAt": 1797031857648
         },
         {
             "code": "A080",
             "customName": "",
             "comment": "",
-            "groupId": "grp_g3",
-            "scheduleType": "ROTATING",
-            "isActive": true,
+            "groupId": null,
+            "scheduleType": "CUSTOM",
+            "isActive": false,
             "isFavorite": false,
             "isPrimaryHome": false,
             "displayOrder": 8,
-            "createdAt": 1796455595463,
-            "updatedAt": 1796455600095
+            "createdAt": 1796581761403,
+            "updatedAt": 1797038567613
         },
         {
             "code": "A133",
             "customName": "",
             "comment": "",
-            "groupId": "grp_g3",
+            "groupId": "grp_3e173876",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
             "isPrimaryHome": false,
             "displayOrder": 9,
-            "createdAt": 1796455595463,
-            "updatedAt": 1796457591025
+            "createdAt": 1796581761403,
+            "updatedAt": 1797031857648
         },
         {
             "code": "A386",
-            "customName": "Sierra Caballo",
-            "comment": "Zona del Polígono",
-            "groupId": "grp_g3",
-            "scheduleType": "ROTATING",
-            "isActive": true,
-            "isFavorite": true,
+            "customName": "",
+            "comment": "",
+            "groupId": null,
+            "scheduleType": "NONE",
+            "isActive": false,
+            "isFavorite": false,
             "isPrimaryHome": false,
             "displayOrder": 10,
-            "createdAt": 1796455595463,
-            "updatedAt": 1796455600095
+            "createdAt": 1796581761403,
+            "updatedAt": 1797038527647
         },
         {
             "code": "A050",
             "customName": "",
             "comment": "",
-            "groupId": "grp_g4",
+            "groupId": "grp_1005355c",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
             "isPrimaryHome": false,
             "displayOrder": 11,
-            "createdAt": 1796455595463,
-            "updatedAt": 1796457604713
+            "createdAt": 1796581761403,
+            "updatedAt": 1797031989780
         },
         {
             "code": "A210",
             "customName": "Camilo",
             "comment": "",
-            "groupId": "grp_g4",
+            "groupId": "grp_1005355c",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": true,
             "isPrimaryHome": false,
             "displayOrder": 12,
-            "createdAt": 1796455595463,
-            "updatedAt": 1796457604713
+            "createdAt": 1796581761403,
+            "updatedAt": 1797031989780
         },
         {
             "code": "A310",
             "customName": "",
             "comment": "",
-            "groupId": "grp_g4",
+            "groupId": "grp_1005355c",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
             "isPrimaryHome": false,
             "displayOrder": 13,
-            "createdAt": 1796455595463,
-            "updatedAt": 1796457604713
+            "createdAt": 1796581761403,
+            "updatedAt": 1797031989780
         },
         {
             "code": "3040",
             "customName": "",
             "comment": "",
-            "groupId": "grp_g4",
+            "groupId": "grp_ff4ac7c6",
             "scheduleType": "ROTATING",
-            "isActive": true,
+            "isActive": false,
             "isFavorite": false,
             "isPrimaryHome": false,
             "displayOrder": 14,
-            "createdAt": 1796455595463,
-            "updatedAt": 1796457604713
+            "createdAt": 1796581761403,
+            "updatedAt": 1797032733860
         },
         {
             "code": "3042",
             "customName": "",
             "comment": "",
-            "groupId": "grp_g4",
+            "groupId": "grp_ff4ac7c6",
             "scheduleType": "ROTATING",
-            "isActive": true,
+            "isActive": false,
             "isFavorite": false,
             "isPrimaryHome": false,
             "displayOrder": 15,
-            "createdAt": 1796455595463,
-            "updatedAt": 1796457604713
+            "createdAt": 1796581761403,
+            "updatedAt": 1797032734934
         },
         {
             "code": "A030",
@@ -224,8 +224,8 @@
             "isFavorite": false,
             "isPrimaryHome": false,
             "displayOrder": 16,
-            "createdAt": 1796455595463,
-            "updatedAt": 1796455600095
+            "createdAt": 1796581761403,
+            "updatedAt": 1796581843407
         },
         {
             "code": "A230",
@@ -237,8 +237,8 @@
             "isFavorite": false,
             "isPrimaryHome": false,
             "displayOrder": 17,
-            "createdAt": 1796455595463,
-            "updatedAt": 1796455600095
+            "createdAt": 1796581761403,
+            "updatedAt": 1796581843407
         },
         {
             "code": "A020",
@@ -250,8 +250,47 @@
             "isFavorite": false,
             "isPrimaryHome": false,
             "displayOrder": 18,
-            "createdAt": 1796455595463,
-            "updatedAt": 1796455600095
+            "createdAt": 1796581761403,
+            "updatedAt": 1796581843407
+        },
+        {
+            "code": "A330",
+            "customName": "",
+            "comment": "",
+            "groupId": "grp_1005355c",
+            "scheduleType": "ROTATING",
+            "isActive": true,
+            "isFavorite": false,
+            "isPrimaryHome": false,
+            "displayOrder": 19,
+            "createdAt": 1797032498368,
+            "updatedAt": 1797032683912
+        },
+        {
+            "code": "A340",
+            "customName": "",
+            "comment": "",
+            "groupId": "grp_1005355c",
+            "scheduleType": "ROTATING",
+            "isActive": true,
+            "isFavorite": false,
+            "isPrimaryHome": false,
+            "displayOrder": 20,
+            "createdAt": 1797032518591,
+            "updatedAt": 1797032683912
+        },
+        {
+            "code": "A010",
+            "customName": "",
+            "comment": "",
+            "groupId": "grp_1005355c",
+            "scheduleType": "ROTATING",
+            "isActive": true,
+            "isFavorite": false,
+            "isPrimaryHome": false,
+            "displayOrder": 21,
+            "createdAt": 1797032563381,
+            "updatedAt": 1797032683912
         }
     ],
     "groups": [
@@ -270,19 +309,18 @@
             ]
         },
         {
-            "id": "grp_g1",
-            "name": "G1 4x12",
-            "description": "",
+            "id": "grp_ba9037ab",
+            "name": "G1 4/12",
+            "description": "12-12",
             "serviceDurationMinutes": 240,
             "outageDurationMinutes": 720,
-            "referenceEpochMillis": 1795363200000,
+            "referenceEpochMillis": 1797055200000,
             "phaseOffsetMinutes": 0,
-            "isActive": false,
+            "isActive": true,
             "memberCodes": [
-                "A177",
-                "A220",
-                "A480",
-                "A888"
+                "A060",
+                "A090",
+                "A480"
             ]
         },
         {
@@ -300,18 +338,18 @@
             ]
         },
         {
-            "id": "grp_g2",
-            "name": "G2 4x12",
-            "description": "",
+            "id": "grp_3e173876",
+            "name": "G2 4/12",
+            "description": "12-12",
             "serviceDurationMinutes": 240,
             "outageDurationMinutes": 720,
-            "referenceEpochMillis": 1795363200000,
+            "referenceEpochMillis": 1797055200000,
             "phaseOffsetMinutes": 240,
-            "isActive": false,
+            "isActive": true,
             "memberCodes": [
                 "A040",
-                "A060",
-                "A090"
+                "A070",
+                "A133"
             ]
         },
         {
@@ -329,19 +367,21 @@
             ]
         },
         {
-            "id": "grp_g3",
-            "name": "G3 4x12",
-            "description": "",
+            "id": "grp_1005355c",
+            "name": "G3 4/12",
+            "description": "12-12",
             "serviceDurationMinutes": 240,
             "outageDurationMinutes": 720,
-            "referenceEpochMillis": 1795363200000,
+            "referenceEpochMillis": 1797055200000,
             "phaseOffsetMinutes": 480,
-            "isActive": false,
+            "isActive": true,
             "memberCodes": [
-                "A070",
-                "A080",
-                "A133",
-                "A386"
+                "A010",
+                "A050",
+                "A210",
+                "A310",
+                "A330",
+                "A340"
             ]
         },
         {
@@ -359,20 +399,17 @@
             ]
         },
         {
-            "id": "grp_g4",
-            "name": "G4 4x12",
-            "description": "",
+            "id": "grp_67eed1cf",
+            "name": "G4 4/12",
+            "description": "12-12",
             "serviceDurationMinutes": 240,
             "outageDurationMinutes": 720,
-            "referenceEpochMillis": 1795363200000,
+            "referenceEpochMillis": 1797055200000,
             "phaseOffsetMinutes": 720,
-            "isActive": false,
+            "isActive": true,
             "memberCodes": [
-                "3040",
-                "3042",
-                "A050",
-                "A210",
-                "A310"
+                "A220",
+                "A888"
             ]
         },
         {
@@ -395,6 +432,16 @@
     ],
     "fixedRules": [
         {
+            "id": "fixed_a020",
+            "circuitCode": "A020",
+            "daysOfWeekMask": 127,
+            "startMinuteOfDay": 540,
+            "endMinuteOfDay": 1020,
+            "validFromEpochDay": null,
+            "validToEpochDay": null,
+            "label": ""
+        },
+        {
             "id": "fixed_a030",
             "circuitCode": "A030",
             "daysOfWeekMask": 127,
@@ -402,7 +449,7 @@
             "endMinuteOfDay": 1020,
             "validFromEpochDay": null,
             "validToEpochDay": null,
-            "label": "Fijo 1 · Diario 09:00–17:00"
+            "label": ""
         },
         {
             "id": "fixed_a230",
@@ -412,17 +459,7 @@
             "endMinuteOfDay": 1020,
             "validFromEpochDay": null,
             "validToEpochDay": null,
-            "label": "Fijo 1 · Diario 09:00–17:00"
-        },
-        {
-            "id": "fixed_a020",
-            "circuitCode": "A020",
-            "daysOfWeekMask": 127,
-            "startMinuteOfDay": 480,
-            "endMinuteOfDay": 1020,
-            "validFromEpochDay": null,
-            "validToEpochDay": null,
-            "label": "Fijo 2 · Diario 08:00–17:00"
+            "label": ""
         }
     ],
     "explicitForecasts": [],
@@ -455,20 +492,20 @@
             "isActive": true
         },
         {
-            "id": "cycle_12x4",
-            "name": "4h/12h",
-            "description": "",
+            "id": "cyc_b50672ae",
+            "name": "4/12",
+            "description": "sábado y domingo",
             "serviceDurationMinutes": 240,
             "outageDurationMinutes": 720,
-            "referenceEpochMillis": 1795363200000,
+            "referenceEpochMillis": 1797055200000,
             "orderedGroupIds": [
-                "grp_g1",
-                "grp_g2",
-                "grp_g3",
-                "grp_g4"
+                "grp_ba9037ab",
+                "grp_3e173876",
+                "grp_1005355c",
+                "grp_67eed1cf"
             ],
-            "isActive": false
+            "isActive": true
         }
     ],
-    "sha256": "48f70a99abf32fb40b0f684c825c823983920b255cbd78edc91d51e3668987ab"
+    "sha256": "7674afd8fda846a0bf889dd03597fd9483810f4fa3282ce362da4ee619bfb28f"
 }
