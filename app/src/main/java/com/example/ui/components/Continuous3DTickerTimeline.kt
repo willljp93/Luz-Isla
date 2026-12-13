@@ -90,7 +90,8 @@ fun Continuous3DTickerTimeline(
     targetDate: LocalDate? = null,
     snapToNowTrigger: Int = 0,
     onFocusedDateChanged: ((LocalDate) -> Unit)? = null,
-    onSegmentFocused: ((TimelineSegment) -> Unit)? = null
+    onSegmentFocused: ((TimelineSegment) -> Unit)? = null,
+    minMillis: Long? = null
 ) {
     val scope = rememberCoroutineScope()
     val motionEnabled = LocalExpressiveMotionEnabled.current
@@ -99,10 +100,19 @@ fun Continuous3DTickerTimeline(
     val currentOnFocusedDateChanged by androidx.compose.runtime.rememberUpdatedState(onFocusedDateChanged)
     val currentTargetDate by androidx.compose.runtime.rememberUpdatedState(targetDate)
 
-    val offsetHoursAnim = remember(circuitCode) {
-        Animatable(((initialFocusMillis - nowMillis).toDouble() / MILLIS_PER_HOUR).toFloat())
-    }
     var anchorMillis by remember(circuitCode) { mutableLongStateOf(nowMillis) }
+    val clampedInitialMillis = minMillis?.let { maxOf(initialFocusMillis, it) } ?: initialFocusMillis
+    val offsetHoursAnim = remember(circuitCode) {
+        Animatable(((clampedInitialMillis - anchorMillis).toDouble() / MILLIS_PER_HOUR).toFloat())
+    }
+    val minOffsetHours = minMillis?.let { ((it - anchorMillis).toDouble() / MILLIS_PER_HOUR).toFloat() }
+
+    LaunchedEffect(minOffsetHours, circuitCode) {
+        offsetHoursAnim.updateBounds(lowerBound = minOffsetHours)
+        if (minOffsetHours != null && offsetHoursAnim.value < minOffsetHours) {
+            offsetHoursAnim.snapTo(minOffsetHours)
+        }
+    }
 
     val centerMillis = remember(anchorMillis, offsetHoursAnim.value) {
         anchorMillis + (offsetHoursAnim.value.toDouble() * MILLIS_PER_HOUR).roundToLong()
@@ -114,6 +124,9 @@ fun Continuous3DTickerTimeline(
     val todayDate = remember(nowMillis, zoneId) {
         Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
     }
+    val minDateBound = remember(minMillis, zoneId) {
+        minMillis?.let { Instant.ofEpochMilli(it).atZone(zoneId).toLocalDate() }
+    }
     val centerDate = centerZdt.toLocalDate()
     var lastReportedDate by remember(circuitCode) { mutableStateOf(centerDate) }
     var isProgrammaticTransition by remember(circuitCode) { mutableStateOf(false) }
@@ -121,10 +134,15 @@ fun Continuous3DTickerTimeline(
     var lastHandledSnapTrigger by remember(circuitCode) { androidx.compose.runtime.mutableIntStateOf(snapToNowTrigger) }
     var lastHandledInternalNowTrigger by remember(circuitCode) { androidx.compose.runtime.mutableIntStateOf(0) }
 
-    LaunchedEffect(centerDate) {
-        if (!isProgrammaticTransition && lastReportedDate != centerDate) {
-            lastReportedDate = centerDate
-            currentOnFocusedDateChanged?.invoke(centerDate)
+    LaunchedEffect(centerDate, minDateBound) {
+        val reportedDate = if (minDateBound != null && centerDate.isBefore(minDateBound)) {
+            minDateBound
+        } else {
+            centerDate
+        }
+        if (!isProgrammaticTransition && lastReportedDate != reportedDate) {
+            lastReportedDate = reportedDate
+            currentOnFocusedDateChanged?.invoke(reportedDate)
         }
     }
 
@@ -160,11 +178,12 @@ fun Continuous3DTickerTimeline(
             isProgrammaticTransition = true
             try {
                 lastReportedDate = targetDate
-                val desiredMillis = if (targetDate == todayDate) {
+                val targetMillis = if (targetDate == todayDate) {
                     nowMillis
                 } else {
                     targetDate.atTime(centerZdt.toLocalTime()).atZone(zoneId).toInstant().toEpochMilli()
                 }
+                val desiredMillis = minMillis?.let { maxOf(targetMillis, it) } ?: targetMillis
                 val desiredOffsetHours = ((desiredMillis - anchorMillis).toDouble() / MILLIS_PER_HOUR).toFloat()
                 if (currentMotionEnabled) {
                     offsetHoursAnim.animateTo(
@@ -370,24 +389,28 @@ fun Continuous3DTickerTimeline(
                 }
 
                 // Left & Right quick step buttons
+                val canStepPrev = minMillis == null || centerMillis > minMillis + 60_000L
                 Surface(
                     shape = CircleShape,
-                    color = stepButtonBg,
+                    color = if (canStepPrev) stepButtonBg else stepButtonBg.copy(alpha = 0.45f),
                     border = BorderStroke(1.dp, stepButtonBorder),
                     modifier = Modifier
                         .align(Alignment.CenterStart)
                         .padding(start = 8.dp)
                         .size(38.dp)
                         .clip(CircleShape)
-                        .clickable {
+                        .clickable(enabled = canStepPrev) {
                             scope.launch {
+                                val nextTarget = (offsetHoursAnim.value - 4f).let { candidate ->
+                                    minOffsetHours?.let { maxOf(candidate, it) } ?: candidate
+                                }
                                 if (motionEnabled) {
                                     offsetHoursAnim.animateTo(
-                                        offsetHoursAnim.value - 4f,
+                                        nextTarget,
                                         animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
                                     )
                                 } else {
-                                    offsetHoursAnim.snapTo(offsetHoursAnim.value - 4f)
+                                    offsetHoursAnim.snapTo(nextTarget)
                                 }
                             }
                         }
@@ -397,7 +420,7 @@ fun Continuous3DTickerTimeline(
                         Icon(
                             Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                             contentDescription = "Retroceder 4 horas",
-                            tint = stepButtonIconTint
+                            tint = if (canStepPrev) stepButtonIconTint else stepButtonIconTint.copy(alpha = 0.35f)
                         )
                     }
                 }

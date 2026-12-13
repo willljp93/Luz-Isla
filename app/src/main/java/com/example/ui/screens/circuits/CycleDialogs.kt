@@ -74,6 +74,7 @@ import java.time.ZoneId
 @Composable
 fun CycleEditorDialog(
     existing: RotationCycle?,
+    duplicateTemplate: RotationCycle? = null,
     groups: List<ScheduleGroup>,
     allCircuits: List<Circuit> = emptyList(),
     zoneId: ZoneId,
@@ -93,28 +94,46 @@ fun CycleEditorDialog(
         isActive: Boolean
     ) -> Unit
 ) {
-    var name by remember { mutableStateOf(existing?.name ?: "") }
-    var description by remember { mutableStateOf(existing?.description ?: "") }
-    var svcH by remember { mutableStateOf(((existing?.serviceDurationMinutes ?: 240) / 60).toString()) }
-    var svcM by remember { mutableStateOf(((existing?.serviceDurationMinutes ?: 240) % 60).toString()) }
-    var outH by remember { mutableStateOf(((existing?.outageDurationMinutes ?: 720) / 60).toString()) }
-    var outM by remember { mutableStateOf(((existing?.outageDurationMinutes ?: 720) % 60).toString()) }
+    val seedCycle = existing ?: duplicateTemplate
+    val isDuplicating = existing == null && duplicateTemplate != null
+    var name by remember {
+        mutableStateOf(
+            when {
+                existing != null -> existing.name
+                duplicateTemplate != null -> duplicateTemplate.name
+                else -> ""
+            }
+        )
+    }
+    var description by remember { mutableStateOf(seedCycle?.description ?: "") }
+    var svcH by remember { mutableStateOf(((seedCycle?.serviceDurationMinutes ?: 240) / 60).toString()) }
+    var svcM by remember { mutableStateOf(((seedCycle?.serviceDurationMinutes ?: 240) % 60).toString()) }
+    var outH by remember { mutableStateOf(((seedCycle?.outageDurationMinutes ?: 720) / 60).toString()) }
+    var outM by remember { mutableStateOf(((seedCycle?.outageDurationMinutes ?: 720) % 60).toString()) }
     var refDate by remember {
         mutableStateOf(
-            existing?.let { Instant.ofEpochMilli(it.referenceEpochMillis).atZone(zoneId).toLocalDate() }
+            seedCycle?.let { Instant.ofEpochMilli(it.referenceEpochMillis).atZone(zoneId).toLocalDate() }
                 ?: LocalDate.now(zoneId)
         )
     }
     var refMinute by remember {
         mutableIntStateOf(
-            existing?.let {
+            seedCycle?.let {
                 val lt = Instant.ofEpochMilli(it.referenceEpochMillis).atZone(zoneId).toLocalTime()
                 lt.hour * 60 + lt.minute
             } ?: 0
         )
     }
-    var orderedGroupIds by remember { mutableStateOf(existing?.orderedGroupIds ?: emptyList()) }
-    var isActive by remember { mutableStateOf(existing?.isActive ?: true) }
+    var orderedGroupIds by remember { mutableStateOf(seedCycle?.orderedGroupIds ?: emptyList()) }
+    var isActive by remember {
+        mutableStateOf(
+            when {
+                isDuplicating -> false
+                existing != null -> existing.isActive
+                else -> true
+            }
+        )
+    }
 
     val svcTotal = ((svcH.toIntOrNull() ?: 0) * 60 + (svcM.toIntOrNull() ?: 0)).coerceAtLeast(15)
     val outTotal = ((outH.toIntOrNull() ?: 0) * 60 + (outM.toIntOrNull() ?: 0)).coerceAtLeast(15)
@@ -136,8 +155,12 @@ fun CycleEditorDialog(
     }
 
     CompactFormDialog(
-        title = if (existing == null) "Nuevo ciclo rotativo" else "Editar ciclo",
-        subtitle = "Rotación modular por turnos",
+        title = when {
+            existing != null -> "Editar ciclo"
+            isDuplicating -> "Duplicar ciclo"
+            else -> "Nuevo ciclo rotativo"
+        },
+        subtitle = if (isDuplicating) "Copia independiente (arranca inactiva)" else "Rotación modular por turnos",
         icon = Icons.Filled.Autorenew,
         dialogTag = "cycle_editor_dialog",
         onDismiss = onDismiss,

@@ -68,6 +68,7 @@ data class CircuitsAdminUiState(
     val fixedOnly: Boolean = false,
     val favoritesOnly: Boolean = false,
     val showInactive: Boolean = true,
+    val onlyCurrentProgramming: Boolean = false,
     val sortMode: CircuitSortMode = CircuitSortMode.CODE,
     val favoritesCount: Int = 0,
     val inactiveCount: Int = 0,
@@ -79,7 +80,11 @@ data class CircuitsAdminUiState(
     val circuits: List<Circuit> = emptyList(),
     val allCircuits: List<Circuit> = emptyList(),
     val cycles: List<RotationCycle> = emptyList(),
+    val displayedCycles: List<RotationCycle> = emptyList(),
+    val hiddenCyclesCount: Int = 0,
     val groups: List<ScheduleGroup> = emptyList(),
+    val displayedGroups: List<ScheduleGroup> = emptyList(),
+    val hiddenGroupsCount: Int = 0,
     val fixedRules: List<FixedScheduleRule> = emptyList(),
     val manualExceptions: List<ManualException> = emptyList(),
     val relations: List<CircuitRelation> = emptyList(),
@@ -191,6 +196,36 @@ class CircuitsViewModel(
             grp.id to groupMembers.count { it in baseVisibleCodes }
         }
 
+        val sortedCycles = snapshot.cycles.sortedWith(
+            compareBy<RotationCycle> { it.id != governingCycleIdNow }
+                .thenBy { !it.isActive }
+                .thenByDescending { it.referenceEpochMillis }
+                .thenBy { it.name.lowercase() }
+                .thenBy { it.id }
+        )
+        val onlyCurrent = prefs.onlyCurrentProgramming
+        val governingCycle = governingCycleIdNow?.let { gid ->
+            sortedCycles.firstOrNull { it.id == gid }
+        }
+        val displayedCycles = if (onlyCurrent) {
+            sortedCycles.filter { it.id == governingCycleIdNow }
+        } else {
+            sortedCycles
+        }
+        val hiddenCyclesCount = (sortedCycles.size - displayedCycles.size).coerceAtLeast(0)
+
+        val displayedGroups = if (!onlyCurrent) {
+            snapshot.groups
+        } else if (sortedCycles.isEmpty()) {
+            snapshot.groups.filter { it.isActive }
+        } else if (governingCycle == null) {
+            emptyList()
+        } else {
+            val groupsById = snapshot.groups.associateBy { it.id }
+            governingCycle.orderedGroupIds.distinct().mapNotNull { groupsById[it] }
+        }
+        val hiddenGroupsCount = (snapshot.groups.size - displayedGroups.size).coerceAtLeast(0)
+
         CircuitsAdminUiState(
             isLoading = false,
             primaryTab = controls.primaryTab,
@@ -200,6 +235,7 @@ class CircuitsViewModel(
             fixedOnly = controls.fixedOnly,
             favoritesOnly = controls.favoritesOnly,
             showInactive = showInact,
+            onlyCurrentProgramming = onlyCurrent,
             sortMode = activeSortMode,
             favoritesCount = favoritesCount,
             inactiveCount = inactiveCount,
@@ -210,8 +246,12 @@ class CircuitsViewModel(
             governingCycleIdNow = governingCycleIdNow,
             circuits = filteredCircuits,
             allCircuits = snapshot.circuits,
-            cycles = snapshot.cycles,
+            cycles = sortedCycles,
+            displayedCycles = displayedCycles,
+            hiddenCyclesCount = hiddenCyclesCount,
             groups = snapshot.groups,
+            displayedGroups = displayedGroups,
+            hiddenGroupsCount = hiddenGroupsCount,
             fixedRules = snapshot.fixedRules,
             manualExceptions = snapshot.manualExceptions.sortedByDescending { it.dateEpochDay },
             relations = snapshot.relations,
@@ -261,6 +301,10 @@ class CircuitsViewModel(
 
     fun toggleShowInactive() {
         showInactive.value = !showInactive.value
+    }
+
+    fun setOnlyCurrentProgramming(enabled: Boolean): Job = viewModelScope.launch {
+        prefsRepo.setOnlyCurrentProgramming(enabled)
     }
 
     fun setSortMode(mode: CircuitSortMode): Job {
@@ -396,6 +440,55 @@ class CircuitsViewModel(
         }
     }
 
+    fun saveDuplicatedCycle(
+        name: String,
+        description: String,
+        serviceHours: Int,
+        serviceMinutes: Int,
+        outageHours: Int,
+        outageMinutes: Int,
+        refDateStr: String,
+        refTimeStr: String,
+        orderedGroupIds: List<String>,
+        isActive: Boolean,
+        clonedGroups: List<ScheduleGroup>
+    ) {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) {
+            statusMessage.value = "El nombre del ciclo es obligatorio."
+            return
+        }
+        val svcTotal = (serviceHours * 60 + serviceMinutes).coerceAtLeast(15)
+        val outTotal = (outageHours * 60 + outageMinutes).coerceAtLeast(15)
+        val zone = uiState.value.zoneId
+        val refMillis = parseDateTimeMillis(refDateStr, refTimeStr, zone) ?: run {
+            statusMessage.value = "Fecha u hora de referencia inválida (usa AAAA-MM-DD y HH:mm)."
+            return
+        }
+
+        val cycle = RotationCycle(
+            id = "cyc_${UUID.randomUUID().toString().take(8)}",
+            name = cleanName,
+            description = description.trim(),
+            serviceDurationMinutes = svcTotal,
+            outageDurationMinutes = outTotal,
+            referenceEpochMillis = refMillis,
+            orderedGroupIds = orderedGroupIds,
+            isActive = isActive
+        )
+
+        viewModelScope.launch {
+            repository.saveCycleWithClonedGroups(cycle, clonedGroups)
+            refreshSystemHooks()
+            val extraNote = if (orderedGroupIds.size > cycle.maxGroupsSupported) {
+                " (afectación ajustada a ${cycle.effectiveOutageMinutes / 60}h para rotar ${orderedGroupIds.size} grupos)"
+            } else {
+                ""
+            }
+            statusMessage.value = "Ciclo \"$cleanName\" duplicado con ${clonedGroups.size} grupo(s) clonado(s)$extraNote."
+        }
+    }
+
     fun toggleCycleActive(cycleId: String) {
         viewModelScope.launch {
             repository.toggleCycleActive(cycleId)
@@ -403,11 +496,15 @@ class CircuitsViewModel(
         }
     }
 
-    fun deleteCycle(id: String) {
+    fun deleteCycle(id: String, deleteExclusiveGroups: Boolean = false) {
         viewModelScope.launch {
-            repository.deleteCycle(id)
+            repository.deleteCycle(id, deleteExclusiveGroups = deleteExclusiveGroups)
             refreshSystemHooks()
-            statusMessage.value = "Ciclo eliminado."
+            statusMessage.value = if (deleteExclusiveGroups) {
+                "Ciclo y sus grupos exclusivos eliminados (respaldo local guardado)."
+            } else {
+                "Ciclo eliminado."
+            }
         }
     }
 
@@ -416,7 +513,8 @@ class CircuitsViewModel(
         name: String,
         description: String,
         selectedCircuitCodes: Set<String>,
-        targetCycleId: String? = null
+        targetCycleId: String? = null,
+        templateGroup: ScheduleGroup? = null
     ) {
         val cleanName = name.trim()
         if (cleanName.isEmpty()) {
@@ -431,6 +529,10 @@ class CircuitsViewModel(
             .toEpochMilli()
 
         val group = existing?.copy(
+            name = cleanName,
+            description = description.trim()
+        ) ?: templateGroup?.copy(
+            id = groupId,
             name = cleanName,
             description = description.trim()
         ) ?: ScheduleGroup(

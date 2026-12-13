@@ -67,7 +67,7 @@ Al tocar un circuito (o pulsar **Detalles**) se abre su vista extendida:
 
 La pestaña **Calendario** permite planificar por fecha o por circuito:
 
-- **Selector superior de fecha** (con botones rápidos a días cercanos, indicador permanente del ciclo activo vigente —destacando el día o semana en que inicia un ciclo nuevo—) y filtros con íconos:
+- **Selector superior de fecha** (con botones rápidos a días cercanos, límite inferior automático desde la fecha del primer ciclo configurado cuando existen ciclos —respetando excepciones o pronósticos con fecha previa—, indicador permanente del ciclo activo vigente —destacando el día o semana en que inicia un ciclo nuevo—) y filtros con íconos:
   - *Todos*
   - *Favoritos*
   - *Con servicio*
@@ -75,8 +75,8 @@ La pestaña **Calendario** permite planificar por fecha o por circuito:
   - *Sin info*
 - **Modos de vista**:
   - **Diario**: estado y línea de tiempo de cada circuito filtrado para la fecha elegida.
-  - **Semanal**: muestra la semana natural completa correspondiente a la fecha elegida (con número de semana del año e inicio configurable entre *Automático de Android*, *Domingo* o *Lunes ISO 8601*), navegación semanal y resumen visual por circuito.
-  - **Detallado**: foco en un circuito específico con botón **Hoy**, rueda cilíndrica 3D sincronizada, resumen total de horas **Con servicio** / **Sin servicio** e intervalos completos del día (`00:00` – `24:00`).
+  - **Semanal**: muestra la semana natural completa correspondiente a la fecha elegida (con número de semana del año e inicio configurable entre *Automático de Android*, *Domingo* o *Lunes ISO 8601*), navegación semanal (habilitada dentro de la semana de inicio del primer ciclo y bloqueada antes) y resumen visual por circuito.
+  - **Detallado**: foco en un circuito específico con botón **Hoy**, rueda cilíndrica 3D sincronizada (acotada también a la fecha mínima navegable), resumen total de horas **Con servicio** / **Sin servicio** e intervalos completos del día (`00:00` – `24:00`).
   - **Rotativos**: tarjetas ordenadas según el ciclo activo vigente en la fecha seleccionada (mostrando solo el nuevo ciclo en días de cambio), con etiquetas compactas de circuito pulsables para abrir su detalle.
   - **Fijos**: tarjetas agrupadas por horario fijo con los circuitos representados destacados en etiquetas compactas de color pulsables para abrir su detalle.
 
@@ -97,10 +97,10 @@ La pestaña **Circuitos** mantiene fija su barra superior al hacer scroll y se d
   - **Sin prog.**: sin horario base asignado.
 
 ### B. Programación
-Contiene 5 subsecciones:
+Contiene 5 subsecciones (incluyendo el interruptor persistente **Solo vigentes** en *Ciclos* y *Grupos* para ocultar elementos históricos, programados o inactivos y mostrar cuántos quedaron ocultos sin borrar nada):
 
-1. **Ciclos**: define la duración con servicio, la duración sin servicio, el estado **Ciclo activo**, la fecha/hora de inicio y el orden de los grupos; el sistema calcula automáticamente el desfase de cada grupo.
-2. **Grupos**: crea o edita grupos rotativos asignándolos directamente a un **ciclo rotativo** y eligiendo varios circuitos a la vez. Un circuito puede participar en distintos grupos si pertenecen a **ciclos diferentes**, bloqueando únicamente duplicados dentro del mismo ciclo.
+1. **Ciclos**: define la duración con servicio, la duración sin servicio, el estado **Ciclo activo**, la fecha/hora de inicio y el orden de los grupos; el sistema calcula automáticamente el desfase de cada grupo y muestra primero el ciclo vigente ahora. Permite **Duplicar** un ciclo existente (creando una copia inactiva con grupos propios clonados sin alterar los originales) y, al **Eliminar** un ciclo no vigente, marcar opcionalmente la eliminación de sus grupos exclusivos (con respaldo local previo y conservando intactos los grupos compartidos con otros ciclos).
+2. **Grupos**: crea, edita o **duplica** grupos rotativos (conservando circuitos, duraciones y desfase en *"Sin ciclo"* para no afectar al grupo original) y asigna varios circuitos a la vez. Un circuito puede participar en distintos grupos si pertenecen a **ciclos diferentes**, bloqueando únicamente duplicados dentro del mismo ciclo.
 3. **Fijos**: reglas por días de la semana (`L M X J V S D`), hora de inicio/fin (incluyendo cruce de medianoche) y vigencia opcional por rango de fechas.
 4. **Excepciones**: anulaciones puntuales de **1 día** o por **rango de fechas (Desde / Hasta)** como un registro único, indicando si el circuito estará *Con servicio* o *Sin servicio* y el motivo.
 5. **Relaciones**: vincula un **circuito dependiente** con un **circuito referencia**. Existen 5 tipos:

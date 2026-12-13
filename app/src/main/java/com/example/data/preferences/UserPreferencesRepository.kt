@@ -48,6 +48,7 @@ data class UserPreferences(
     val centerTimelineOnNow: Boolean = false,
     val timelineHourStepHours: Int = 4,
     val showProgrammingCategoryInfoByDefault: Boolean = false,
+    val onlyCurrentProgramming: Boolean = false,
     val activeConfigVersion: Int = AppVersionConfig.APP_VERSION_CODE,
     val activeConfigVersionName: String = AppVersionConfig.APP_VERSION_NAME,
     val activeConfigTimestampMillis: Long = 0L,
@@ -124,6 +125,7 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         val CENTER_TIMELINE_ON_NOW = booleanPreferencesKey("center_timeline_on_now")
         val TIMELINE_HOUR_STEP_HOURS = intPreferencesKey("timeline_hour_step_hours")
         val SHOW_PROGRAMMING_INFO_DEFAULT = booleanPreferencesKey("show_programming_info_default")
+        val ONLY_CURRENT_PROGRAMMING = booleanPreferencesKey("only_current_programming")
         val ACTIVE_CONFIG_VERSION = intPreferencesKey("active_config_version")
         val ACTIVE_CONFIG_VERSION_NAME = stringPreferencesKey("active_config_version_name")
         val ACTIVE_CONFIG_TIMESTAMP = longPreferencesKey("active_config_timestamp")
@@ -235,6 +237,7 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
             centerTimelineOnNow = prefs[Keys.CENTER_TIMELINE_ON_NOW] ?: false,
             timelineHourStepHours = normalizeTimelineHourStep(prefs[Keys.TIMELINE_HOUR_STEP_HOURS] ?: 4),
             showProgrammingCategoryInfoByDefault = prefs[Keys.SHOW_PROGRAMMING_INFO_DEFAULT] ?: false,
+            onlyCurrentProgramming = prefs[Keys.ONLY_CURRENT_PROGRAMMING] ?: false,
             activeConfigVersion = activeNum,
             activeConfigVersionName = activeName,
             activeConfigTimestampMillis = activeTs,
@@ -610,6 +613,12 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setNotifyAppUpdates(enabled: Boolean) {
         dataStore.edit {
             it[Keys.NOTIFY_APP_UPDATES] = enabled
+        }
+    }
+
+    suspend fun setOnlyCurrentProgramming(enabled: Boolean) {
+        dataStore.edit {
+            it[Keys.ONLY_CURRENT_PROGRAMMING] = enabled
         }
     }
 

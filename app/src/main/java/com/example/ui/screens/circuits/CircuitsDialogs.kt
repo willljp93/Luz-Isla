@@ -303,6 +303,7 @@ fun CircuitEditorDialog(
 @Composable
 fun GroupEditorDialog(
     existing: ScheduleGroup?,
+    duplicateTemplate: ScheduleGroup? = null,
     allCircuits: List<Circuit>,
     initialMemberCodes: Set<String>,
     groups: List<ScheduleGroup> = emptyList(),
@@ -317,10 +318,19 @@ fun GroupEditorDialog(
         targetCycleId: String?
     ) -> Unit
 ) {
-    var name by remember { mutableStateOf(existing?.name ?: "") }
-    var description by remember { mutableStateOf(existing?.description ?: "") }
+    val isDuplicating = existing == null && duplicateTemplate != null
+    var name by remember {
+        mutableStateOf(
+            when {
+                existing != null -> existing.name
+                duplicateTemplate != null -> "${duplicateTemplate.name} (copia)"
+                else -> ""
+            }
+        )
+    }
+    var description by remember { mutableStateOf((existing ?: duplicateTemplate)?.description ?: "") }
     var selectedCodes by remember { mutableStateOf(initialMemberCodes) }
-    var selectedCycleId by remember { mutableStateOf(initialCycleId) }
+    var selectedCycleId by remember { mutableStateOf(if (isDuplicating) null else initialCycleId) }
     var showMemberPicker by remember { mutableStateOf(false) }
 
     val conflictingInTargetCycle = remember(selectedCycleId, selectedCodes, groups, cycles, allCircuits, existing) {
@@ -336,8 +346,16 @@ fun GroupEditorDialog(
     }
 
     CompactFormDialog(
-        title = if (existing == null) "Nuevo grupo de circuitos" else "Editar grupo",
-        subtitle = "Agrupación rotativa por ciclo",
+        title = when {
+            existing != null -> "Editar grupo"
+            isDuplicating -> "Duplicar grupo"
+            else -> "Nuevo grupo de circuitos"
+        },
+        subtitle = if (isDuplicating && duplicateTemplate != null) {
+            "Copia con parámetros (${duplicateTemplate.serviceDurationMinutes / 60}h / ${duplicateTemplate.outageDurationMinutes / 60}h)"
+        } else {
+            "Agrupación rotativa por ciclo"
+        },
         icon = Icons.Filled.GroupWork,
         dialogTag = "group_editor_dialog",
         onDismiss = onDismiss,
@@ -358,6 +376,21 @@ fun GroupEditorDialog(
             label = "Descripción (opcional)",
             singleLine = true
         )
+        if (isDuplicating && selectedCycleId == null) {
+            Surface(
+                shape = ExpressiveDialogTokens.SectionCardShape,
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                border = expressiveHairlineBorder(alpha = 0.55f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Comienza en \"Sin ciclo\" para conservar intactos los circuitos y el orden del grupo original.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(10.dp)
+                )
+            }
+        }
         if (cycles.isNotEmpty()) {
             DialogSectionLabel("Ciclo rotativo")
             SingleLineScrollableRow(

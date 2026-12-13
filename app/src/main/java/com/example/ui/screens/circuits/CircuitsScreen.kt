@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.EventNote
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Edit
@@ -59,6 +61,7 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -76,6 +79,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -88,13 +92,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import java.util.UUID
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.domain.engine.ScheduleEngine
 import com.example.domain.model.Circuit
@@ -135,8 +142,8 @@ fun CircuitsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var editingCircuit by remember { mutableStateOf<Pair<Boolean, Circuit?>?>(null) }
-    var editingCycle by remember { mutableStateOf<Pair<Boolean, RotationCycle?>?>(null) }
-    var editingGroup by remember { mutableStateOf<Pair<Boolean, ScheduleGroup?>?>(null) }
+    var editingCycle by remember { mutableStateOf<CycleEditorTarget?>(null) }
+    var editingGroup by remember { mutableStateOf<GroupEditorTarget?>(null) }
     var pickingMembersForGroup by remember { mutableStateOf<ScheduleGroup?>(null) }
     var editingFixed by remember { mutableStateOf<Pair<Boolean, FixedScheduleRule?>?>(null) }
     var editingException by remember { mutableStateOf<Pair<Boolean, ManualException?>?>(null) }
@@ -183,8 +190,8 @@ fun CircuitsScreen(
                     when (state.primaryTab) {
                         CircuitsPrimaryTab.CIRCUIT_EDITOR -> editingCircuit = true to null
                         CircuitsPrimaryTab.PROGRAMMING -> when (state.programmingSubTab) {
-                            ProgrammingSubTab.CYCLES -> editingCycle = true to null
-                            ProgrammingSubTab.GROUPS -> editingGroup = true to null
+                            ProgrammingSubTab.CYCLES -> editingCycle = CycleEditorTarget.New
+                            ProgrammingSubTab.GROUPS -> editingGroup = GroupEditorTarget.New
                             ProgrammingSubTab.FIXED -> editingFixed = true to null
                             ProgrammingSubTab.EXCEPTIONS -> editingException = true to null
                             ProgrammingSubTab.RELATIONS -> editingRelation = true to null
@@ -308,15 +315,30 @@ fun CircuitsScreen(
                                     ) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
                                                 text = "Categoría de programación",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
                                             )
+                                            if (
+                                                state.programmingSubTab == ProgrammingSubTab.CYCLES ||
+                                                state.programmingSubTab == ProgrammingSubTab.GROUPS
+                                            ) {
+                                                OnlyCurrentProgrammingToggle(
+                                                    checked = state.onlyCurrentProgramming,
+                                                    onToggle = {
+                                                        viewModel.setOnlyCurrentProgramming(!state.onlyCurrentProgramming)
+                                                    },
+                                                    modifier = Modifier.testTag("programming_only_current_toggle")
+                                                )
+                                            }
                                             CategoryInfoToggleIndicator(
                                                 isExpanded = infoVisible,
                                                 categoryLabel = state.programmingSubTab.label,
@@ -713,12 +735,33 @@ fun CircuitsScreen(
                                             title = "Sin ciclos rotativos",
                                             subtitle = "Crea un ciclo para definir la duración del servicio y el orden de rotación.",
                                             actionLabel = "Agregar ciclo",
-                                            onAction = { editingCycle = true to null },
+                                            onAction = { editingCycle = CycleEditorTarget.New },
                                             modifier = Modifier.testTag("circuits_empty_cycles_card")
                                         )
                                     }
+                                } else if (state.onlyCurrentProgramming && state.displayedCycles.isEmpty()) {
+                                    item(key = "cycles_no_current") {
+                                        StateNoticeCard(
+                                            icon = Icons.Filled.VisibilityOff,
+                                            title = "No hay ciclo vigente ahora",
+                                            subtitle = "Tienes ${state.cycles.size} ciclo(s) guardado(s) (históricos, programados o inactivos). Ninguno se ha borrado.",
+                                            actionLabel = "Mostrar todos",
+                                            onAction = { viewModel.setOnlyCurrentProgramming(false) },
+                                            modifier = Modifier.testTag("circuits_no_current_cycle_card")
+                                        )
+                                    }
                                 } else {
-                                    items(state.cycles, key = { it.id }) { cycle ->
+                                    if (state.onlyCurrentProgramming && state.hiddenCyclesCount > 0) {
+                                        item(key = "cycles_only_current_banner") {
+                                            OnlyCurrentFilterBanner(
+                                                hiddenCount = state.hiddenCyclesCount,
+                                                bannerTag = "cycles_hidden_banner",
+                                                buttonTag = "cycles_show_all_button",
+                                                onShowAll = { viewModel.setOnlyCurrentProgramming(false) }
+                                            )
+                                        }
+                                    }
+                                    items(state.displayedCycles, key = { it.id }) { cycle ->
                                         val orderedNames = cycle.orderedGroupIds.mapIndexed { idx, gid ->
                                             val gName = state.groups.firstOrNull { it.id == gid }?.name ?: gid
                                             val offsetH = (idx * cycle.serviceDurationMinutes) / 60f
@@ -754,7 +797,8 @@ fun CircuitsScreen(
                                                 }
                                             },
                                             onToggleActive = { viewModel.toggleCycleActive(cycle.id) },
-                                            onEdit = { editingCycle = false to cycle },
+                                            onDuplicate = { editingCycle = CycleEditorTarget.Duplicate(cycle) },
+                                            onEdit = { editingCycle = CycleEditorTarget.Edit(cycle) },
                                             onDelete = { pendingDeleteTarget = PendingDeleteTarget.CycleTarget(cycle) }
                                         )
                                     }
@@ -769,12 +813,37 @@ fun CircuitsScreen(
                                             title = "Sin grupos definidos",
                                             subtitle = "Agrupa circuitos que comparten el mismo bloque horario para vincularlos a un ciclo.",
                                             actionLabel = "Agregar grupo",
-                                            onAction = { editingGroup = true to null },
+                                            onAction = { editingGroup = GroupEditorTarget.New },
                                             modifier = Modifier.testTag("circuits_empty_groups_card")
                                         )
                                     }
+                                } else if (state.onlyCurrentProgramming && state.displayedGroups.isEmpty()) {
+                                    item(key = "groups_no_current") {
+                                        StateNoticeCard(
+                                            icon = Icons.Filled.VisibilityOff,
+                                            title = "No hay grupos vigentes ahora",
+                                            subtitle = if (state.cycles.isNotEmpty()) {
+                                                "Tienes ${state.groups.size} grupo(s) guardado(s), pero no hay ciclo vigente ahora o no pertenecen a él. Ninguno se ha borrado."
+                                            } else {
+                                                "Tienes ${state.groups.size} grupo(s) guardado(s) marcados como inactivos. Ninguno se ha borrado."
+                                            },
+                                            actionLabel = "Mostrar todos",
+                                            onAction = { viewModel.setOnlyCurrentProgramming(false) },
+                                            modifier = Modifier.testTag("circuits_no_current_groups_card")
+                                        )
+                                    }
                                 } else {
-                                    items(state.groups, key = { it.id }) { grp ->
+                                    if (state.onlyCurrentProgramming && state.hiddenGroupsCount > 0) {
+                                        item(key = "groups_only_current_banner") {
+                                            OnlyCurrentFilterBanner(
+                                                hiddenCount = state.hiddenGroupsCount,
+                                                bannerTag = "groups_hidden_banner",
+                                                buttonTag = "groups_show_all_button",
+                                                onShowAll = { viewModel.setOnlyCurrentProgramming(false) }
+                                            )
+                                        }
+                                    }
+                                    items(state.displayedGroups, key = { it.id }) { grp ->
                                         val memberCodes = state.groupMembersByGroupId[grp.id].orEmpty()
                                         val assigned = state.allCircuits.filter { it.code.trim().uppercase() in memberCodes }
                                         val parentCycles = state.cycles.filter { grp.id in it.orderedGroupIds }
@@ -782,7 +851,9 @@ fun CircuitsScreen(
                                             shape = MaterialTheme.shapes.large,
                                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-                                            modifier = Modifier.fillMaxWidth()
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("group_card_${grp.id}")
                                         ) {
                                             Column(
                                                 modifier = Modifier.padding(14.dp),
@@ -804,14 +875,26 @@ fun CircuitsScreen(
                                                         }
                                                     }
                                                     IconButton(
-                                                        onClick = { editingGroup = false to grp },
-                                                        modifier = Modifier.size(48.dp)
+                                                        onClick = { editingGroup = GroupEditorTarget.Duplicate(grp) },
+                                                        modifier = Modifier
+                                                            .size(48.dp)
+                                                            .testTag("group_duplicate_button_${grp.id}")
+                                                    ) {
+                                                        Icon(Icons.Filled.ContentCopy, contentDescription = "Duplicar grupo ${grp.name}")
+                                                    }
+                                                    IconButton(
+                                                        onClick = { editingGroup = GroupEditorTarget.Edit(grp) },
+                                                        modifier = Modifier
+                                                            .size(48.dp)
+                                                            .testTag("group_edit_button_${grp.id}")
                                                     ) {
                                                         Icon(Icons.Filled.Edit, contentDescription = "Editar grupo ${grp.name}")
                                                     }
                                                     IconButton(
                                                         onClick = { pendingDeleteTarget = PendingDeleteTarget.GroupTarget(grp) },
-                                                        modifier = Modifier.size(48.dp)
+                                                        modifier = Modifier
+                                                            .size(48.dp)
+                                                            .testTag("group_delete_button_${grp.id}")
                                                     ) {
                                                         Icon(
                                                             Icons.Filled.Delete,
@@ -996,38 +1079,113 @@ fun CircuitsScreen(
         )
     }
 
-    editingCycle?.let { (_, existing) ->
+    editingCycle?.let { target ->
+        val duplicationDraft = remember(target) {
+            if (target !is CycleEditorTarget.Duplicate) {
+                null
+            } else {
+                val template = target.template
+                val clonedByOrigId = linkedMapOf<String, ScheduleGroup>()
+                template.orderedGroupIds.distinct().forEach { origGid ->
+                    val origGroup = state.groups.firstOrNull { it.id == origGid } ?: return@forEach
+                    val members = state.groupMembersByGroupId[origGid].orEmpty().ifEmpty {
+                        state.allCircuits.filter { it.groupId == origGid }
+                            .map { it.code.trim().uppercase() }
+                            .toSet()
+                    }.sorted()
+                    clonedByOrigId[origGid] = origGroup.copy(
+                        id = "grp_${UUID.randomUUID().toString().take(8)}",
+                        name = "${origGroup.name} (copia)",
+                        memberCodes = members,
+                        isActive = false
+                    )
+                }
+                val prefilledCycle = template.copy(
+                    name = "${template.name} (copia)",
+                    orderedGroupIds = template.orderedGroupIds.mapNotNull { clonedByOrigId[it]?.id },
+                    isActive = false
+                )
+                prefilledCycle to clonedByOrigId.values.toList()
+            }
+        }
+        val existingCycle = (target as? CycleEditorTarget.Edit)?.cycle
+        val clonedDraftGroups = duplicationDraft?.second.orEmpty()
         CycleEditorDialog(
-            existing = existing,
-            groups = state.groups,
+            existing = existingCycle,
+            duplicateTemplate = duplicationDraft?.first,
+            groups = state.groups + clonedDraftGroups,
             allCircuits = state.allCircuits,
             zoneId = state.zoneId,
             use24h = state.use24h,
             onDismiss = { editingCycle = null },
-            onSave = viewModel::saveCycle
+            onSave = { id, name, description, sH, sM, oH, oM, refDateStr, refTimeStr, orderedIds, isActive ->
+                if (target is CycleEditorTarget.Duplicate) {
+                    val selectedCloned = clonedDraftGroups.filter { it.id in orderedIds }
+                    viewModel.saveDuplicatedCycle(
+                        name = name,
+                        description = description,
+                        serviceHours = sH,
+                        serviceMinutes = sM,
+                        outageHours = oH,
+                        outageMinutes = oM,
+                        refDateStr = refDateStr,
+                        refTimeStr = refTimeStr,
+                        orderedGroupIds = orderedIds,
+                        isActive = isActive,
+                        clonedGroups = selectedCloned
+                    )
+                } else {
+                    viewModel.saveCycle(
+                        id = id,
+                        name = name,
+                        description = description,
+                        serviceHours = sH,
+                        serviceMinutes = sM,
+                        outageHours = oH,
+                        outageMinutes = oM,
+                        refDateStr = refDateStr,
+                        refTimeStr = refTimeStr,
+                        orderedGroupIds = orderedIds,
+                        isActive = isActive
+                    )
+                }
+            }
         )
     }
 
-    editingGroup?.let { (_, existing) ->
-        val currentMembers = if (existing == null) {
+    editingGroup?.let { target ->
+        val existingGroup = (target as? GroupEditorTarget.Edit)?.group
+        val templateGroup = (target as? GroupEditorTarget.Duplicate)?.template
+        val sourceGroup = existingGroup ?: templateGroup
+        val currentMembers = if (sourceGroup == null) {
             emptySet()
         } else {
-            state.groupMembersByGroupId[existing.id].orEmpty().ifEmpty {
-                state.allCircuits.filter { it.groupId == existing.id }.map { it.code }.toSet()
+            state.groupMembersByGroupId[sourceGroup.id].orEmpty().ifEmpty {
+                state.allCircuits.filter { it.groupId == sourceGroup.id }.map { it.code }.toSet()
             }
         }
-        val initialCycleId = existing?.let { grp ->
+        val initialCycleId = existingGroup?.let { grp ->
             state.cycles.firstOrNull { grp.id in it.orderedGroupIds }?.id
         }
         GroupEditorDialog(
-            existing = existing,
+            existing = existingGroup,
+            duplicateTemplate = templateGroup,
             allCircuits = state.allCircuits,
             initialMemberCodes = currentMembers,
             groups = state.groups,
             cycles = state.cycles,
             initialCycleId = initialCycleId,
             onDismiss = { editingGroup = null },
-            onSave = viewModel::saveGroup
+            onSave = { id, name, description, selectedCodes, targetCycleId ->
+                viewModel.saveGroup(
+                    id = id,
+                    name = name,
+                    description = description,
+                    selectedCircuitCodes = selectedCodes,
+                    targetCycleId = targetCycleId,
+                    templateGroup = templateGroup
+                )
+            }
         )
     }
 
@@ -1084,13 +1242,42 @@ fun CircuitsScreen(
     }
 
     pendingDeleteTarget?.let { target ->
+        var deleteExclusiveGroups by remember(target) { mutableStateOf(false) }
+        val cycleDeletionInfo = remember(target, state.cycles, state.groups, state.governingCycleIdNow) {
+            if (target !is PendingDeleteTarget.CycleTarget) {
+                null
+            } else {
+                val otherCycleGroupIds = state.cycles
+                    .filter { it.id != target.cycle.id }
+                    .flatMap { it.orderedGroupIds }
+                    .toSet()
+                val linkedGroups = target.cycle.orderedGroupIds
+                    .distinct()
+                    .mapNotNull { gid -> state.groups.firstOrNull { it.id == gid } }
+                val exclusiveGroups = linkedGroups.filter { it.id !in otherCycleGroupIds }
+                val sharedGroups = linkedGroups.filter { it.id in otherCycleGroupIds }
+                CycleDeletionDialogInfo(
+                    isGoverningNow = target.cycle.id == state.governingCycleIdNow,
+                    exclusiveGroups = exclusiveGroups,
+                    sharedGroups = sharedGroups
+                )
+            }
+        }
         val (title, message) = when (target) {
             is PendingDeleteTarget.CircuitTarget ->
                 "Eliminar ${target.circuit.code}" to "¿Deseas eliminar permanentemente este circuito? También puedes desactivarlo temporalmente para conservar sus datos."
-            is PendingDeleteTarget.CycleTarget ->
-                "Eliminar ciclo \"${target.cycle.name}\"" to "¿Deseas eliminar este ciclo rotativo? Los grupos vinculados dejarán de rotar automáticamente."
+            is PendingDeleteTarget.CycleTarget -> {
+                val baseMsg = "¿Deseas eliminar este ciclo rotativo? Los grupos que conserves mantendrán su propia programación acumulada y sus circuitos."
+                val sharedSuffix = cycleDeletionInfo?.sharedGroups
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.let { shared ->
+                        "\n\nLos grupos compartidos con otros ciclos (${shared.joinToString(", ") { it.name }}) nunca se eliminan."
+                    }
+                    .orEmpty()
+                "Eliminar ciclo \"${target.cycle.name}\"" to (baseMsg + sharedSuffix)
+            }
             is PendingDeleteTarget.GroupTarget ->
-                "Eliminar grupo \"${target.group.name}\"" to "¿Deseas eliminar este grupo? Sus circuitos quedarán sin grupo asignado."
+                "Eliminar grupo \"${target.group.name}\"" to "¿Deseas eliminar este grupo? Sus circuitos se reasignarán o quedarán sin grupo."
             is PendingDeleteTarget.FixedRuleTarget ->
                 "Eliminar horario fijo" to "¿Deseas eliminar la regla fija del circuito ${target.rule.circuitCode}?"
             is PendingDeleteTarget.ExceptionTarget ->
@@ -1117,7 +1304,10 @@ fun CircuitsScreen(
                     onConfirm = {
                         when (target) {
                             is PendingDeleteTarget.CircuitTarget -> viewModel.deleteCircuit(target.circuit.code)
-                            is PendingDeleteTarget.CycleTarget -> viewModel.deleteCycle(target.cycle.id)
+                            is PendingDeleteTarget.CycleTarget -> viewModel.deleteCycle(
+                                id = target.cycle.id,
+                                deleteExclusiveGroups = deleteExclusiveGroups
+                            )
                             is PendingDeleteTarget.GroupTarget -> viewModel.deleteGroup(target.group.id)
                             is PendingDeleteTarget.FixedRuleTarget -> viewModel.deleteFixedRule(target.rule.id)
                             is PendingDeleteTarget.ExceptionTarget -> viewModel.deleteManualException(target.exception.id)
@@ -1133,8 +1323,84 @@ fun CircuitsScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (cycleDeletionInfo != null && cycleDeletionInfo.exclusiveGroups.isNotEmpty()) {
+                if (!cycleDeletionInfo.isGoverningNow) {
+                    val exclusiveNames = cycleDeletionInfo.exclusiveGroups.joinToString(", ") { it.name }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            val checkInteraction = remember { MutableInteractionSource() }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .toggleable(
+                                        value = deleteExclusiveGroups,
+                                        role = Role.Checkbox,
+                                        interactionSource = checkInteraction,
+                                        indication = ripple(bounded = true),
+                                        onValueChange = { deleteExclusiveGroups = it }
+                                    )
+                                    .padding(horizontal = 4.dp, vertical = 4.dp)
+                                    .testTag("circuits_delete_cycle_exclusive_checkbox")
+                            ) {
+                                Checkbox(
+                                    checked = deleteExclusiveGroups,
+                                    onCheckedChange = null
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Eliminar también sus grupos exclusivos (${cycleDeletionInfo.exclusiveGroups.size})",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Text(
+                                text = "Exclusivos de este ciclo: $exclusiveNames. Sus circuitos rotativos pasarán a otro grupo disponible o a Por fecha (sin grupo), con respaldo local previo.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        text = "Este es el ciclo vigente ahora; sus grupos no se ofrecen para borrado en cascada desde aquí.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
         }
     }
+}
+
+private data class CycleDeletionDialogInfo(
+    val isGoverningNow: Boolean,
+    val exclusiveGroups: List<ScheduleGroup>,
+    val sharedGroups: List<ScheduleGroup>
+)
+
+private sealed interface CycleEditorTarget {
+    data object New : CycleEditorTarget
+    data class Edit(val cycle: RotationCycle) : CycleEditorTarget
+    data class Duplicate(val template: RotationCycle) : CycleEditorTarget
+}
+
+private sealed interface GroupEditorTarget {
+    data object New : GroupEditorTarget
+    data class Edit(val group: ScheduleGroup) : GroupEditorTarget
+    data class Duplicate(val template: ScheduleGroup) : GroupEditorTarget
 }
 
 private sealed interface PendingDeleteTarget {
@@ -1144,6 +1410,128 @@ private sealed interface PendingDeleteTarget {
     data class FixedRuleTarget(val rule: FixedScheduleRule) : PendingDeleteTarget
     data class ExceptionTarget(val exception: ManualException) : PendingDeleteTarget
     data class RelationTarget(val relation: CircuitRelation) : PendingDeleteTarget
+}
+
+@Composable
+private fun OnlyCurrentProgrammingToggle(
+    checked: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val description = if (checked) {
+        "Solo vigentes activado. Tocar para mostrar todos"
+    } else {
+        "Solo vigentes desactivado. Tocar para ocultar históricos e inactivos"
+    }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .semantics {
+                contentDescription = description
+                stateDescription = if (checked) "Activado" else "Desactivado"
+            }
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = { onToggle() }
+            )
+    ) {
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = if (checked) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceContainer
+            },
+            border = BorderStroke(
+                1.dp,
+                if (checked) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant
+                }
+            ),
+            modifier = Modifier.defaultMinSize(minHeight = 26.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Icon(
+                    imageVector = if (checked) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+                    contentDescription = null,
+                    tint = if (checked) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = "Solo vigentes",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (checked) FontWeight.Bold else FontWeight.Medium,
+                    color = if (checked) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OnlyCurrentFilterBanner(
+    hiddenCount: Int,
+    bannerTag: String,
+    buttonTag: String,
+    onShowAll: () -> Unit
+) {
+    val hiddenLabel = if (hiddenCount == 1) "1 oculto" else "$hiddenCount ocultos"
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(bannerTag)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Visibility,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = "Mostrando solo vigentes ($hiddenLabel)",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(
+                onClick = onShowAll,
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag(buttonTag)
+            ) {
+                Text("Mostrar todos", maxLines = 1, softWrap = false)
+            }
+        }
+    }
 }
 
 @Composable
@@ -1546,6 +1934,7 @@ private fun CycleAdminCard(
     subtitle: String,
     detail: String,
     onToggleActive: () -> Unit,
+    onDuplicate: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -1564,7 +1953,9 @@ private fun CycleAdminCard(
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
             }
         ),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("cycle_card_${cycle.id}")
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -1639,10 +2030,28 @@ private fun CycleAdminCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
             ) {
-                IconButton(onClick = onEdit, modifier = Modifier.size(48.dp)) {
+                IconButton(
+                    onClick = onDuplicate,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("cycle_duplicate_button_${cycle.id}")
+                ) {
+                    Icon(Icons.Filled.ContentCopy, contentDescription = "Duplicar ${cycle.name}")
+                }
+                IconButton(
+                    onClick = onEdit,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("cycle_edit_button_${cycle.id}")
+                ) {
                     Icon(Icons.Filled.Edit, contentDescription = "Editar ${cycle.name}")
                 }
-                IconButton(onClick = onDelete, modifier = Modifier.size(48.dp)) {
+                IconButton(
+                    onClick = onDelete,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("cycle_delete_button_${cycle.id}")
+                ) {
                     Icon(
                         Icons.Filled.Delete,
                         contentDescription = "Eliminar ${cycle.name}",

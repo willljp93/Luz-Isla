@@ -309,10 +309,16 @@ class CalendarRotativosCycleFilteringTest {
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("calendar_cycle_activation_badge", useUnmergedTree = true).assertIsDisplayed()
 
-            // Navigate before Cycle 1 (Nov 20) in Rotativos -> empty notice card
+            // Navigate before Cycle 1 (Nov 20) -> clamped to earliest cycle date (Nov 22);
+            // deactivating cyc_old while cyc_new (Dec 4) remains active leaves Nov 22 with empty notice card
             vm.selectViewMode(CalendarViewMode.GROUPS)
             vm.selectDate(LocalDate.of(2026, 11, 20))
-            vm.uiState.first { it.selectedDate == LocalDate.of(2026, 11, 20) && it.groupTimelines.isEmpty() }
+            val clampedNov22 = vm.uiState.first { it.selectedDate == nov22 && !it.canNavigatePrevious }
+            assertEquals(nov22, clampedNov22.selectedDate)
+            assertFalse(clampedNov22.canNavigatePrevious)
+
+            repository.toggleCycleActive("cyc_old")
+            vm.uiState.first { it.selectedDate == nov22 && it.groupTimelines.isEmpty() }
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("calendar_no_groups_notice").assertIsDisplayed()
         } finally {

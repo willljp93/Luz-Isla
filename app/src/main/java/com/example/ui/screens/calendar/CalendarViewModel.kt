@@ -100,6 +100,8 @@ data class CalendarUiState(
     val weekYear: Int = 2026,
     val weekRangeText: String = "",
     val isCurrentWeek: Boolean = false,
+    val minCalendarDate: LocalDate? = null,
+    val canNavigatePrevious: Boolean = true,
     val activeCycleBanner: ActiveCycleBannerUi? = null,
     val hasAnyForecastOnSelectedDate: Boolean = false,
     val use24h: Boolean = false,
@@ -138,6 +140,32 @@ class CalendarViewModel(
         CalendarControls(date, mode, filter, chosenCode, pickedSeg)
     }
 
+    @Volatile
+    private var latestMinCalendarDate: LocalDate? = null
+
+    @Volatile
+    private var latestWeekDefinition: CalendarWeekDefinition =
+        CalendarWeekUtils.resolveWeekDefinition(CalendarWeekStart.AUTOMATIC)
+
+    private fun resolveMinCalendarDate(snapshot: ScheduleSnapshot, zoneId: ZoneId): LocalDate? {
+        val earliestCycleDate = snapshot.cycles.minOfOrNull { cycle ->
+            Instant.ofEpochMilli(cycle.referenceEpochMillis).atZone(zoneId).toLocalDate()
+        } ?: return null
+        val earliestDatedException = snapshot.manualExceptions.minOfOrNull { LocalDate.ofEpochDay(it.dateEpochDay) }
+        val earliestDatedForecast = snapshot.explicitForecasts.minOfOrNull { LocalDate.ofEpochDay(it.dateEpochDay) }
+        val earliestFixedFrom = snapshot.fixedRules.mapNotNull { it.validFromEpochDay }.minOfOrNull { LocalDate.ofEpochDay(it) }
+        val earliestDatedRecord = listOfNotNull(
+            earliestDatedException,
+            earliestDatedForecast,
+            earliestFixedFrom
+        ).minOrNull()
+        return if (earliestDatedRecord != null && earliestDatedRecord.isBefore(earliestCycleDate)) {
+            earliestDatedRecord
+        } else {
+            earliestCycleDate
+        }
+    }
+
     val uiState: StateFlow<CalendarUiState> = combine(
         repository.snapshotFlow,
         prefsRepo.preferencesFlow,
@@ -146,7 +174,16 @@ class CalendarViewModel(
     ) { snapshot, prefs, controls, nowMillis ->
         val zoneId = ScheduleEngine.effectiveZone(prefs.useSystemTimezone, prefs.manualTimezoneId)
         val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
-        val date = controls.date
+        val minCalendarDate = resolveMinCalendarDate(snapshot, zoneId)
+        latestMinCalendarDate = minCalendarDate
+        val date = if (minCalendarDate != null && controls.date.isBefore(minCalendarDate)) {
+            if (selectedDate.value != minCalendarDate) {
+                selectedDate.value = minCalendarDate
+            }
+            minCalendarDate
+        } else {
+            controls.date
+        }
         val isToday = date == today
         val centeredWindow = isToday && prefs.centerTimelineOnNow
         val centeredBounds = if (centeredWindow) ScheduleEngine.centeredWindowBounds(nowMillis) else null
@@ -321,6 +358,7 @@ class CalendarViewModel(
             }
 
         val weekDef = CalendarWeekUtils.resolveWeekDefinition(prefs.calendarWeekStart)
+        latestWeekDefinition = weekDef
         val weekStart = CalendarWeekUtils.startOfWeek(date, weekDef)
         val weekEnd = CalendarWeekUtils.endOfWeek(date, weekDef)
         val weekNumber = CalendarWeekUtils.weekNumber(date, weekDef)
@@ -328,6 +366,13 @@ class CalendarViewModel(
         val weekRangeText = CalendarWeekUtils.formatWeekRangeEs(weekStart, weekEnd)
         val currentWeekStart = CalendarWeekUtils.startOfWeek(today, weekDef)
         val isCurrentWeek = weekStart == currentWeekStart
+        val canNavigatePrevious = if (minCalendarDate == null) {
+            true
+        } else if (controls.mode == CalendarViewMode.WEEKLY_7_DAYS) {
+            weekStart.isAfter(minCalendarDate)
+        } else {
+            date.isAfter(minCalendarDate)
+        }
 
         val activeCycleBanner = run {
             val activeCycles = snapshot.cycles.filter { it.isActive }
@@ -392,6 +437,8 @@ class CalendarViewModel(
             weekYear = weekYear,
             weekRangeText = weekRangeText,
             isCurrentWeek = isCurrentWeek,
+            minCalendarDate = minCalendarDate,
+            canNavigatePrevious = canNavigatePrevious,
             activeCycleBanner = activeCycleBanner,
             hasAnyForecastOnSelectedDate = hasData,
             use24h = prefs.use24HourFormat,
@@ -407,16 +454,28 @@ class CalendarViewModel(
         initialValue = CalendarUiState()
     )
 
+    private fun clampToMinimumDate(date: LocalDate): LocalDate {
+        val minDate = latestMinCalendarDate ?: uiState.value.minCalendarDate
+        return if (minDate != null && date.isBefore(minDate)) minDate else date
+    }
+
     fun selectDate(date: LocalDate) {
-        selectedDate.value = date
+        selectedDate.value = clampToMinimumDate(date)
         selectedSegment.value = null
     }
 
     fun shiftCalendarPeriod(delta: Long) {
+        val current = clampToMinimumDate(selectedDate.value)
         if (viewMode.value == CalendarViewMode.WEEKLY_7_DAYS) {
-            selectedDate.value = selectedDate.value.plusWeeks(delta)
+            val minDate = latestMinCalendarDate ?: uiState.value.minCalendarDate
+            val weekDef = latestWeekDefinition
+            val currentWeekStart = CalendarWeekUtils.startOfWeek(current, weekDef)
+            if (delta < 0 && minDate != null && !currentWeekStart.isAfter(minDate)) {
+                return
+            }
+            selectedDate.value = clampToMinimumDate(current.plusWeeks(delta))
         } else {
-            selectedDate.value = selectedDate.value.plusDays(delta)
+            selectedDate.value = clampToMinimumDate(current.plusDays(delta))
         }
         selectedSegment.value = null
     }

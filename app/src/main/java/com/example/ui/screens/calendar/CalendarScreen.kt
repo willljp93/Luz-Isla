@@ -233,6 +233,7 @@ fun CalendarScreen(
                                 ) {
                                     IconButton(
                                         onClick = { viewModel.shiftCalendarPeriod(-1) },
+                                        enabled = state.canNavigatePrevious,
                                         modifier = Modifier
                                             .size(48.dp)
                                             .testTag(if (isWeeklyMode) "calendar_prev_week" else "calendar_prev_day")
@@ -746,6 +747,9 @@ fun CalendarScreen(
                                         state.selectedDate.atTime(12, 0).atZone(state.zoneId).toInstant().toEpochMilli()
                                     }
                                 }
+                                val minWheelMillis = remember(state.minCalendarDate, state.zoneId) {
+                                    state.minCalendarDate?.atStartOfDay(state.zoneId)?.toInstant()?.toEpochMilli()
+                                }
                                 Continuous3DTickerTimeline(
                                     circuitCode = selectedRow.circuit.code,
                                     snapshot = state.snapshot,
@@ -759,7 +763,8 @@ fun CalendarScreen(
                                         if (focusedDate != state.selectedDate) {
                                             viewModel.selectDate(focusedDate)
                                         }
-                                    }
+                                    },
+                                    minMillis = minWheelMillis
                                 )
                             }
                             item(key = "individual_timeline_card") {
@@ -855,6 +860,7 @@ fun CalendarScreen(
                         } else {
                             items(state.weeklyTimeline.entries.toList(), key = { it.key.toEpochDay() }) { (day, segments) ->
                                 val isDayToday = day == today
+                                val isBeforeMinDate = state.minCalendarDate != null && day.isBefore(state.minCalendarDate)
 
                                 Surface(
                                     shape = MaterialTheme.shapes.medium,
@@ -888,7 +894,11 @@ fun CalendarScreen(
                                                 text = ScheduleEngine.formatDateEs(day),
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = if (isDayToday) FontWeight.Bold else FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onSurface,
+                                                color = if (isBeforeMinDate) {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                },
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                                 modifier = Modifier.weight(1f)
@@ -914,21 +924,31 @@ fun CalendarScreen(
                                                         )
                                                     }
                                                 }
-                                                Text(
-                                                    text = "Detalle",
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    maxLines = 1,
-                                                    softWrap = false,
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(6.dp))
-                                                        .clickable {
-                                                            viewModel.selectDate(day)
-                                                            viewModel.selectViewMode(CalendarViewMode.BY_CIRCUIT)
-                                                        }
-                                                        .padding(horizontal = 4.dp, vertical = 2.dp)
-                                                )
+                                                if (isBeforeMinDate) {
+                                                    Text(
+                                                        text = "Previo al 1.er ciclo",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                        softWrap = false
+                                                    )
+                                                } else {
+                                                    Text(
+                                                        text = "Detalle",
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        maxLines = 1,
+                                                        softWrap = false,
+                                                        modifier = Modifier
+                                                            .clip(RoundedCornerShape(6.dp))
+                                                            .clickable {
+                                                                viewModel.selectDate(day)
+                                                                viewModel.selectViewMode(CalendarViewMode.BY_CIRCUIT)
+                                                            }
+                                                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                                                    )
+                                                }
                                             }
                                         }
                                         Timeline24hBar(
@@ -943,8 +963,10 @@ fun CalendarScreen(
                                             hourStepHours = state.timelineHourStepHours,
                                             enableElectricAnimations = state.enableElectricAnimations,
                                             onSegmentTap = {
-                                                viewModel.selectDate(day)
-                                                viewModel.selectViewMode(CalendarViewMode.BY_CIRCUIT)
+                                                if (!isBeforeMinDate) {
+                                                    viewModel.selectDate(day)
+                                                    viewModel.selectViewMode(CalendarViewMode.BY_CIRCUIT)
+                                                }
                                             }
                                         )
                                     }
