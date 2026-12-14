@@ -106,6 +106,11 @@ object AppChangelogCatalog {
     @Suppress("UNUSED_PARAMETER")
     fun bundledLiteHistory(currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME): List<AppReleaseLiteSummary> = listOf(
         AppReleaseLiteSummary(
+            version = "v2026.12.13.1",
+            dateLabel = "13/12/2026",
+            summary = "Filtro Solo vigentes, fecha mínima del calendario, duplicación y borrado de ciclos, y mejoras del motor."
+        ),
+        AppReleaseLiteSummary(
             version = "v2026.12.08.1",
             dateLabel = "08/12/2026",
             summary = "Actualización a Room 2.8.5 y Serialization 1.13.0, limpieza integral del proyecto y corrección del flujo Release."

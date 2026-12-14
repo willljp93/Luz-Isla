@@ -32,6 +32,25 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 
 ---
 
+## [2026.12.13.1] - 2026-12-13 (`Build 26121301`)
+
+### Resumen breve
+- Filtro Solo vigentes, fecha mínima del calendario, duplicación y borrado de ciclos, y mejoras del motor.
+
+### Agregado
+- **Interruptor persistente «Solo vigentes» en Programación**: nuevo control accesible junto al botón de información en *Ciclos* y *Grupos* (`UserPreferencesRepository`) para ocultar históricos, programados e inactivos mostrando el conteo de elementos ocultos y tarjetas de estado vacío no destructivas con acción **Mostrar todos** (conservando grupos compartidos con el ciclo vigente).
+- **Límite inferior inteligente en Calendario (`CalendarViewModel`, `Continuous3DTickerTimeline`)**: calcula dinámicamente la fecha mínima navegable desde el primer ciclo configurado (extendiéndola atrás únicamente si hay excepciones, pronósticos o reglas fijas con fecha previa), deshabilitando retrocesos diarios, semanales y la rueda 3D antes del límite mientras mantiene navegable la semana frontera.
+- **Borrado opcional de grupos exclusivos al eliminar ciclos no vigentes**: casilla desmarcada por defecto que lista y elimina de forma atómica únicamente los grupos exclusivos de un ciclo no vigente (con respaldo local previo automático), preservando intactos los grupos compartidos y reasignando circuitos rotativos.
+- **Duplicación de ciclos y grupos**: botones dedicados para clonar ciclos (creando copias inactivas con grupos propios clonados sin alterar los originales ni `circuit.groupId`) y duplicar grupos en *"Sin ciclo"* conservando circuitos, duraciones y desfase.
+
+### Cambiado
+- **Ordenamiento prioritario de ciclos y documentación actualizada**: *Ciclos* muestra primero el ciclo vigente ahora seguido por activos e inactivos ordenados descendentemente, y se actualizan `README.md`, `SECURITY.md`, `PRIVACY.md`, `docs/GUIA_DE_USO.md` y `docs/FUNCIONES_Y_ARQUITECTURA.md` para `2026.12.13.1`.
+
+### Corregido
+- **Estabilidad y determinismo de `ScheduleEngine` y relaciones (#22–#27)**: preservación del inicio real en cambios que cruzan la medianoche mediante retrospectiva de 7 días sin recortar el día actual; desempate conservador hacia *Sin servicio* ante excepciones o pronósticos superpuestos de igual prioridad; evaluación estricta de relaciones `DEPENDIENTE` (*Sin servicio* si el referencia no tiene servicio confirmado); evaluación consistente como *Sin información* antes del primer ciclo activo; unicidad de relación sincronizada activa por circuito origen con resolución determinista; y cálculo *sweep-line* `O(K log K)` fluido incluso en ciclos importados de 1 minuto.
+
+---
+
 ## [2026.12.08.1] - 2026-12-08 (`Build 26120801`)
 
 ### Resumen breve

@@ -42,11 +42,11 @@ Luz Isla es una aplicación Android *offline-first* para consultar, organizar y 
 - Ver semanas naturales completas en **Semanal** con número anual de semana e inicio configurable (**Automático según Android**, **Domingo** o **Lunes ISO 8601**).
 - Ver el **indicador del ciclo vigente** en la barra superior de fechas (destacando el día o semana de activación de un nuevo ciclo) y consultar en **Rotativos** únicamente los grupos del ciclo activo en esa fecha.
 - Explorar líneas de tiempo y segmentos de servicio durante el día completo (`00:00` – `24:00`).
-- Navegar entre fechas (incluyendo rueda cilíndrica 3D y botón **Hoy**) y consultar grupos y ciclos de rotación.
+- Navegar entre fechas desde la activación del primer ciclo (incluyendo rueda cilíndrica 3D acotada y botón **Hoy**) y consultar grupos y ciclos de rotación.
 
 ### Administrar la programación
 - Crear y editar circuitos, nombres, comentarios y favoritos, con ordenamiento predeterminado por **Código oficial (`A–Z`)**, además de **Orden manual**, **Nombre** o **Modalidad**.
-- Definir **grupos rotativos por ciclo** (reutilizando circuitos en ciclos distintos sin duplicarlos dentro de un mismo ciclo) y ciclos con duración de servicio, duración sin servicio, estado activo, fecha/hora de inicio y desfases.
+- Definir **grupos rotativos por ciclo** (reutilizando circuitos en ciclos distintos sin duplicarlos dentro de un mismo ciclo) y ciclos con duración de servicio/afectación, estado activo y desfases, **duplicación de ciclos y grupos**, borrado opcional de grupos exclusivos con respaldo previo e interruptor persistente **Solo vigentes**.
 - Configurar **horarios fijos** por días de la semana y rangos de vigencia.
 - Añadir **excepciones manuales** para fechas concretas o períodos.
 - Establecer relaciones entre circuitos, como mismo horario, horario inverso o dependiente.
@@ -144,7 +144,7 @@ También puedes consultar nuevas versiones desde **Ajustes → Actualizaciones y
 - Gradle Wrapper incluido en el repositorio (`Gradle 9.9.3`).
 
 ### Versionado y Package ID
-La fuente única de verdad es [`version.properties`](version.properties) con formato `YYYY.MM.DD.N` y `versionCode` compacto `YYMMDDNN` (por ejemplo, `2026.12.08.1` → `26120801`). `app/build.gradle.kts` valida calendario y rango `1..99` directamente desde `version.properties`, usa `com.aistudio.luzisla.ijvapp` como `applicationId` predeterminado de desarrollo local y acepta `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId` (`com.threeare.luzisla` en Releases oficiales).
+La fuente única de verdad es [`version.properties`](version.properties) con formato `YYYY.MM.DD.N` y `versionCode` compacto `YYMMDDNN` (por ejemplo, `2026.12.13.1` → `26121301`). `app/build.gradle.kts` valida calendario y rango `1..99` directamente desde `version.properties`, usa `com.aistudio.luzisla.ijvapp` como `applicationId` predeterminado de desarrollo local y acepta `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId` (`com.threeare.luzisla` en Releases oficiales).
 
 ### Comandos
 
