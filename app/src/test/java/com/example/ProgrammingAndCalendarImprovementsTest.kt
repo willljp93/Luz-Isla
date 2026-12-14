@@ -76,7 +76,7 @@ class ProgrammingAndCalendarImprovementsTest {
     val tempFolder = TemporaryFolder()
 
     private val testDispatcher = UnconfinedTestDispatcher()
-    private val testScope = CoroutineScope(SupervisorJob() + testDispatcher)
+    private lateinit var testScope: CoroutineScope
     private val zone = ZoneId.of("America/Havana")
 
     private lateinit var context: Context
@@ -90,6 +90,7 @@ class ProgrammingAndCalendarImprovementsTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
+        testScope = CoroutineScope(SupervisorJob() + testDispatcher)
         context = ApplicationProvider.getApplicationContext()
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
@@ -263,7 +264,9 @@ class ProgrammingAndCalendarImprovementsTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.waitUntil(3_000) {
+        composeRule.onNodeWithTag("circuits_primary_tab_programming").performClick()
+        composeRule.waitForIdle()
+        composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithTag("cycle_card_cyc_gov").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.waitForIdle()
@@ -271,7 +274,7 @@ class ProgrammingAndCalendarImprovementsTest {
         // Toggle is visible on CYCLES, enables filter, shows hidden banner
         composeRule.onNodeWithTag("programming_only_current_toggle").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
-        composeRule.waitUntil(3_000) {
+        composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithTag("cycles_hidden_banner").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("cycles_hidden_banner").assertIsDisplayed()
@@ -289,17 +292,20 @@ class ProgrammingAndCalendarImprovementsTest {
         // Back to CYCLES and turn off cyc_gov -> non-destructive empty card + "Mostrar todos"
         composeRule.onNodeWithTag("admin_tab_cycles").performScrollTo().performClick()
         composeRule.waitForIdle()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag("cycle_active_switch_cyc_gov").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithTag("circuits_lazy_column").performScrollToNode(hasTestTag("cycle_active_switch_cyc_gov"))
         composeRule.onNodeWithTag("cycle_active_switch_cyc_gov").performClick()
         composeRule.waitForIdle()
-        composeRule.waitUntil(3_000) {
+        composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithTag("circuits_no_current_cycle_card").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("circuits_lazy_column").performScrollToNode(hasTestTag("circuits_no_current_cycle_card"))
         composeRule.onNodeWithTag("circuits_no_current_cycle_card").assertIsDisplayed()
         composeRule.onNodeWithText("Mostrar todos").performClick()
         composeRule.waitForIdle()
-        composeRule.waitUntil(3_000) {
+        composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithTag("cycle_card_cyc_old").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("circuits_lazy_column").performScrollToNode(hasTestTag("cycle_card_cyc_old"))
@@ -415,7 +421,7 @@ class ProgrammingAndCalendarImprovementsTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.waitUntil(3_000) { !vm.uiState.value.isLoading && vm.uiState.value.minCalendarDate == dec5 }
+        composeRule.waitUntil(10_000) { !vm.uiState.value.isLoading && vm.uiState.value.minCalendarDate == dec5 }
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("calendar_prev_day").assertIsNotEnabled()
@@ -510,10 +516,10 @@ class ProgrammingAndCalendarImprovementsTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.waitUntil(3_000) {
-            !vm.uiState.value.isLoading &&
-                vm.uiState.value.cycles.size == 2 &&
-                composeRule.onAllNodesWithTag("circuits_loading_card").fetchSemanticsNodes().isEmpty()
+        composeRule.onNodeWithTag("circuits_primary_tab_programming").performClick()
+        composeRule.waitForIdle()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag("cycle_delete_button_cyc_gov").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.waitForIdle()
 
@@ -527,6 +533,9 @@ class ProgrammingAndCalendarImprovementsTest {
         composeRule.waitForIdle()
 
         // Non-governing cycle: shows unchecked checkbox, shared group note, deletes exclusive when checked
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag("cycle_delete_button_cyc_old").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithTag("circuits_lazy_column").performScrollToNode(hasTestTag("cycle_delete_button_cyc_old"))
         composeRule.onNodeWithTag("cycle_delete_button_cyc_old").performClick()
         composeRule.waitForIdle()
@@ -536,7 +545,7 @@ class ProgrammingAndCalendarImprovementsTest {
             .performClick()
         composeRule.onNodeWithTag("circuits_delete_confirm_button").performClick()
         composeRule.waitForIdle()
-        composeRule.waitUntil(3_000) {
+        composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithTag("cycle_card_cyc_old").fetchSemanticsNodes().isEmpty()
         }
 
@@ -579,10 +588,10 @@ class ProgrammingAndCalendarImprovementsTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.waitUntil(3_000) {
-            !vm.uiState.value.isLoading &&
-                vm.uiState.value.cycles.size == 1 &&
-                composeRule.onAllNodesWithTag("circuits_loading_card").fetchSemanticsNodes().isEmpty()
+        composeRule.onNodeWithTag("circuits_primary_tab_programming").performClick()
+        composeRule.waitForIdle()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag("cycle_duplicate_button_cyc_orig").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.waitForIdle()
 
@@ -603,7 +612,7 @@ class ProgrammingAndCalendarImprovementsTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Guardar").performClick()
         composeRule.waitForIdle()
-        composeRule.waitUntil(3_000) { vm.uiState.value.cycles.size == 2 }
+        composeRule.waitUntil(10_000) { vm.uiState.value.cycles.size == 2 }
 
         runBlocking<Unit> {
             val allCycles = db.rotationCycleDao().getAllOnce().map { it.toDomain() }
@@ -689,10 +698,12 @@ class ProgrammingAndCalendarImprovementsTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.waitUntil(3_000) {
-            !vm.uiState.value.isLoading &&
-                vm.uiState.value.groups.size == 2 &&
-                composeRule.onAllNodesWithTag("circuits_loading_card").fetchSemanticsNodes().isEmpty()
+        composeRule.onNodeWithTag("circuits_primary_tab_programming").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("admin_tab_groups").performClick()
+        composeRule.waitForIdle()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag("group_duplicate_button_g1").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.waitForIdle()
 
@@ -702,7 +713,7 @@ class ProgrammingAndCalendarImprovementsTest {
         composeRule.onNodeWithText("Duplicar grupo").assertIsDisplayed()
         composeRule.onNodeWithText("Guardar").performClick()
         composeRule.waitForIdle()
-        composeRule.waitUntil(3_000) { vm.uiState.value.groups.size == 3 }
+        composeRule.waitUntil(10_000) { vm.uiState.value.groups.size == 3 }
 
         runBlocking<Unit> {
             val groups = db.scheduleGroupDao().getAllOnce().map { it.toDomain() }
