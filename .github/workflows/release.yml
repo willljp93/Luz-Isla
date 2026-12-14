@@ -656,7 +656,7 @@ jobs:
         id: app_token_client
         if: (github.ref_type == 'tag' || inputs.sync_version_properties) && steps.bot_creds.outputs.has_client == 'true'
         continue-on-error: true
-        uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3.1.1
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ secrets.RELEASE_BOT_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
@@ -669,7 +669,7 @@ jobs:
         id: app_token_appid
         if: (github.ref_type == 'tag' || inputs.sync_version_properties) && steps.app_token_client.outputs.token == '' && steps.bot_creds.outputs.has_appid == 'true'
         continue-on-error: true
-        uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3.1.1
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.RELEASE_BOT_APP_ID }}
           private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
