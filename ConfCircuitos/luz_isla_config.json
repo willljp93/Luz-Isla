@@ -1,8 +1,8 @@
 {
     "schemaVersion": 1,
-    "configVersion": 26121101,
-    "configVersionName": "2026.12.11.1",
-    "generatedAtIso": "2026-12-12T01:23:15.059Z",
+    "configVersion": 26121701,
+    "configVersionName": "2026.12.17.1",
+    "generatedAtIso": "2026-12-17T09:00:05.419Z",
     "sourceName": "Luz Isla",
     "includesPersonalData": true,
     "circuits": [
@@ -23,14 +23,14 @@
             "code": "A888",
             "customName": "A147",
             "comment": "",
-            "groupId": "grp_3a88c42b",
+            "groupId": "grp_67eed1cf",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
             "isPrimaryHome": false,
             "displayOrder": 1,
             "createdAt": 1796581761403,
-            "updatedAt": 1797032793002
+            "updatedAt": 1797348517434
         },
         {
             "code": "A480",
@@ -44,19 +44,6 @@
             "displayOrder": 2,
             "createdAt": 1796581761403,
             "updatedAt": 1797031817362
-        },
-        {
-            "code": "A177",
-            "customName": "",
-            "comment": "",
-            "groupId": null,
-            "scheduleType": "NONE",
-            "isActive": false,
-            "isFavorite": false,
-            "isPrimaryHome": false,
-            "displayOrder": 3,
-            "createdAt": 1796581761403,
-            "updatedAt": 1797038486823
         },
         {
             "code": "A060",
@@ -116,12 +103,12 @@
             "comment": "",
             "groupId": null,
             "scheduleType": "CUSTOM",
-            "isActive": false,
+            "isActive": true,
             "isFavorite": false,
             "isPrimaryHome": false,
             "displayOrder": 8,
             "createdAt": 1796581761403,
-            "updatedAt": 1797038567613
+            "updatedAt": 1797348851217
         },
         {
             "code": "A133",
@@ -135,19 +122,6 @@
             "displayOrder": 9,
             "createdAt": 1796581761403,
             "updatedAt": 1797031857648
-        },
-        {
-            "code": "A386",
-            "customName": "",
-            "comment": "",
-            "groupId": null,
-            "scheduleType": "NONE",
-            "isActive": false,
-            "isFavorite": false,
-            "isPrimaryHome": false,
-            "displayOrder": 10,
-            "createdAt": 1796581761403,
-            "updatedAt": 1797038527647
         },
         {
             "code": "A050",
@@ -187,32 +161,6 @@
             "displayOrder": 13,
             "createdAt": 1796581761403,
             "updatedAt": 1797031989780
-        },
-        {
-            "code": "3040",
-            "customName": "",
-            "comment": "",
-            "groupId": "grp_ff4ac7c6",
-            "scheduleType": "ROTATING",
-            "isActive": false,
-            "isFavorite": false,
-            "isPrimaryHome": false,
-            "displayOrder": 14,
-            "createdAt": 1796581761403,
-            "updatedAt": 1797032733860
-        },
-        {
-            "code": "3042",
-            "customName": "",
-            "comment": "",
-            "groupId": "grp_ff4ac7c6",
-            "scheduleType": "ROTATING",
-            "isActive": false,
-            "isFavorite": false,
-            "isPrimaryHome": false,
-            "displayOrder": 15,
-            "createdAt": 1796581761403,
-            "updatedAt": 1797032734934
         },
         {
             "code": "A030",
@@ -282,7 +230,7 @@
         {
             "code": "A010",
             "customName": "",
-            "comment": "",
+            "comment": "Mella Cítrico",
             "groupId": "grp_1005355c",
             "scheduleType": "ROTATING",
             "isActive": true,
@@ -290,18 +238,64 @@
             "isPrimaryHome": false,
             "displayOrder": 21,
             "createdAt": 1797032563381,
-            "updatedAt": 1797032683912
+            "updatedAt": 1797172266829
         }
     ],
     "groups": [
         {
-            "id": "grp_fd62c684",
-            "name": "G1 3x12",
-            "description": "",
+            "id": "grp_e788dfaa",
+            "name": "3/12 G1",
+            "description": "14.12.26",
             "serviceDurationMinutes": 180,
             "outageDurationMinutes": 720,
-            "referenceEpochMillis": 1796385600000,
+            "referenceEpochMillis": 1797285600000,
             "phaseOffsetMinutes": 0,
+            "isActive": true,
+            "memberCodes": [
+                "A090",
+                "A480"
+            ]
+        },
+        {
+            "id": "grp_9d34b5d6",
+            "name": "3/12 G2",
+            "description": "14.12.26",
+            "serviceDurationMinutes": 180,
+            "outageDurationMinutes": 720,
+            "referenceEpochMillis": 1797285600000,
+            "phaseOffsetMinutes": 180,
+            "isActive": true,
+            "memberCodes": [
+                "A040",
+                "A060"
+            ]
+        },
+        {
+            "id": "grp_867e48cf",
+            "name": "3/12 G3",
+            "description": "14.12.26",
+            "serviceDurationMinutes": 180,
+            "outageDurationMinutes": 720,
+            "referenceEpochMillis": 1797285600000,
+            "phaseOffsetMinutes": 360,
+            "isActive": true,
+            "memberCodes": [
+                "A010",
+                "A070",
+                "A133",
+                "A310",
+                "A330",
+                "A340"
+            ]
+        },
+        {
+            "id": "grp_33dfff74",
+            "name": "3/12 G4",
+            "description": "14.12.26",
+            "serviceDurationMinutes": 180,
+            "outageDurationMinutes": 720,
+            "referenceEpochMillis": 1797285600000,
+            "phaseOffsetMinutes": 540,
             "isActive": true,
             "memberCodes": [
                 "A050",
@@ -309,9 +303,23 @@
             ]
         },
         {
+            "id": "grp_59fec450",
+            "name": "3/12 G5",
+            "description": "14.12.26",
+            "serviceDurationMinutes": 180,
+            "outageDurationMinutes": 720,
+            "referenceEpochMillis": 1797285600000,
+            "phaseOffsetMinutes": 720,
+            "isActive": true,
+            "memberCodes": [
+                "A220",
+                "A888"
+            ]
+        },
+        {
             "id": "grp_ba9037ab",
-            "name": "G1 4/12",
-            "description": "12-12",
+            "name": "4/12 G1",
+            "description": "12.12.26",
             "serviceDurationMinutes": 240,
             "outageDurationMinutes": 720,
             "referenceEpochMillis": 1797055200000,
@@ -324,23 +332,9 @@
             ]
         },
         {
-            "id": "grp_3a88c42b",
-            "name": "G2 3x12",
-            "description": "",
-            "serviceDurationMinutes": 180,
-            "outageDurationMinutes": 720,
-            "referenceEpochMillis": 1796385600000,
-            "phaseOffsetMinutes": 180,
-            "isActive": true,
-            "memberCodes": [
-                "A220",
-                "A888"
-            ]
-        },
-        {
             "id": "grp_3e173876",
-            "name": "G2 4/12",
-            "description": "12-12",
+            "name": "4/12 G2",
+            "description": "12.12.26",
             "serviceDurationMinutes": 240,
             "outageDurationMinutes": 720,
             "referenceEpochMillis": 1797055200000,
@@ -353,23 +347,9 @@
             ]
         },
         {
-            "id": "grp_27c5e189",
-            "name": "G3 3x12",
-            "description": "",
-            "serviceDurationMinutes": 180,
-            "outageDurationMinutes": 720,
-            "referenceEpochMillis": 1796385600000,
-            "phaseOffsetMinutes": 360,
-            "isActive": true,
-            "memberCodes": [
-                "A040",
-                "A060"
-            ]
-        },
-        {
             "id": "grp_1005355c",
-            "name": "G3 4/12",
-            "description": "12-12",
+            "name": "4/12 G3",
+            "description": "12.12.26",
             "serviceDurationMinutes": 240,
             "outageDurationMinutes": 720,
             "referenceEpochMillis": 1797055200000,
@@ -385,23 +365,9 @@
             ]
         },
         {
-            "id": "grp_ec3c1196",
-            "name": "G4 3x12",
-            "description": "",
-            "serviceDurationMinutes": 180,
-            "outageDurationMinutes": 720,
-            "referenceEpochMillis": 1796385600000,
-            "phaseOffsetMinutes": 540,
-            "isActive": true,
-            "memberCodes": [
-                "A090",
-                "A480"
-            ]
-        },
-        {
             "id": "grp_67eed1cf",
-            "name": "G4 4/12",
-            "description": "12-12",
+            "name": "4/12 G4",
+            "description": "12.12.26",
             "serviceDurationMinutes": 240,
             "outageDurationMinutes": 720,
             "referenceEpochMillis": 1797055200000,
@@ -410,23 +376,6 @@
             "memberCodes": [
                 "A220",
                 "A888"
-            ]
-        },
-        {
-            "id": "grp_ff4ac7c6",
-            "name": "G5 3x12",
-            "description": "",
-            "serviceDurationMinutes": 180,
-            "outageDurationMinutes": 720,
-            "referenceEpochMillis": 1796385600000,
-            "phaseOffsetMinutes": 720,
-            "isActive": true,
-            "memberCodes": [
-                "3040",
-                "3042",
-                "A070",
-                "A133",
-                "A310"
             ]
         }
     ],
@@ -476,24 +425,24 @@
     ],
     "cycles": [
         {
-            "id": "cyc_57589060",
+            "id": "cyc_4ed48984",
             "name": "3h/12h",
-            "description": "",
+            "description": "14.12.26",
             "serviceDurationMinutes": 180,
             "outageDurationMinutes": 720,
-            "referenceEpochMillis": 1796385600000,
+            "referenceEpochMillis": 1797285600000,
             "orderedGroupIds": [
-                "grp_fd62c684",
-                "grp_3a88c42b",
-                "grp_27c5e189",
-                "grp_ec3c1196",
-                "grp_ff4ac7c6"
+                "grp_e788dfaa",
+                "grp_9d34b5d6",
+                "grp_867e48cf",
+                "grp_33dfff74",
+                "grp_59fec450"
             ],
             "isActive": true
         },
         {
             "id": "cyc_b50672ae",
-            "name": "4/12",
+            "name": "4h/12h",
             "description": "sábado y domingo",
             "serviceDurationMinutes": 240,
             "outageDurationMinutes": 720,
@@ -507,5 +456,5 @@
             "isActive": true
         }
     ],
-    "sha256": "7674afd8fda846a0bf889dd03597fd9483810f4fa3282ce362da4ee619bfb28f"
+    "sha256": "aabedf418a403b1d515db6e18c8d6c893c400e74820d4d2e0e27a70fff7c053b"
 }
