@@ -856,9 +856,8 @@ fun LazyListScope.importExportDetailItems(
     onOpenJsonImport: () -> Unit,
     onRestoreBackup: () -> Unit
 ) {
-    val largeFontScale = LocalDensity.current.fontScale >= 1.25f
-
     item(key = "export_group") {
+        val largeFontScale = LocalDensity.current.fontScale >= 1.25f
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PreferenceSectionHeader("Exportar configuración")
             PreferenceGroupCard {
@@ -892,6 +891,7 @@ fun LazyListScope.importExportDetailItems(
     }
 
     item(key = "import_group") {
+        val largeFontScale = LocalDensity.current.fontScale >= 1.25f
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PreferenceSectionHeader("Importar o restaurar")
             PreferenceGroupCard {

@@ -715,7 +715,7 @@ fun ModifiedJsonWarningDialog(
 
 @Composable
 fun DayNightTimeDialog(
-    isAutoMode: Boolean,
+    isAutoMode: Boolean = false,
     initialSunriseMinutes: Int,
     initialSunsetMinutes: Int,
     use24h: Boolean,

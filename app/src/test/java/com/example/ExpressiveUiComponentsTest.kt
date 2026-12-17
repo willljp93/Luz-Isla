@@ -250,6 +250,7 @@ class ExpressiveUiComponentsTest {
                             onCancel = {}
                         )
                         "solar" -> DayNightTimeDialog(
+                            isAutoMode = false,
                             initialSunriseMinutes = 6 * 60 + 35,
                             initialSunsetMinutes = 18 * 60 + 20,
                             use24h = false,

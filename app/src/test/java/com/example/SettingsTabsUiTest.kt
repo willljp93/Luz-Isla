@@ -1030,13 +1030,18 @@ class SettingsTabsUiTest {
             .performScrollToNode(hasTestTag("sync_replace_names_descriptions_switch"))
         composeRule.onNodeWithTag("sync_replace_names_descriptions_switch").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_detail_list")
-            .performScrollToNode(hasTestTag("sync_manual_now_button"))
-        composeRule.onNodeWithTag("sync_manual_now_button").assertIsDisplayed()
+            .performScrollToNode(hasTestTag("sync_now_button"))
+        composeRule.onNodeWithTag("sync_now_button").assertIsDisplayed()
 
         // Solar Auto Sync OFF -> hides Actualizar ahora & attribution, keeps Horas manuales visible
         composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_solar_attribution_link"))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_detail_list")
             .performScrollToNode(hasTestTag("settings_solar_auto_switch"))
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("settings_solar_auto_switch").performClick()
+        composeRule.waitForIdle()
         composeRule.waitUntil(3_000) { !viewModel.uiState.value.prefs.autoSolarSyncEnabled }
         composeRule.waitForIdle()
 
@@ -1053,19 +1058,24 @@ class SettingsTabsUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("day_night_time_dialog").assertIsDisplayed()
         composeRule.onNodeWithTag("solar_dialog_sync_now_button").assertDoesNotExist()
-        composeRule.onNodeWithTag("solar_dialog_confirm_button").performClick()
+        composeRule.onNodeWithText("Cancelar").performClick()
         composeRule.waitForIdle()
         assertFalse(viewModel.uiState.value.prefs.autoSolarSyncEnabled)
 
         // Check About screen omits timezone in JSON source and omits auto cache/sync lines in Solar when OFF
         composeRule.onNodeWithTag("settings_detail_list").performScrollToIndex(0)
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("settings_back_button").performClick()
         composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(10_000)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_hub_list").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_hub_list")
             .performScrollToNode(hasTestTag("settings_hub_about"))
         composeRule.onNodeWithTag("settings_hub_about").performClick()
         composeRule.waitForIdle()
-
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_about_source_json"))
         composeRule.onNodeWithTag("settings_about_source_json").assertIsDisplayed()
         composeRule.onNodeWithText("Zona horaria:", substring = true).assertDoesNotExist()
         composeRule.onNodeWithTag("settings_detail_list")

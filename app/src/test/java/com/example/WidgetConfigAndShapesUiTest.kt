@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -251,7 +252,7 @@ class WidgetConfigAndShapesUiTest {
 class WidgetConfigActivityInteractionTest {
 
     @get:Rule
-    val activityRule = createAndroidComposeRule<WidgetConfigActivity>()
+    val composeRule = createEmptyComposeRule()
 
     @Test
     fun `widget config activity previews, toggles options, resets, and persists instance config`() {
@@ -260,14 +261,21 @@ class WidgetConfigActivityInteractionTest {
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 505)
             putExtra(WidgetConfigActivity.EXTRA_WIDGET_KIND, WidgetKind.PRIMARY_FAVORITE.name)
         }
-        ActivityScenario.launch<WidgetConfigActivity>(intent).use { scenario ->
-            activityRule.waitForIdle()
-            activityRule.onNodeWithTag("widget_config_preview").assertIsDisplayed()
-            activityRule.onNodeWithTag("widget_config_theme_dark").performClick()
-            activityRule.onNodeWithTag("widget_config_backdrop_transparent").performClick()
-            activityRule.onNodeWithTag("widget_config_toggle_details").performScrollTo().performClick()
-            activityRule.onNodeWithTag("widget_config_save_button").performClick()
-            scenario.onActivity { }
+        ActivityScenario.launchActivityForResult<WidgetConfigActivity>(intent).use { scenario ->
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("widget_config_preview").assertIsDisplayed()
+            composeRule.onNodeWithTag("widget_config_theme_dark").performClick()
+            composeRule.onNodeWithTag("widget_config_backdrop_transparent").performClick()
+            composeRule.onNodeWithTag("widget_config_toggle_details").performScrollTo().performClick()
+            composeRule.onNodeWithTag("widget_config_save_button").performClick()
+            composeRule.waitForIdle()
+            composeRule.waitUntil(5_000) {
+                var finished = false
+                scenario.onActivity { activity ->
+                    finished = activity.isFinishing || activity.isDestroyed
+                }
+                finished
+            }
             val result = scenario.result
             assertEquals(android.app.Activity.RESULT_OK, result.resultCode)
             val savedId = result.resultData?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
