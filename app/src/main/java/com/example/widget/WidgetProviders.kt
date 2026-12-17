@@ -33,7 +33,11 @@ class PrimaryFavoriteWidgetProvider : AppWidgetProvider() {
 
     override fun onRestored(context: Context, oldWidgetIds: IntArray, newWidgetIds: IntArray) {
         super.onRestored(context, oldWidgetIds, newWidgetIds)
-        triggerAsyncRefresh(context, schedulePeriodic = true)
+        handleWidgetRestored(context, oldWidgetIds, newWidgetIds)
+    }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        handleWidgetDeleted(context, appWidgetIds)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -66,45 +70,11 @@ class ConfigurableCircuitWidgetProvider : AppWidgetProvider() {
 
     override fun onRestored(context: Context, oldWidgetIds: IntArray, newWidgetIds: IntArray) {
         super.onRestored(context, oldWidgetIds, newWidgetIds)
-        val pending = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                runCatching {
-                    val prefsRepo = UserPreferencesRepository(context)
-                    val snapshot = prefsRepo.getSnapshot()
-                    for (i in oldWidgetIds.indices) {
-                        if (i >= newWidgetIds.size) break
-                        val oldId = oldWidgetIds[i]
-                        val newId = newWidgetIds[i]
-                        snapshot.widgetCircuitMap[oldId]?.let { code ->
-                            prefsRepo.setWidgetCircuit(newId, code)
-                        }
-                        snapshot.widgetStyleMap[oldId]?.let { style ->
-                            prefsRepo.setWidgetInstanceStyle(newId, style)
-                        }
-                    }
-                    prefsRepo.removeWidgetCircuits(oldWidgetIds)
-                }
-                runCatching {
-                    WidgetUpdateHelper.refreshAllWidgets(context)
-                }
-            } finally {
-                pending.finish()
-            }
-        }
+        handleWidgetRestored(context, oldWidgetIds, newWidgetIds)
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
-        val pending = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                runCatching {
-                    UserPreferencesRepository(context).removeWidgetCircuits(appWidgetIds)
-                }
-            } finally {
-                pending.finish()
-            }
-        }
+        handleWidgetDeleted(context, appWidgetIds)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -137,7 +107,11 @@ class FavoritesSummaryWidgetProvider : AppWidgetProvider() {
 
     override fun onRestored(context: Context, oldWidgetIds: IntArray, newWidgetIds: IntArray) {
         super.onRestored(context, oldWidgetIds, newWidgetIds)
-        triggerAsyncRefresh(context, schedulePeriodic = true)
+        handleWidgetRestored(context, oldWidgetIds, newWidgetIds)
+    }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        handleWidgetDeleted(context, appWidgetIds)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -149,6 +123,61 @@ class FavoritesSummaryWidgetProvider : AppWidgetProvider() {
             action == AppWidgetManager.ACTION_APPWIDGET_RESTORED
         ) {
             triggerAsyncRefresh(context, schedulePeriodic = false)
+        }
+    }
+}
+
+private fun AppWidgetProvider.handleWidgetRestored(
+    context: Context,
+    oldWidgetIds: IntArray,
+    newWidgetIds: IntArray
+) {
+    val pending = goAsync()
+    CoroutineScope(Dispatchers.IO).launch {
+        try {
+            runCatching {
+                val prefsRepo = UserPreferencesRepository(context)
+                val snapshot = prefsRepo.getSnapshot()
+                for (i in oldWidgetIds.indices) {
+                    if (i >= newWidgetIds.size) break
+                    val oldId = oldWidgetIds[i]
+                    val newId = newWidgetIds[i]
+                    snapshot.widgetCircuitMap[oldId]?.let { code ->
+                        prefsRepo.setWidgetCircuit(newId, code)
+                    }
+                    snapshot.widgetStyleMap[oldId]?.let { style ->
+                        prefsRepo.setWidgetInstanceStyle(newId, style)
+                    }
+                    snapshot.widgetConfigMap[oldId]?.let { instanceCfg ->
+                        prefsRepo.setWidgetInstanceConfig(newId, instanceCfg)
+                    }
+                }
+                prefsRepo.removeWidgetCircuits(oldWidgetIds)
+            }
+            runCatching {
+                WidgetUpdateHelper.refreshAllWidgets(context)
+            }
+            runCatching {
+                WidgetRefreshWorker.ensureScheduled(context)
+            }
+        } finally {
+            pending.finish()
+        }
+    }
+}
+
+private fun AppWidgetProvider.handleWidgetDeleted(
+    context: Context,
+    appWidgetIds: IntArray
+) {
+    val pending = goAsync()
+    CoroutineScope(Dispatchers.IO).launch {
+        try {
+            runCatching {
+                UserPreferencesRepository(context).removeWidgetCircuits(appWidgetIds)
+            }
+        } finally {
+            pending.finish()
         }
     }
 }

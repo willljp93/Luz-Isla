@@ -202,10 +202,20 @@ fun CircuitsScreen(
                 interactionSource = fabInteraction,
                 modifier = Modifier
                     .padding(bottom = bottomOverlayPadding)
+                    .size(56.dp)
                     .expressivePressScale(fabInteraction, pressedScale = 0.93f)
                     .testTag("admin_add_fab")
             ) {
-                Icon(Icons.Filled.Add, contentDescription = fabLabel)
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = fabLabel,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
             }
         },
         modifier = modifier
@@ -313,41 +323,50 @@ fun CircuitsScreen(
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                                         verticalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
-                                        Row(
+                                        val largeFontScale = LocalDensity.current.fontScale >= 1.25f
+                                        FlowRow(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalAlignment = Alignment.CenterVertically
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
                                         ) {
                                             Text(
                                                 text = "Categoría de programación",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
+                                                maxLines = if (largeFontScale) 2 else 1,
                                                 overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f)
+                                                modifier = Modifier
+                                                    .weight(1f, fill = true)
+                                                    .align(Alignment.CenterVertically)
                                             )
-                                            if (
-                                                state.programmingSubTab == ProgrammingSubTab.CYCLES ||
-                                                state.programmingSubTab == ProgrammingSubTab.GROUPS
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                modifier = Modifier.align(Alignment.CenterVertically)
                                             ) {
-                                                OnlyCurrentProgrammingToggle(
-                                                    checked = state.onlyCurrentProgramming,
-                                                    onToggle = {
-                                                        viewModel.setOnlyCurrentProgramming(!state.onlyCurrentProgramming)
+                                                if (
+                                                    state.programmingSubTab == ProgrammingSubTab.CYCLES ||
+                                                    state.programmingSubTab == ProgrammingSubTab.GROUPS
+                                                ) {
+                                                    OnlyCurrentProgrammingToggle(
+                                                        checked = state.onlyCurrentProgramming,
+                                                        onToggle = {
+                                                            viewModel.setOnlyCurrentProgramming(!state.onlyCurrentProgramming)
+                                                        },
+                                                        modifier = Modifier.testTag("programming_only_current_toggle")
+                                                    )
+                                                }
+                                                CategoryInfoToggleIndicator(
+                                                    isExpanded = infoVisible,
+                                                    categoryLabel = state.programmingSubTab.label,
+                                                    onClick = {
+                                                        infoVisibilityOverrides = infoVisibilityOverrides +
+                                                            (state.programmingSubTab to !infoVisible)
                                                     },
-                                                    modifier = Modifier.testTag("programming_only_current_toggle")
+                                                    modifier = Modifier.testTag("programming_info_toggle")
                                                 )
                                             }
-                                            CategoryInfoToggleIndicator(
-                                                isExpanded = infoVisible,
-                                                categoryLabel = state.programmingSubTab.label,
-                                                onClick = {
-                                                    infoVisibilityOverrides = infoVisibilityOverrides +
-                                                        (state.programmingSubTab to !infoVisible)
-                                                },
-                                                modifier = Modifier.testTag("programming_info_toggle")
-                                            )
                                         }
                                          SingleLineScrollableRow(
                                              spacing = 6.dp,
@@ -544,6 +563,7 @@ fun CircuitsScreen(
                                                 .testTag("circuits_sort_button")
                                         ) {
                                             val isDefaultSort = state.sortMode == CircuitSortMode.CODE
+                                            val largeFontScale = LocalDensity.current.fontScale >= 1.25f
                                             Surface(
                                                 shape = RoundedCornerShape(10.dp),
                                                 color = if (isDefaultSort) {
@@ -559,14 +579,13 @@ fun CircuitsScreen(
                                                         MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
                                                     }
                                                 ),
-                                                modifier = Modifier.height(32.dp)
+                                                modifier = Modifier.defaultMinSize(minHeight = 32.dp)
                                             ) {
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                                     modifier = Modifier
-                                                        .fillMaxHeight()
-                                                        .padding(horizontal = 10.dp)
+                                                        .padding(horizontal = 10.dp, vertical = 6.dp)
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.AutoMirrored.Filled.Sort,
@@ -587,8 +606,9 @@ fun CircuitsScreen(
                                                         } else {
                                                             MaterialTheme.colorScheme.onPrimaryContainer
                                                         },
-                                                        maxLines = 1,
-                                                        softWrap = false
+                                                        maxLines = if (largeFontScale) 2 else 1,
+                                                        softWrap = largeFontScale,
+                                                        overflow = TextOverflow.Ellipsis
                                                     )
                                                     Icon(
                                                         imageVector = Icons.Filled.ArrowDropDown,
@@ -953,8 +973,8 @@ fun CircuitsScreen(
                                                     Spacer(modifier = Modifier.width(6.dp))
                                                     Text(
                                                         text = "Circuitos del grupo (${assigned.size})",
-                                                        maxLines = 1,
-                                                        softWrap = false,
+                                                        maxLines = if (LocalDensity.current.fontScale >= 1.25f) 2 else 1,
+                                                        softWrap = LocalDensity.current.fontScale >= 1.25f,
                                                         overflow = TextOverflow.Ellipsis
                                                     )
                                                 }
@@ -1470,6 +1490,7 @@ private fun OnlyCurrentProgrammingToggle(
                     },
                     modifier = Modifier.size(14.dp)
                 )
+                val largeFontScale = LocalDensity.current.fontScale >= 1.25f
                 Text(
                     text = "Solo vigentes",
                     style = MaterialTheme.typography.labelSmall,
@@ -1479,8 +1500,9 @@ private fun OnlyCurrentProgrammingToggle(
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
-                    maxLines = 1,
-                    softWrap = false
+                    maxLines = if (largeFontScale) 2 else 1,
+                    softWrap = largeFontScale,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -1495,6 +1517,7 @@ private fun OnlyCurrentFilterBanner(
     onShowAll: () -> Unit
 ) {
     val hiddenLabel = if (hiddenCount == 1) "1 oculto" else "$hiddenCount ocultos"
+    val largeFontScale = LocalDensity.current.fontScale >= 1.25f
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
@@ -1518,7 +1541,7 @@ private fun OnlyCurrentFilterBanner(
                 text = "Mostrando solo vigentes ($hiddenLabel)",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
-                maxLines = 2,
+                maxLines = if (largeFontScale) 3 else 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
@@ -1528,7 +1551,12 @@ private fun OnlyCurrentFilterBanner(
                     .defaultMinSize(minHeight = 48.dp)
                     .testTag(buttonTag)
             ) {
-                Text("Mostrar todos", maxLines = 1, softWrap = false)
+                Text(
+                    text = "Mostrar todos",
+                    maxLines = if (largeFontScale) 2 else 1,
+                    softWrap = largeFontScale,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
@@ -1793,7 +1821,7 @@ private fun ResponsiveCircuitAdminCard(
                         text = "Modalidad: $typeLabel" + (groupName?.let { " • $it" } ?: ""),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
+                        maxLines = if (LocalDensity.current.fontScale >= 1.25f) 2 else 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -1966,17 +1994,18 @@ private fun CycleAdminCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    val largeFontScale = LocalDensity.current.fontScale >= 1.25f
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
                             text = cycle.name,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 1,
+                            maxLines = if (largeFontScale) 2 else 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
+                            modifier = Modifier.align(Alignment.CenterVertically)
                         )
                         Surface(
                             shape = MaterialTheme.shapes.small,
@@ -1984,7 +2013,8 @@ private fun CycleAdminCard(
                                 !cycle.isActive -> MaterialTheme.colorScheme.surfaceContainerHighest
                                 isCurrentlyGoverning -> MaterialTheme.colorScheme.primaryContainer
                                 else -> MaterialTheme.colorScheme.secondaryContainer
-                            }
+                            },
+                            modifier = Modifier.align(Alignment.CenterVertically)
                         ) {
                             Text(
                                 text = statusBadgeText,

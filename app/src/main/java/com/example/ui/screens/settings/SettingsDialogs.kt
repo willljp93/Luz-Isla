@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -66,6 +68,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -239,9 +242,14 @@ fun ImportReviewDialog(
                     Surface(
                         shape = LuzIslaExpressiveShapes.SquircleShape,
                         color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.size(44.dp)
+                        modifier = Modifier
+                            .size(44.dp)
+                            .aspectRatio(1f)
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
                             Icon(
                                 imageVector = if (isUrlSync) Icons.Filled.CloudSync else Icons.Filled.FileDownload,
                                 contentDescription = null,
@@ -630,13 +638,14 @@ private fun ReviewSemanticBadge(
                 tint = contentColor,
                 modifier = Modifier.size(13.dp)
             )
+            val largeFontScale = LocalDensity.current.fontScale >= 1.25f
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = contentColor,
-                maxLines = 1,
-                softWrap = false
+                maxLines = if (largeFontScale) 2 else 1,
+                softWrap = largeFontScale
             )
         }
     }
@@ -707,19 +716,12 @@ fun ModifiedJsonWarningDialog(
 @Composable
 fun DayNightTimeDialog(
     isAutoMode: Boolean,
-    isSyncing: Boolean,
-    statusMessage: String,
-    cachedDate: String,
     initialSunriseMinutes: Int,
     initialSunsetMinutes: Int,
     use24h: Boolean,
-    onSyncNow: () -> Unit,
-    onSelectAuto: () -> Unit,
     onSaveManual: (Int, Int) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val uriHandler = LocalUriHandler.current
-    var autoSelected by remember(isAutoMode) { mutableStateOf(isAutoMode) }
     var sunrise by remember(initialSunriseMinutes) { mutableIntStateOf(initialSunriseMinutes) }
     var sunset by remember(initialSunsetMinutes) { mutableIntStateOf(initialSunsetMinutes) }
 
@@ -729,8 +731,8 @@ fun DayNightTimeDialog(
     }
 
     ExpressiveDialogShell(
-        title = "Horario de día y noche",
-        subtitle = "Amanecer y atardecer para degradados solares",
+        title = "Horario solar manual",
+        subtitle = "Configura amanecer y atardecer",
         icon = Icons.Filled.WbSunny,
         dialogTag = "day_night_time_dialog",
         onDismiss = onDismiss,
@@ -738,105 +740,39 @@ fun DayNightTimeDialog(
             ExpressiveDialogActionsRow(
                 dismissLabel = "Cancelar",
                 onDismiss = onDismiss,
-                confirmLabel = if (autoSelected) "Usar Automático" else "Guardar Manual",
+                confirmLabel = "Guardar horas",
                 confirmTag = "solar_dialog_confirm_button",
-                onConfirm = {
-                    if (autoSelected) {
-                        onSelectAuto()
-                    } else {
-                        onSaveManual(sunrise, sunset)
-                    }
-                }
+                onConfirm = { onSaveManual(sunrise, sunset) }
             )
         }
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            FilterChip(
-                selected = autoSelected,
-                onClick = { autoSelected = true },
-                leadingIcon = {
-                    Icon(Icons.Filled.WbSunny, contentDescription = null, modifier = Modifier.size(16.dp))
-                },
-                label = { Text("Automático", maxLines = 1, softWrap = false) },
-                modifier = Modifier
-                    .weight(1f)
-                    .defaultMinSize(minHeight = 42.dp)
-                    .testTag("solar_mode_auto_chip")
-            )
-            FilterChip(
-                selected = !autoSelected,
-                onClick = { autoSelected = false },
-                leadingIcon = {
-                    Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
-                },
-                label = { Text("Manual", maxLines = 1, softWrap = false) },
-                modifier = Modifier
-                    .weight(1f)
-                    .defaultMinSize(minHeight = 42.dp)
-                    .testTag("solar_mode_manual_chip")
-            )
-        }
-
         Surface(
             shape = ExpressiveDialogTokens.SectionCardShape,
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             border = expressiveHairlineBorder(alpha = 0.65f),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(
-                modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(12.dp)
             ) {
-                Text(
-                    text = if (autoSelected) {
-                        "Sincronización automática · ${SunriseSunsetService.DEFAULT_LOCATION_LABEL}"
-                    } else {
-                        "Modo manual activo: la sincronización automática no sobrescribirá tus horas."
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
+                Icon(
+                    imageVector = Icons.Filled.Tune,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = buildString {
-                        append(statusMessage)
-                        if (cachedDate.isNotBlank()) {
-                            append(" • Caché: $cachedDate")
-                        }
-                    },
-                    style = MaterialTheme.typography.bodySmall.asTabularNumeric(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                val syncInteraction = remember { MutableInteractionSource() }
-                OutlinedButton(
-                    onClick = onSyncNow,
-                    enabled = !isSyncing,
-                    interactionSource = syncInteraction,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 48.dp)
-                        .expressivePressScale(syncInteraction, enabled = !isSyncing)
-                        .testTag("solar_dialog_sync_now_button")
-                ) {
-                    if (isSyncing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp
-                        )
+                    text = if (isAutoMode) {
+                        "Al guardar cambiarás al modo manual y conservarás estas horas."
                     } else {
-                        Icon(Icons.Filled.CloudSync, contentDescription = null, modifier = Modifier.size(18.dp))
-                    }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = if (isSyncing) "Sincronizando…" else "Sincronizar ahora (Nueva Gerona)",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                        "Modo manual activo: estas horas no se sobrescribirán."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    softWrap = true
+                )
             }
         }
 
@@ -846,7 +782,6 @@ fun DayNightTimeDialog(
             use24h = use24h,
             onTimeSelected = { picked ->
                 sunrise = picked.coerceIn(0, 1439)
-                autoSelected = false
             },
             modifier = Modifier.fillMaxWidth()
         )
@@ -857,42 +792,9 @@ fun DayNightTimeDialog(
             use24h = use24h,
             onTimeSelected = { picked ->
                 sunset = picked.coerceIn(0, 1439)
-                autoSelected = false
             },
             modifier = Modifier.fillMaxWidth()
         )
-
-        val attrInteraction = remember { MutableInteractionSource() }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 48.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .expressivePressScale(attrInteraction, pressedScale = 0.985f)
-                .clickable(
-                    interactionSource = attrInteraction,
-                    indication = ripple(bounded = true)
-                ) {
-                    runCatching { uriHandler.openUri(SunriseSunsetService.ATTRIBUTION_URL) }
-                }
-                .padding(horizontal = 6.dp, vertical = 8.dp)
-                .testTag("solar_attribution_dialog_link")
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                contentDescription = "Abrir sunrisesunset.io",
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(15.dp)
-            )
-            Text(
-                text = "Datos astronómicos cortesía de sunrisesunset.io",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
-                textDecoration = TextDecoration.Underline
-            )
-        }
     }
 }
 
@@ -953,6 +855,7 @@ fun UpdateFoundDialog(
             verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
+            val largeFontScale = LocalDensity.current.fontScale >= 1.25f
             if (foundVersion.isNotBlank()) {
                 Surface(
                     shape = RoundedCornerShape(9.dp),
@@ -964,8 +867,8 @@ fun UpdateFoundDialog(
                         style = MaterialTheme.typography.labelSmall.asTabularNumeric(),
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        maxLines = 1,
-                        softWrap = false,
+                        maxLines = if (largeFontScale) 2 else 1,
+                        softWrap = largeFontScale,
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                     )
                 }
@@ -991,8 +894,8 @@ fun UpdateFoundDialog(
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        maxLines = 1,
-                        softWrap = false
+                        maxLines = if (largeFontScale) 2 else 1,
+                        softWrap = largeFontScale
                     )
                 }
             }

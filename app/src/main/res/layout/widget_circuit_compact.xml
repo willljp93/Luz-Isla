@@ -100,6 +100,18 @@
             android:textColor="#0B6E4F"
             android:textSize="16.5sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_period_line"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:text="Período: 08:00 AM – 08:00 PM"
+            android:textColor="#31443D"
+            android:textSize="11.5sp"
+            android:visibility="gone" />
     </LinearLayout>
 
     <LinearLayout

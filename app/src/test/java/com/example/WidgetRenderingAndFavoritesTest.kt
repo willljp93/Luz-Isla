@@ -15,6 +15,7 @@ import com.example.domain.model.ScheduleSnapshot
 import com.example.domain.model.ScheduleType
 import com.example.domain.model.ThemeMode
 import com.example.domain.model.WidgetCardStyle
+import com.example.domain.model.WidgetContentOptions
 import com.example.widget.FavoritesWidgetRenderer
 import com.example.widget.PrimaryFavoriteWidgetProvider
 import com.example.widget.ResolvedWidgetSurface
@@ -113,6 +114,9 @@ class WidgetRenderingAndFavoritesTest {
         val surfaces = listOf(
             ResolvedWidgetSurface.LIGHT,
             ResolvedWidgetSurface.DARK,
+            ResolvedWidgetSurface.LIGHT_ACRYLIC,
+            ResolvedWidgetSurface.DARK_ACRYLIC,
+            ResolvedWidgetSurface.LIGHT_TRANSPARENT,
             ResolvedWidgetSurface.TRANSPARENT
         )
 
@@ -334,5 +338,78 @@ class WidgetRenderingAndFavoritesTest {
         assertEquals(240 to 100, WidgetUpdateHelper.resolveEffectiveDimensions(options, Configuration.ORIENTATION_LANDSCAPE))
         assertEquals(WidgetSizeTier.SMALL, WidgetUpdateHelper.resolveWidgetSizeTier(120, 70))
         assertEquals(WidgetSizeTier.LARGE, WidgetUpdateHelper.resolveWidgetSizeTier(160, 180))
+    }
+
+    @Test
+    fun `single circuit and favorites widgets honor per-widget content visibility options and large fontScale`() {
+        val snapshot = sampleSnapshot()
+        val largeConfig = Configuration(context.resources.configuration).apply {
+            fontScale = 1.5f
+        }
+        val scaledContext = context.createConfigurationContext(largeConfig)
+        val options = Bundle().apply {
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 260)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 260)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 180)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 180)
+        }
+        val hiddenOptions = WidgetContentOptions(
+            showCircuitName = false,
+            showDetails = false,
+            showStatusBadge = false,
+            showRemainingTime = false,
+            showNextChange = false,
+            showCurrentPeriod = false,
+            showUpdateTimeAndRefresh = false,
+            showFavoriteNames = false,
+            showFavoriteRemaining = false,
+            showFavoritesHeaderTime = false
+        )
+
+        val circuitRv = WidgetUpdateHelper.buildCircuitRemoteViews(
+            context = scaledContext,
+            appWidgetId = 101,
+            options = options,
+            surface = ResolvedWidgetSurface.DARK_ACRYLIC,
+            circuitCode = "A210",
+            snapshot = snapshot,
+            now = now,
+            zoneId = zoneId,
+            use24h = false,
+            providerClass = PrimaryFavoriteWidgetProvider::class.java,
+            content = hiddenOptions
+        )
+        val inflatedCircuit = circuitRv.apply(scaledContext, FrameLayout(scaledContext))
+        assertEquals("A210", inflatedCircuit.findViewById<TextView>(R.id.widget_circuit_title).text.toString())
+        assertEquals(View.GONE, inflatedCircuit.findViewById<View>(R.id.widget_circuit_name).visibility)
+        assertEquals(View.GONE, inflatedCircuit.findViewById<View>(R.id.widget_circuit_subtitle).visibility)
+        assertEquals(View.GONE, inflatedCircuit.findViewById<View>(R.id.widget_status_badge).visibility)
+        assertEquals(View.GONE, inflatedCircuit.findViewById<View>(R.id.widget_remaining).visibility)
+        assertEquals(View.GONE, inflatedCircuit.findViewById<View>(R.id.widget_next_change).visibility)
+        assertEquals(View.GONE, inflatedCircuit.findViewById<View>(R.id.widget_period_line).visibility)
+        assertEquals(View.GONE, inflatedCircuit.findViewById<View>(R.id.widget_updated_at).visibility)
+        assertEquals(View.GONE, inflatedCircuit.findViewById<View>(R.id.widget_refresh_button).visibility)
+
+        val favRv = FavoritesWidgetRenderer.buildRemoteViews(
+            context = scaledContext,
+            appWidgetId = 102,
+            options = options,
+            palette = WidgetUpdateHelper.surfacePalette(ResolvedWidgetSurface.LIGHT_TRANSPARENT),
+            snapshot = snapshot,
+            now = now,
+            zoneId = zoneId,
+            use24h = true,
+            content = hiddenOptions
+        )
+        val inflatedFav = favRv.apply(scaledContext, FrameLayout(scaledContext))
+        assertEquals(View.GONE, inflatedFav.findViewById<View>(R.id.widget_updated_at).visibility)
+        assertEquals(View.GONE, inflatedFav.findViewById<View>(R.id.widget_refresh_button).visibility)
+        val favList = inflatedFav.findViewById<LinearLayout>(R.id.widget_favorites_list)
+        assertEquals(3, favList.childCount)
+        val firstRow = favList.getChildAt(0)
+        val firstRowLabel = firstRow.findViewById<TextView>(R.id.widget_fav_label).text.toString()
+        assertTrue(firstRowLabel.contains("A210"))
+        assertTrue(!firstRowLabel.contains("Micro 70"))
+        assertEquals(View.GONE, firstRow.findViewById<View>(R.id.widget_fav_status).visibility)
     }
 }

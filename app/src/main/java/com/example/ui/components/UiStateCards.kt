@@ -201,6 +201,7 @@ fun StateNoticeCard(
                 )
                 if (actionLabel != null && onAction != null) {
                     val actionInteraction = remember { MutableInteractionSource() }
+                    val largeFontScale = LocalDensity.current.fontScale >= 1.25f
                     FilledTonalButton(
                         onClick = onAction,
                         interactionSource = actionInteraction,
@@ -211,7 +212,8 @@ fun StateNoticeCard(
                     ) {
                         Text(
                             text = actionLabel,
-                            maxLines = 1,
+                            maxLines = if (largeFontScale) 2 else 1,
+                            softWrap = largeFontScale,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -257,6 +259,7 @@ fun StateNoticeCard(
                 }
                 if (actionLabel != null && onAction != null) {
                     val actionInteraction = remember { MutableInteractionSource() }
+                    val largeFontScale = LocalDensity.current.fontScale >= 1.25f
                     Spacer(modifier = Modifier.width(8.dp))
                     FilledTonalButton(
                         onClick = onAction,
@@ -268,7 +271,8 @@ fun StateNoticeCard(
                     ) {
                         Text(
                             text = actionLabel,
-                            maxLines = 1,
+                            maxLines = if (largeFontScale) 2 else 1,
+                            softWrap = largeFontScale,
                             overflow = TextOverflow.Ellipsis
                         )
                     }

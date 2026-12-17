@@ -343,10 +343,12 @@ fun HomeScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = Color.White.copy(alpha = 0.94f),
                                 fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Clip,
-                                modifier = Modifier.testTag("home_hero_date")
+                                maxLines = 2,
+                                softWrap = true,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("home_hero_date")
                             )
                         }
 
@@ -753,12 +755,13 @@ private fun HomeStatusBannerCard(
                 modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
+            val allowBannerWrap = LocalDensity.current.fontScale >= 1.25f
             Text(
                 text = banner.message,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
+                maxLines = if (allowBannerWrap) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f)
@@ -767,7 +770,7 @@ private fun HomeStatusBannerCard(
             if (actionLabel != null) {
                 TextButton(
                     onClick = onAction,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                     modifier = Modifier
                         .defaultMinSize(minHeight = 48.dp)
                         .testTag("home_status_banner_action")
@@ -776,8 +779,9 @@ private fun HomeStatusBannerCard(
                         text = actionLabel,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false
+                        maxLines = if (allowBannerWrap) 2 else 1,
+                        softWrap = allowBannerWrap,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -960,9 +964,10 @@ private fun RichCircuitCard(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (circuit.isPrimaryHome) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                val largeFont = LocalDensity.current.fontScale >= 1.25f
+                FlowRow(
                     horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     StatusBadgePill(
@@ -976,8 +981,9 @@ private fun RichCircuitCard(
                         text = "Prioridad en alertas",
                         style = MaterialTheme.typography.labelMedium,
                         color = statusColors.favorite,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        maxLines = if (largeFont) 2 else 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.align(Alignment.CenterVertically)
                     )
                 }
             }
@@ -1018,7 +1024,7 @@ private fun RichCircuitCard(
                                 text = "• ${circuit.customName}",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
+                                maxLines = if (LocalDensity.current.fontScale >= 1.25f) 2 else 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -1088,6 +1094,8 @@ private fun RichCircuitCard(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
 
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val fontScale = LocalDensity.current.fontScale
+                val wrapFooter = fontScale >= 1.25f || maxWidth < 255.dp
                 val periodStr = if (eval.currentIntervalStartMillis != null && eval.currentIntervalEndMillis != null) {
                     "${ScheduleEngine.formatTime(eval.currentIntervalStartMillis, use24h, zoneId)}\u2060–\u2060${ScheduleEngine.formatTime(eval.currentIntervalEndMillis, use24h, zoneId)}"
                 } else {
@@ -1105,17 +1113,17 @@ private fun RichCircuitCard(
                     else -> 9.8.sp
                 }
                 val footerIconSize = if (maxWidth >= 285.dp) 14.dp else 13.dp
-                val footerLetterSpacing = if (maxWidth >= 325.dp) 0.sp else (-0.2).sp
+                val footerLetterSpacing = if (maxWidth >= 325.dp || wrapFooter) 0.sp else (-0.2).sp
 
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.weight(1f, fill = false)
+                        modifier = Modifier.align(Alignment.CenterVertically)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Schedule,
@@ -1130,13 +1138,12 @@ private fun RichCircuitCard(
                                 letterSpacing = footerLetterSpacing
                             ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Clip,
+                            maxLines = if (wrapFooter) 2 else 1,
+                            softWrap = wrapFooter,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("rich_card_period_${circuit.code}")
                         )
                     }
-                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = nextStr,
                         style = MaterialTheme.typography.bodySmall.copy(
@@ -1145,10 +1152,12 @@ private fun RichCircuitCard(
                         ),
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Clip,
-                        modifier = Modifier.testTag("rich_card_next_${circuit.code}")
+                        maxLines = if (wrapFooter) 2 else 1,
+                        softWrap = wrapFooter,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .align(Alignment.CenterVertically)
+                            .testTag("rich_card_next_${circuit.code}")
                     )
                 }
             }
@@ -1301,7 +1310,7 @@ private fun CompactCircuitRow(
                             color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
-                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.align(Alignment.CenterVertically)
                         )
                     }

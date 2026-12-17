@@ -42,31 +42,31 @@ enum class SettingsDestination(
 ) {
     APPEARANCE(
         title = "Apariencia e interfaz",
-        subtitle = "Tema visual, animaciones, widgets e ícono"
+        subtitle = "Tema, barra, animaciones y widgets"
     ),
     TIMEZONE_FORMAT(
         title = "Zona horaria y formato",
-        subtitle = "Huso horario, reloj de 12 h o 24 h e inicio de semana"
+        subtitle = "Huso horario, reloj e inicio de semana"
     ),
     DATA_SYNC(
         title = "Sincronización",
-        subtitle = "Configuración JSON por HTTPS y horarios solares"
+        subtitle = "Horarios por URL y ciclo solar"
     ),
     IMPORT_EXPORT(
         title = "Importar, exportar y respaldos",
-        subtitle = "Códigos compartibles LUZ1, JSON y copias locales"
+        subtitle = "Códigos LUZ1, JSON y respaldos locales"
     ),
     NOTIFICATIONS(
         title = "Notificaciones",
-        subtitle = "Avisos locales, antelación y circuitos monitoreados"
+        subtitle = "Alertas de servicio, cambios y versión"
     ),
     UPDATES(
         title = "Actualizaciones y descargas",
-        subtitle = "Control de versión, GitHub Releases y canales"
+        subtitle = "Versión actual, GitHub y canales"
     ),
     ABOUT(
         title = "Acerca de Luz Isla",
-        subtitle = "Estado de las fuentes, novedades y aviso"
+        subtitle = "Fuentes de datos, historial y créditos"
     )
 }
 
@@ -165,7 +165,7 @@ fun SettingsHubContent(
                         ) {
                             PersonalizationGroup(
                                 themeLabel = themeLabel,
-                                widgetStyleLabel = p.widgetCardStyle.label,
+                                widgetStyleLabel = "${p.widgetTheme.label} · ${p.widgetBackdrop.label}",
                                 liteMode = p.liteMode,
                                 onNavigate = onNavigate
                             )
@@ -200,7 +200,7 @@ fun SettingsHubContent(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         PersonalizationGroup(
                             themeLabel = themeLabel,
-                            widgetStyleLabel = p.widgetCardStyle.label,
+                            widgetStyleLabel = "${p.widgetTheme.label} · ${p.widgetBackdrop.label}",
                             liteMode = p.liteMode,
                             onNavigate = onNavigate
                         )

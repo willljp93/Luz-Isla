@@ -5,8 +5,11 @@ import android.content.Context
 import android.os.Build
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -18,7 +21,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -88,9 +93,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -112,6 +119,7 @@ import com.example.ui.components.PreferenceSectionHeader
 import com.example.ui.components.PreferenceSwitchRow
 import com.example.ui.theme.LocalElectricStatusColors
 import com.example.ui.theme.LocalExpressiveMotionEnabled
+import com.example.ui.theme.LuzIslaExpressiveShapes
 import com.example.ui.theme.LuzIslaMotion
 import java.time.LocalDate
 import java.time.ZoneId
@@ -179,17 +187,23 @@ fun LazyListScope.dataSyncDetailItems(
                                     verticalArrangement = Arrangement.spacedBy(10.dp),
                                     modifier = Modifier.padding(14.dp)
                                 ) {
+                                    val largeFontScale = LocalDensity.current.fontScale >= 1.25f
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Surface(
-                                            shape = RoundedCornerShape(10.dp),
+                                            shape = LuzIslaExpressiveShapes.SquircleShape,
                                             color = MaterialTheme.colorScheme.primaryContainer,
-                                            modifier = Modifier.size(40.dp)
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .aspectRatio(1f)
                                         ) {
-                                            Box(contentAlignment = Alignment.Center) {
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier.fillMaxSize()
+                                            ) {
                                                 Icon(
                                                     imageVector = Icons.Filled.CloudDone,
                                                     contentDescription = null,
@@ -209,7 +223,7 @@ fun LazyListScope.dataSyncDetailItems(
                                                 color = MaterialTheme.colorScheme.onSurface
                                             )
                                             Text(
-                                                text = "Fuente oficial de Luz Isla • HTTPS verificada",
+                                                text = "Fuente oficial • HTTPS verificada",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -245,7 +259,7 @@ fun LazyListScope.dataSyncDetailItems(
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text(
                                                 text = "Personalizar URL",
-                                                maxLines = 1,
+                                                maxLines = if (largeFontScale) 2 else 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
@@ -287,10 +301,11 @@ fun LazyListScope.dataSyncDetailItems(
                                             contentDescription = null,
                                             modifier = Modifier.size(16.dp)
                                         )
+                                        val largeFontScale = LocalDensity.current.fontScale >= 1.25f
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
                                             text = "Usar dirección predeterminada",
-                                            maxLines = 1,
+                                            maxLines = if (largeFontScale) 2 else 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
@@ -350,21 +365,26 @@ fun LazyListScope.dataSyncDetailItems(
                 PreferenceInsetDivider()
 
                 PreferenceSwitchRow(
-                    title = "Sincronización automática de URL",
-                    subtitle = "Descarga actualizaciones de horarios según la frecuencia elegida",
+                    title = "Sincronización automática",
+                    subtitle = if (autoSyncEnabled) {
+                        "Descarga horarios según la frecuencia elegida"
+                    } else {
+                        "Desactivada · usa «Sincronizar ahora» cuando quieras"
+                    },
                     icon = Icons.Filled.CloudSync,
                     checked = autoSyncEnabled,
-                    onCheckedChange = onAutoSyncChange
+                    onCheckedChange = onAutoSyncChange,
+                    modifier = Modifier.testTag("sync_auto_enabled_switch")
                 )
 
                 PreferenceInsetDivider()
 
                 PreferenceSwitchRow(
-                    title = "Reemplazar nombres y descripciones personalizadas",
+                    title = "Sobrescribir nombres propios",
                     subtitle = if (p.replaceCustomNamesAndDescriptionsOnSync) {
-                        "Sustituye tus nombres y descripciones por las predeterminadas de la URL (conserva favoritos)"
+                        "Usa nombres y descripciones de la URL (conserva favoritos)"
                     } else {
-                        "Conserva tus nombres, descripciones y favoritos locales al sincronizar"
+                        "Conserva tus nombres, notas y favoritos locales"
                     },
                     icon = Icons.Outlined.Edit,
                     checked = p.replaceCustomNamesAndDescriptionsOnSync,
@@ -374,95 +394,105 @@ fun LazyListScope.dataSyncDetailItems(
 
                 PreferenceInsetDivider()
 
+                val motionEnabled = LocalExpressiveMotionEnabled.current
+                val largeFontScale = LocalDensity.current.fontScale >= 1.25f
                 Column(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.padding(16.dp)
                 ) {
-                    val intervalOptions = listOf(
-                        Triple(0, "Solo al abrir", Icons.Filled.Sync),
-                        Triple(1, "Cada 1 h", Icons.Filled.Schedule),
-                        Triple(3, "Cada 3 h", Icons.Filled.Schedule),
-                        Triple(6, "Cada 6 h", Icons.Filled.Schedule),
-                        Triple(12, "Cada 12 h", Icons.Filled.Schedule),
-                        Triple(24, "Cada 24 h", Icons.Filled.Update)
-                    )
-                    val selectedOption = intervalOptions.firstOrNull { it.first == syncIntervalHours } ?: intervalOptions.first()
-                    var intervalExpanded by remember { mutableStateOf(false) }
-
-                    ExposedDropdownMenuBox(
-                        expanded = intervalExpanded,
-                        onExpandedChange = { intervalExpanded = !intervalExpanded },
-                        modifier = Modifier.fillMaxWidth()
+                    AnimatedVisibility(
+                        visible = autoSyncEnabled,
+                        enter = fadeIn(LuzIslaMotion.effectTween(motionEnabled, 180)) +
+                            expandVertically(LuzIslaMotion.spatialSpring(motionEnabled)),
+                        exit = fadeOut(LuzIslaMotion.effectTween(motionEnabled, 140)) +
+                            shrinkVertically(LuzIslaMotion.snappySpring(motionEnabled))
                     ) {
-                        OutlinedTextField(
-                            value = selectedOption.second,
-                            onValueChange = {},
-                            readOnly = true,
-                            singleLine = true,
-                            shape = ExpressiveMenuTokens.AnchorShape,
-                            label = { Text("Frecuencia de sincronización") },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = selectedOption.third,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            trailingIcon = {
-                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = intervalExpanded)
-                            },
-                            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                            modifier = Modifier
-                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                                .fillMaxWidth()
-                                .testTag("sync_interval_dropdown")
+                        val intervalOptions = listOf(
+                            Triple(0, "Solo al abrir", Icons.Filled.Sync),
+                            Triple(1, "Cada 1 h", Icons.Filled.Schedule),
+                            Triple(3, "Cada 3 h", Icons.Filled.Schedule),
+                            Triple(6, "Cada 6 h", Icons.Filled.Schedule),
+                            Triple(12, "Cada 12 h", Icons.Filled.Schedule),
+                            Triple(24, "Cada 24 h", Icons.Filled.Update)
                         )
-                        ExposedDropdownMenu(
+                        val selectedOption = intervalOptions.firstOrNull { it.first == syncIntervalHours } ?: intervalOptions.first()
+                        var intervalExpanded by remember { mutableStateOf(false) }
+
+                        ExposedDropdownMenuBox(
                             expanded = intervalExpanded,
-                            onDismissRequest = { intervalExpanded = false },
-                            shape = ExpressiveMenuTokens.MenuShape,
-                            containerColor = ExpressiveMenuTokens.containerColor(),
-                            tonalElevation = ExpressiveMenuTokens.TonalElevation,
-                            shadowElevation = ExpressiveMenuTokens.ShadowElevation,
-                            border = ExpressiveMenuTokens.border()
+                            onExpandedChange = { intervalExpanded = !intervalExpanded },
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            intervalOptions.forEach { (hrs, label, icon) ->
-                                val isSelected = hrs == syncIntervalHours
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = label,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                        )
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = icon,
-                                            contentDescription = null,
-                                            tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    },
-                                    trailingIcon = if (isSelected) {
-                                        {
-                                            Icon(
-                                                imageVector = Icons.Filled.Check,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(16.dp)
+                            OutlinedTextField(
+                                value = selectedOption.second,
+                                onValueChange = {},
+                                readOnly = true,
+                                singleLine = true,
+                                shape = ExpressiveMenuTokens.AnchorShape,
+                                label = { Text("Frecuencia de sincronización") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = selectedOption.third,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                trailingIcon = {
+                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = intervalExpanded)
+                                },
+                                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                                modifier = Modifier
+                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                    .fillMaxWidth()
+                                    .testTag("sync_interval_dropdown")
+                            )
+                            ExposedDropdownMenu(
+                                expanded = intervalExpanded,
+                                onDismissRequest = { intervalExpanded = false },
+                                shape = ExpressiveMenuTokens.MenuShape,
+                                containerColor = ExpressiveMenuTokens.containerColor(),
+                                tonalElevation = ExpressiveMenuTokens.TonalElevation,
+                                shadowElevation = ExpressiveMenuTokens.ShadowElevation,
+                                border = ExpressiveMenuTokens.border()
+                            ) {
+                                intervalOptions.forEach { (hrs, label, icon) ->
+                                    val isSelected = hrs == syncIntervalHours
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = label,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                             )
-                                        }
-                                    } else {
-                                        null
-                                    },
-                                    onClick = {
-                                        onSyncIntervalChange(hrs)
-                                        intervalExpanded = false
-                                    },
-                                    modifier = Modifier
-                                        .defaultMinSize(minHeight = 48.dp)
-                                        .testTag(if (hrs == 0) "sync_interval_app_open" else "sync_interval_${hrs}h")
-                                )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = icon,
+                                                contentDescription = null,
+                                                tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        trailingIcon = if (isSelected) {
+                                            {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Check,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        } else {
+                                            null
+                                        },
+                                        onClick = {
+                                            onSyncIntervalChange(hrs)
+                                            intervalExpanded = false
+                                        },
+                                        modifier = Modifier
+                                            .defaultMinSize(minHeight = 48.dp)
+                                            .testTag(if (hrs == 0) "sync_interval_app_open" else "sync_interval_${hrs}h")
+                                    )
+                                }
                             }
                         }
                     }
@@ -521,8 +551,8 @@ fun LazyListScope.dataSyncDetailItems(
                             Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Ver último resumen de cambios",
-                                maxLines = 1,
+                                text = "Ver últimos cambios",
+                                maxLines = if (largeFontScale) 2 else 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -538,7 +568,11 @@ fun LazyListScope.dataSyncDetailItems(
                                         .defaultMinSize(minHeight = 48.dp)
                                         .testTag("sync_save_url_button")
                                 ) {
-                                    Text("Guardar URL", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        text = "Guardar URL",
+                                        maxLines = if (largeFontScale) 2 else 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             },
                             second = { btnMod ->
@@ -556,7 +590,11 @@ fun LazyListScope.dataSyncDetailItems(
                                         Icon(Icons.Filled.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
                                     }
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Sincronizar", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        text = "Sincronizar",
+                                        maxLines = if (largeFontScale) 2 else 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         )
@@ -576,7 +614,11 @@ fun LazyListScope.dataSyncDetailItems(
                                 Icon(Icons.Filled.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
                             }
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Sincronizar ahora", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                text = "Sincronizar ahora",
+                                maxLines = if (largeFontScale) 2 else 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
@@ -586,15 +628,17 @@ fun LazyListScope.dataSyncDetailItems(
 
     item(key = "sync_solar_section") {
         val statusColors = LocalElectricStatusColors.current
+        val motionEnabled = LocalExpressiveMotionEnabled.current
+        val largeFontScale = LocalDensity.current.fontScale >= 1.25f
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PreferenceSectionHeader("Horarios solares")
             PreferenceGroupCard {
                 PreferenceSwitchRow(
-                    title = "Actualizar horarios solares automáticamente",
+                    title = "Actualizar horarios solares",
                     subtitle = if (p.autoSolarSyncEnabled) {
-                        "Comprueba al abrir si falta hoy y cada 24 h en segundo plano"
+                        "Al abrir si falta hoy y cada 24 h"
                     } else {
-                        "Modo manual activo: conserva tus horarios configurados"
+                        "Modo manual con tus horas guardadas"
                     },
                     icon = Icons.Filled.WbTwilight,
                     checked = p.autoSolarSyncEnabled,
@@ -621,7 +665,8 @@ fun LazyListScope.dataSyncDetailItems(
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.align(Alignment.CenterVertically)
                         )
-                        val solarOffline = p.solarLastStatus.contains("sin conexión", ignoreCase = true)
+                        val solarOffline = p.autoSolarSyncEnabled &&
+                            p.solarLastStatus.contains("sin conexión", ignoreCase = true)
                         val (solarBadgeLabel, solarBadgeBg, solarBadgeFg, solarBadgeIcon) = when {
                             solarOffline -> Quad(
                                 "Sin conexión",
@@ -663,89 +708,136 @@ fun LazyListScope.dataSyncDetailItems(
                         modifier = Modifier.testTag("settings_solar_times_summary")
                     )
 
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        val solarRel = formatRelativeSyncTime(
-                            epochMillis = p.solarLastSyncEpochMillis,
-                            use24h = p.use24HourFormat,
-                            zoneId = activeZone,
-                            neverLabel = "nunca sincronizado"
-                        )
-                        val solarDayInfo = if (p.solarCachedDate.isNotBlank()) {
-                            "Caché ${p.solarCachedDate}"
-                        } else {
-                            "Valores locales"
+                    AnimatedVisibility(
+                        visible = p.autoSolarSyncEnabled,
+                        enter = fadeIn(LuzIslaMotion.effectTween(motionEnabled, 180)) +
+                            expandVertically(LuzIslaMotion.spatialSpring(motionEnabled)),
+                        exit = fadeOut(LuzIslaMotion.effectTween(motionEnabled, 140)) +
+                            shrinkVertically(LuzIslaMotion.snappySpring(motionEnabled))
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            val solarRel = formatRelativeSyncTime(
+                                epochMillis = p.solarLastSyncEpochMillis,
+                                use24h = p.use24HourFormat,
+                                zoneId = activeZone,
+                                neverLabel = "nunca sincronizado"
+                            )
+                            val solarDayInfo = if (p.solarCachedDate.isNotBlank()) {
+                                "Caché ${p.solarCachedDate}"
+                            } else {
+                                "Valores locales"
+                            }
+                            Text(
+                                text = "Última sincronización: $solarRel · $solarDayInfo",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = p.solarLastStatus,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
+                    }
+
+                    if (!p.autoSolarSyncEnabled) {
                         Text(
-                            text = "Última sincronización: $solarRel · $solarDayInfo",
+                            text = "Modo manual: conserva tus horas configuradas.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = p.solarLastStatus,
-                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
-                    SettingsResponsiveButtonPair(
-                        first = { btnMod ->
-                            OutlinedButton(
-                                onClick = onOpenDayNightDialog,
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                                modifier = btnMod
-                                    .defaultMinSize(minHeight = 48.dp)
-                                    .testTag("settings_day_night_config_button")
-                            ) {
-                                Text("Configurar", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        },
-                        second = { btnMod ->
-                            Button(
-                                onClick = onSyncSolarNow,
-                                enabled = !state.isSolarSyncing,
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                                modifier = btnMod
-                                    .defaultMinSize(minHeight = 48.dp)
-                                    .testTag("settings_solar_sync_now_button")
-                            ) {
-                                if (state.isSolarSyncing) {
-                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                } else {
-                                    Icon(Icons.Filled.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
+                    if (p.autoSolarSyncEnabled) {
+                        SettingsResponsiveButtonPair(
+                            first = { btnMod ->
+                                OutlinedButton(
+                                    onClick = onOpenDayNightDialog,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                    modifier = btnMod
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("settings_day_night_config_button")
+                                ) {
+                                    Text(
+                                        text = "Horas manuales",
+                                        maxLines = if (largeFontScale) 2 else 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (state.isSolarSyncing) "Actualizando…" else "Actualizar ahora",
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                            },
+                            second = { btnMod ->
+                                Button(
+                                    onClick = onSyncSolarNow,
+                                    enabled = !state.isSolarSyncing,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                    modifier = btnMod
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("settings_solar_sync_now_button")
+                                ) {
+                                    if (state.isSolarSyncing) {
+                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    } else {
+                                        Icon(Icons.Filled.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = if (state.isSolarSyncing) "Actualizando…" else "Actualizar ahora",
+                                        maxLines = if (largeFontScale) 2 else 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
+                        )
+                    } else {
+                        OutlinedButton(
+                            onClick = onOpenDayNightDialog,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("settings_day_night_config_button")
+                        ) {
+                            Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Horas manuales",
+                                maxLines = if (largeFontScale) 2 else 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                    )
+                    }
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp)
-                            .clip(MaterialTheme.shapes.small)
-                            .clickable(onClick = onOpenSolarAttribution)
-                            .padding(horizontal = 4.dp, vertical = 8.dp)
-                            .testTag("settings_solar_attribution_link")
+                    AnimatedVisibility(
+                        visible = p.autoSolarSyncEnabled,
+                        enter = fadeIn(LuzIslaMotion.effectTween(motionEnabled, 180)) +
+                            expandVertically(LuzIslaMotion.spatialSpring(motionEnabled)),
+                        exit = fadeOut(LuzIslaMotion.effectTween(motionEnabled, 140)) +
+                            shrinkVertically(LuzIslaMotion.snappySpring(motionEnabled))
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                            contentDescription = "Abrir sunrisesunset.io",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Text(
-                            text = "Horarios solares de Nueva Gerona por sunrisesunset.io",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            textDecoration = TextDecoration.Underline
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clip(MaterialTheme.shapes.small)
+                                .clickable(onClick = onOpenSolarAttribution)
+                                .padding(horizontal = 4.dp, vertical = 8.dp)
+                                .testTag("settings_solar_attribution_link")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                contentDescription = "Abrir sunrisesunset.io",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = "Horarios solares de Nueva Gerona por sunrisesunset.io",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                textDecoration = TextDecoration.Underline
+                            )
+                        }
                     }
                 }
             }
@@ -764,13 +856,15 @@ fun LazyListScope.importExportDetailItems(
     onOpenJsonImport: () -> Unit,
     onRestoreBackup: () -> Unit
 ) {
+    val largeFontScale = LocalDensity.current.fontScale >= 1.25f
+
     item(key = "export_group") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PreferenceSectionHeader("Exportar configuración")
             PreferenceGroupCard {
                 PreferenceSwitchRow(
-                    title = "Incluir mis favoritos, nombres y comentarios",
-                    subtitle = "Añade tu personalización local al código alfanumérico o JSON exportado",
+                    title = "Incluir datos personales",
+                    subtitle = "Añade favoritos, nombres y notas al exportar",
                     checked = includePersonalInExport,
                     onCheckedChange = onIncludePersonalChange
                 )
@@ -786,7 +880,11 @@ fun LazyListScope.importExportDetailItems(
                     ) {
                         Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Exportar código o JSON", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            text = "Exportar código o JSON",
+                            maxLines = if (largeFontScale) 2 else 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
@@ -804,7 +902,7 @@ fun LazyListScope.importExportDetailItems(
                     OutlinedTextField(
                         value = pasteCodeInput,
                         onValueChange = onPasteCodeChange,
-                        label = { Text("Pegar código alfanumérico (LUZ1-...)") },
+                        label = { Text("Código alfanumérico (LUZ1-...)") },
                         maxLines = 3,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -820,7 +918,11 @@ fun LazyListScope.importExportDetailItems(
                             ) {
                                 Icon(Icons.Filled.FileDownload, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(5.dp))
-                                Text("Validar código", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    text = "Validar código",
+                                    maxLines = if (largeFontScale) 2 else 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         },
                         second = { btnMod ->
@@ -833,7 +935,11 @@ fun LazyListScope.importExportDetailItems(
                             ) {
                                 Icon(Icons.Filled.FileUpload, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(5.dp))
-                                Text("Importar JSON", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    text = "Importar JSON",
+                                    maxLines = if (largeFontScale) 2 else 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     )
@@ -849,7 +955,11 @@ fun LazyListScope.importExportDetailItems(
                         ) {
                             Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Restaurar respaldo anterior", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                text = "Restaurar respaldo",
+                                maxLines = if (largeFontScale) 2 else 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
@@ -890,40 +1000,40 @@ fun LazyListScope.notificationsDetailItems(
             PreferenceSectionHeader("Notificaciones locales")
             PreferenceGroupCard {
                 PreferenceSwitchRow(
-                    title = "Aviso de inicio de servicio",
-                    subtitle = "Notifica cuando comienza un bloque programado con electricidad",
+                    title = "Inicio de servicio",
+                    subtitle = "Avisa cuando comienza el bloque con electricidad",
                     icon = Icons.Filled.Bolt,
                     checked = p.notifyServiceStart,
                     onCheckedChange = { ensurePermAndSave(start = it) }
                 )
                 PreferenceInsetDivider()
                 PreferenceSwitchRow(
-                    title = "Aviso de finalización del servicio",
-                    subtitle = "Alerta antes o al momento de concluir el servicio programado",
+                    title = "Fin de servicio",
+                    subtitle = "Avisa antes o al terminar el servicio",
                     icon = Icons.Filled.PowerOff,
                     checked = p.notifyServiceEnd,
                     onCheckedChange = { ensurePermAndSave(end = it) }
                 )
                 PreferenceInsetDivider()
                 PreferenceSwitchRow(
-                    title = "Aviso de próximo restablecimiento",
-                    subtitle = "Recordatorio previo a la siguiente reposición del servicio",
+                    title = "Próxima reposición",
+                    subtitle = "Recuerda antes de que regrese la electricidad",
                     icon = Icons.Filled.Schedule,
                     checked = p.notifyNextRestore,
                     onCheckedChange = { ensurePermAndSave(restore = it) }
                 )
                 PreferenceInsetDivider()
                 PreferenceSwitchRow(
-                    title = "Aviso de nueva configuración",
-                    subtitle = "Informa cuando se aplica o sincroniza una actualización de horarios",
+                    title = "Cambios de horario",
+                    subtitle = "Avisa al recibir o aplicar nueva configuración",
                     icon = Icons.Filled.Notifications,
                     checked = p.notifyNewForecast,
                     onCheckedChange = { ensurePermAndSave(forecast = it) }
                 )
                 PreferenceInsetDivider()
                 PreferenceSwitchRow(
-                    title = "Solo para mis circuitos favoritos",
-                    subtitle = "Limita las alertas a tu vivienda principal y circuitos con estrella",
+                    title = "Solo favoritos",
+                    subtitle = "Limita avisos a Mi vivienda y favoritos",
                     icon = Icons.Filled.Star,
                     checked = p.notifyFavoritesOnly,
                     onCheckedChange = { ensurePermAndSave(favOnly = it) }
@@ -937,11 +1047,11 @@ fun LazyListScope.notificationsDetailItems(
             PreferenceSectionHeader("Actualizaciones de la app")
             PreferenceGroupCard {
                 PreferenceSwitchRow(
-                    title = "Notificaciones de nueva versión",
+                    title = "Nuevas versiones",
                     subtitle = if (p.notifyAppUpdates) {
-                        "Avisa por notificación y en Inicio cuando haya una nueva versión en GitHub"
+                        "Avisa al publicar una actualización en GitHub"
                     } else {
-                        "Desactivadas: no recibirás notificaciones ni avisos automáticos de nuevas versiones"
+                        "Sin avisos automáticos de nuevas versiones"
                     },
                     icon = Icons.Filled.SystemUpdate,
                     checked = p.notifyAppUpdates,
@@ -962,7 +1072,7 @@ fun LazyListScope.notificationsDetailItems(
 
     item(key = "notifications_home_banner_group") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PreferenceSectionHeader("Banner de estado en Inicio")
+            PreferenceSectionHeader("Avisos en Inicio")
             PreferenceGroupCard {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -991,7 +1101,7 @@ fun LazyListScope.notificationsDetailItems(
                             readOnly = true,
                             singleLine = true,
                             shape = ExpressiveMenuTokens.AnchorShape,
-                            label = { Text("Autocierre del banner") },
+                            label = { Text("Cierre automático") },
                             leadingIcon = {
                                 Icon(Icons.Filled.Timer, contentDescription = null, modifier = Modifier.size(18.dp))
                             },
@@ -1055,7 +1165,7 @@ fun LazyListScope.notificationsDetailItems(
                     }
 
                     Text(
-                        text = "Los avisos en Inicio se ocultan automáticamente pasado este tiempo o al pulsar cerrar.",
+                        text = "Oculta el banner de Inicio tras este tiempo.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1291,7 +1401,7 @@ fun LazyListScope.updatesDetailItems(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PreferenceSectionHeader("Actualizaciones de la aplicación")
+            PreferenceSectionHeader("Versión y actualizaciones")
             PreferenceGroupCard {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1516,6 +1626,7 @@ fun LazyListScope.updatesDetailItems(
                             p.latestKnownDownloadUrl.contains(".apk", ignoreCase = true))
                     val targetReleasePage = p.latestKnownReleasePageUrl.ifBlank { AppUpdateService.GITHUB_RELEASES_URL }
 
+                    val largeFontScale = LocalDensity.current.fontScale >= 1.25f
                     SettingsResponsiveButtonPair(
                         first = { btnMod ->
                             OutlinedButton(
@@ -1534,7 +1645,7 @@ fun LazyListScope.updatesDetailItems(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = if (state.isCheckingUpdates) "Buscando…" else "Comprobar ahora",
-                                    maxLines = 1,
+                                    maxLines = if (largeFontScale) 2 else 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
@@ -1574,7 +1685,7 @@ fun LazyListScope.updatesDetailItems(
                                         state.updateAvailable -> "Abrir en GitHub"
                                         else -> "Ver Releases"
                                     },
-                                    maxLines = 1,
+                                    maxLines = if (largeFontScale) 2 else 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
@@ -1590,7 +1701,7 @@ fun LazyListScope.updatesDetailItems(
                         ) {
                             Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Ver página de la versión en GitHub")
+                            Text("Ver en GitHub")
                         }
                     }
                 }
@@ -1598,11 +1709,11 @@ fun LazyListScope.updatesDetailItems(
                 PreferenceInsetDivider()
 
                 PreferenceSwitchRow(
-                    title = "Descarga directa sin abrir la web",
+                    title = "Descarga directa",
                     subtitle = if (p.directUpdateDownloadEnabled) {
-                        "Descarga el APK directamente en Descargas al encontrar una actualización en GitHub."
+                        "Descarga el APK directo al teléfono"
                     } else {
-                        "Abre la página de GitHub Releases en el navegador al actualizar."
+                        "Abre GitHub en el navegador"
                     },
                     icon = Icons.Filled.Download,
                     checked = p.directUpdateDownloadEnabled,
@@ -1794,8 +1905,7 @@ fun LazyListScope.aboutDetailItems(
                                 lastConfigTimestamp?.let {
                                     "Última descarga: ${ScheduleEngine.formatDateTimeReadable(it, p.use24HourFormat, activeZone)}"
                                 },
-                                "Estado: $jsonConciseStatus",
-                                "Zona horaria: ${ScheduleEngine.formatReadableZoneTitle(activeZone)}"
+                                "Estado: $jsonConciseStatus"
                             ),
                             modifier = Modifier.testTag("settings_about_source_json")
                         )
@@ -1804,7 +1914,7 @@ fun LazyListScope.aboutDetailItems(
 
                         // 2. Horarios solares de Nueva Gerona
                         val todayIso = LocalDate.now(activeZone).toString()
-                        val solarOffline = "sin conexión" in p.solarLastStatus.lowercase()
+                        val solarOffline = p.autoSolarSyncEnabled && "sin conexión" in p.solarLastStatus.lowercase()
                         val hasTodaySolarCache = p.solarCachedDate == todayIso && p.solarCachedRawJson.isNotBlank()
                         val (solarLabel, solarBg, solarFg, solarIcon) = when {
                             solarOffline -> Quad(
@@ -1850,17 +1960,24 @@ fun LazyListScope.aboutDetailItems(
                                     contentColor = solarFg
                                 )
                             },
-                            details = listOfNotNull(
-                                "Alba $srStr · Ocaso $ssStr",
-                                if (p.solarCachedDate.isNotBlank()) {
-                                    "Caché: ${p.solarCachedDate}"
-                                } else {
-                                    "Caché: Valores locales predeterminados"
-                                },
-                                p.solarLastSyncEpochMillis.takeIf { it > 0L }?.let {
-                                    "Última sincronización: ${ScheduleEngine.formatDateTimeReadable(it, p.use24HourFormat, activeZone)}"
-                                }
-                            ),
+                            details = if (p.autoSolarSyncEnabled) {
+                                listOfNotNull(
+                                    "Alba $srStr · Ocaso $ssStr",
+                                    if (p.solarCachedDate.isNotBlank()) {
+                                        "Caché: ${p.solarCachedDate}"
+                                    } else {
+                                        "Caché: Valores locales predeterminados"
+                                    },
+                                    p.solarLastSyncEpochMillis.takeIf { it > 0L }?.let {
+                                        "Última sincronización: ${ScheduleEngine.formatDateTimeReadable(it, p.use24HourFormat, activeZone)}"
+                                    }
+                                )
+                            } else {
+                                listOf(
+                                    "Alba $srStr · Ocaso $ssStr",
+                                    "Origen: Configuración manual local"
+                                )
+                            },
                             modifier = Modifier.testTag("settings_about_source_solar")
                         )
 
@@ -1994,6 +2111,7 @@ fun LazyListScope.aboutDetailItems(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
+                        val largeFontScale = LocalDensity.current.fontScale >= 1.25f
                         Surface(
                             shape = RoundedCornerShape(6.dp),
                             color = sourceBg,
@@ -2006,8 +2124,8 @@ fun LazyListScope.aboutDetailItems(
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = sourceFg,
-                                maxLines = 1,
-                                softWrap = false,
+                                maxLines = if (largeFontScale) 2 else 1,
+                                softWrap = largeFontScale,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
@@ -2016,7 +2134,7 @@ fun LazyListScope.aboutDetailItems(
                                 text = "Sync: ${ScheduleEngine.formatDateTimeReadable(state.changelogSyncEpochMillis, p.use24HourFormat, activeZone)}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
+                                maxLines = if (largeFontScale) 2 else 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
                                     .align(Alignment.CenterVertically)
@@ -2029,6 +2147,7 @@ fun LazyListScope.aboutDetailItems(
                         if (relIdx > 0) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                         }
+                        val entryLargeFont = LocalDensity.current.fontScale >= 1.25f
                         Column(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier
@@ -2046,7 +2165,7 @@ fun LazyListScope.aboutDetailItems(
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary,
-                                    maxLines = 1,
+                                    maxLines = if (entryLargeFont) 2 else 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Surface(
@@ -2057,8 +2176,8 @@ fun LazyListScope.aboutDetailItems(
                                         text = release.dateLabel,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        softWrap = false,
+                                        maxLines = if (entryLargeFont) 2 else 1,
+                                        softWrap = entryLargeFont,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
                                 }
@@ -2067,13 +2186,14 @@ fun LazyListScope.aboutDetailItems(
                                 text = release.summary,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
+                                maxLines = if (entryLargeFont) 4 else 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
 
                     if (history.size > 1) {
+                        val toggleLargeFont = LocalDensity.current.fontScale >= 1.25f
                         OutlinedButton(
                             onClick = { showAllVersions = !showAllVersions },
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
@@ -2094,7 +2214,7 @@ fun LazyListScope.aboutDetailItems(
                                 } else {
                                     "Ver versiones anteriores (${history.size - 1})"
                                 },
-                                maxLines = 1,
+                                maxLines = if (toggleLargeFont) 2 else 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -2105,6 +2225,7 @@ fun LazyListScope.aboutDetailItems(
     }
 
     item(key = "about_credits_card") {
+        val creditsLargeFont = LocalDensity.current.fontScale >= 1.25f
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PreferenceSectionHeader("Créditos y autoría")
             PreferenceGroupCard {
@@ -2120,11 +2241,16 @@ fun LazyListScope.aboutDetailItems(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = LuzIslaExpressiveShapes.SquircleShape,
                             color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.size(38.dp)
+                            modifier = Modifier
+                                .size(38.dp)
+                                .aspectRatio(1f)
                         ) {
-                            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.fillMaxSize()
+                            ) {
                                 Icon(
                                     imageVector = Icons.Filled.Person,
                                     contentDescription = null,
@@ -2175,7 +2301,7 @@ fun LazyListScope.aboutDetailItems(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                             textDecoration = TextDecoration.Underline,
-                            maxLines = 1,
+                            maxLines = if (creditsLargeFont) 2 else 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -2204,7 +2330,7 @@ fun LazyListScope.aboutDetailItems(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
-                            verticalAlignment = Alignment.Top,
+                            verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.padding(12.dp)
                         ) {
@@ -2212,12 +2338,10 @@ fun LazyListScope.aboutDetailItems(
                                 imageVector = Icons.Filled.Info,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .padding(top = 2.dp)
-                                    .size(18.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "Puedes exportar respaldos, validar integridad SHA-256 o restaurar copias locales desde Datos y sincronización.",
+                                text = "Puedes exportar respaldos, validar integridad SHA-256 o restaurar copias locales desde Importar, exportar y respaldos.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

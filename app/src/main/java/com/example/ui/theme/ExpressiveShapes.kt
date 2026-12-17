@@ -20,19 +20,20 @@ import androidx.graphics.shapes.toPath
 class PolygonShape(
     private val polygon: RoundedPolygon
 ) : Shape {
-    private val androidPath = android.graphics.Path()
-    private val matrix = Matrix()
-
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,
         density: Density
     ): Outline {
-        androidPath.reset()
+        if (size.width <= 0f || size.height <= 0f) {
+            return Outline.Rectangle(androidx.compose.ui.geometry.Rect.Zero)
+        }
+        val androidPath = android.graphics.Path()
         polygon.toPath(androidPath)
-        matrix.reset()
-        matrix.setScale(size.width / 2f, size.height / 2f)
-        matrix.postTranslate(size.width / 2f, size.height / 2f)
+        val matrix = Matrix().apply {
+            setScale(size.width / 2f, size.height / 2f)
+            postTranslate(size.width / 2f, size.height / 2f)
+        }
         androidPath.transform(matrix)
         return Outline.Generic(androidPath.asComposePath())
     }
@@ -42,19 +43,20 @@ class MorphPolygonShape(
     private val morph: Morph,
     private val progress: Float
 ) : Shape {
-    private val androidPath = android.graphics.Path()
-    private val matrix = Matrix()
-
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,
         density: Density
     ): Outline {
-        androidPath.reset()
+        if (size.width <= 0f || size.height <= 0f) {
+            return Outline.Rectangle(androidx.compose.ui.geometry.Rect.Zero)
+        }
+        val androidPath = android.graphics.Path()
         morph.toPath(progress.coerceIn(0f, 1f), androidPath)
-        matrix.reset()
-        matrix.setScale(size.width / 2f, size.height / 2f)
-        matrix.postTranslate(size.width / 2f, size.height / 2f)
+        val matrix = Matrix().apply {
+            setScale(size.width / 2f, size.height / 2f)
+            postTranslate(size.width / 2f, size.height / 2f)
+        }
         androidPath.transform(matrix)
         return Outline.Generic(androidPath.asComposePath())
     }
@@ -62,10 +64,10 @@ class MorphPolygonShape(
 
 object LuzIslaExpressiveShapes {
     val SquirclePolygon: RoundedPolygon by lazy {
-        RoundedPolygon(
-            numVertices = 4,
-            radius = 1f,
-            rounding = CornerRounding(radius = 0.44f, smoothing = 0.6f)
+        RoundedPolygon.rectangle(
+            width = 2f,
+            height = 2f,
+            rounding = CornerRounding(radius = 0.56f, smoothing = 0.85f)
         )
     }
 

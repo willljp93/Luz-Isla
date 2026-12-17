@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -474,6 +475,7 @@ fun CircuitDetailBottomSheet(
                 }
             }
 
+            val largeFontScale = LocalDensity.current.fontScale >= 1.25f
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -490,7 +492,12 @@ fun CircuitDetailBottomSheet(
                 ) {
                     Icon(Icons.Filled.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(5.dp))
-                    Text("Calendario", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        text = "Calendario",
+                        maxLines = if (largeFontScale) 2 else 1,
+                        softWrap = largeFontScale,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 val shareInteraction = remember { MutableInteractionSource() }
                 Button(
@@ -504,7 +511,12 @@ fun CircuitDetailBottomSheet(
                 ) {
                     Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(5.dp))
-                    Text("Compartir", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        text = "Compartir",
+                        maxLines = if (largeFontScale) 2 else 1,
+                        softWrap = largeFontScale,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

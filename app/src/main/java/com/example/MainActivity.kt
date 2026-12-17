@@ -97,6 +97,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -917,14 +918,27 @@ internal fun ExpressiveFloatingBottomBar(
                             )
                         }
                     }
+                    val fontScale = LocalDensity.current.fontScale
+                    val largeFontScale = fontScale >= 1.25f
+                    val adaptedLabelStyle = if (fontScale >= 1.4f) {
+                        MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 9.5.sp,
+                            lineHeight = 11.5.sp
+                        )
+                    } else {
+                        MaterialTheme.typography.labelSmall.copy(
+                            lineHeight = 12.5.sp
+                        )
+                    }
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = tab.label,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = adaptedLabelStyle,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         color = labelColor,
-                        maxLines = 1,
-                        softWrap = false,
+                        textAlign = TextAlign.Center,
+                        maxLines = if (largeFontScale) 2 else 1,
+                        softWrap = largeFontScale,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

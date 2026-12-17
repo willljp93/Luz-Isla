@@ -4,7 +4,11 @@ import com.example.data.preferences.UserPreferences
 import com.example.data.preferences.UserPreferencesRepository
 import com.example.domain.model.BottomBarBehavior
 import com.example.domain.model.ThemeMode
+import com.example.domain.model.WidgetBackdrop
 import com.example.domain.model.WidgetCardStyle
+import com.example.domain.model.WidgetContentOptions
+import com.example.domain.model.WidgetInstanceConfig
+import com.example.domain.model.WidgetTheme
 import com.example.widget.ResolvedWidgetSurface
 import com.example.widget.WidgetSizeTier
 import com.example.widget.WidgetUpdateHelper
@@ -137,5 +141,73 @@ class SolarAndWidgetUiTest {
         assertEquals(3, UserPreferencesRepository.normalizeTimelineHourStep(3))
         assertEquals(4, UserPreferencesRepository.normalizeTimelineHourStep(4))
         assertEquals(4, UserPreferencesRepository.normalizeTimelineHourStep(99))
+    }
+
+    @Test
+    fun `widget resolveSurface maps all 6 theme and backdrop combinations accurately`() {
+        assertEquals(
+            ResolvedWidgetSurface.LIGHT,
+            WidgetUpdateHelper.resolveSurface(WidgetTheme.LIGHT, WidgetBackdrop.SOLID, ThemeMode.DARK, true)
+        )
+        assertEquals(
+            ResolvedWidgetSurface.DARK,
+            WidgetUpdateHelper.resolveSurface(WidgetTheme.DARK, WidgetBackdrop.SOLID, ThemeMode.LIGHT, false)
+        )
+        assertEquals(
+            ResolvedWidgetSurface.LIGHT_ACRYLIC,
+            WidgetUpdateHelper.resolveSurface(WidgetTheme.LIGHT, WidgetBackdrop.ACRYLIC, ThemeMode.DARK, true)
+        )
+        assertEquals(
+            ResolvedWidgetSurface.DARK_ACRYLIC,
+            WidgetUpdateHelper.resolveSurface(WidgetTheme.DARK, WidgetBackdrop.ACRYLIC, ThemeMode.LIGHT, false)
+        )
+        assertEquals(
+            ResolvedWidgetSurface.LIGHT_TRANSPARENT,
+            WidgetUpdateHelper.resolveSurface(WidgetTheme.SYSTEM, WidgetBackdrop.TRANSPARENT, ThemeMode.LIGHT, true)
+        )
+        assertEquals(
+            ResolvedWidgetSurface.TRANSPARENT,
+            WidgetUpdateHelper.resolveSurface(WidgetTheme.SYSTEM, WidgetBackdrop.TRANSPARENT, ThemeMode.SYSTEM, true)
+        )
+    }
+
+    @Test
+    fun `legacy widget styles migrate cleanly into theme plus backdrop and instance config overrides globals`() {
+        assertEquals(WidgetTheme.SYSTEM to WidgetBackdrop.SOLID, WidgetCardStyle.SYSTEM.toThemeAndBackdrop())
+        assertEquals(WidgetTheme.LIGHT to WidgetBackdrop.SOLID, WidgetCardStyle.LIGHT.toThemeAndBackdrop())
+        assertEquals(WidgetTheme.DARK to WidgetBackdrop.SOLID, WidgetCardStyle.DARK.toThemeAndBackdrop())
+        assertEquals(WidgetTheme.DARK to WidgetBackdrop.ACRYLIC, WidgetCardStyle.TRANSPARENT.toThemeAndBackdrop())
+
+        val prefs = UserPreferences(
+            widgetTheme = WidgetTheme.LIGHT,
+            widgetBackdrop = WidgetBackdrop.ACRYLIC,
+            widgetDefaultContent = WidgetContentOptions(showDetails = false),
+            widgetStyleMap = mapOf(12 to WidgetCardStyle.TRANSPARENT),
+            widgetConfigMap = mapOf(
+                24 to WidgetInstanceConfig(
+                    theme = WidgetTheme.DARK,
+                    backdrop = WidgetBackdrop.TRANSPARENT,
+                    content = WidgetContentOptions(showCircuitName = false, showUpdateTimeAndRefresh = false)
+                )
+            )
+        )
+
+        // Fallback to global defaults when widgetId is absent
+        val globalCfg = prefs.effectiveWidgetConfig(99)
+        assertEquals(WidgetTheme.LIGHT, globalCfg.theme)
+        assertEquals(WidgetBackdrop.ACRYLIC, globalCfg.backdrop)
+        assertFalse(globalCfg.content.showDetails)
+
+        // Legacy style map entry falls back gracefully when not yet in widgetConfigMap
+        val legacyCfg = prefs.effectiveWidgetConfig(12)
+        assertEquals(WidgetTheme.DARK, legacyCfg.theme)
+        assertEquals(WidgetBackdrop.ACRYLIC, legacyCfg.backdrop)
+
+        // Explicit per-instance config takes precedence
+        val customCfg = prefs.effectiveWidgetConfig(24)
+        assertEquals(WidgetTheme.DARK, customCfg.theme)
+        assertEquals(WidgetBackdrop.TRANSPARENT, customCfg.backdrop)
+        assertFalse(customCfg.content.showCircuitName)
+        assertFalse(customCfg.content.showUpdateTimeAndRefresh)
     }
 }

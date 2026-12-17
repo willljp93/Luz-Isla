@@ -1056,9 +1056,9 @@ fun TimelineIntervalsSummaryList(
                                 fontSize = timeFontSize,
                                 letterSpacing = letterSpace
                             ),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Clip
+                            maxLines = if (allowTwoLines) 2 else 1,
+                            softWrap = allowTwoLines,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Spacer(modifier = Modifier.width(6.dp))

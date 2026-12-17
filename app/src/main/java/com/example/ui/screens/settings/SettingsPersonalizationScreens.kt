@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material.icons.filled.Palette
@@ -61,7 +62,9 @@ import com.example.data.preferences.UserPreferences
 import com.example.domain.engine.ScheduleEngine
 import com.example.domain.model.BottomBarBehavior
 import com.example.domain.model.ThemeMode
-import com.example.domain.model.WidgetCardStyle
+import com.example.domain.model.WidgetBackdrop
+import com.example.domain.model.WidgetContentOptions
+import com.example.domain.model.WidgetTheme
 import com.example.ui.components.IslaEmblemBadge
 import com.example.ui.components.PreferenceGroupCard
 import com.example.ui.components.PreferenceInsetDivider
@@ -82,7 +85,9 @@ fun LazyListScope.appearanceDetailItems(
     onSetCenterTimelineOnNow: (Boolean) -> Unit,
     onSetTimelineHourStepHours: (Int) -> Unit,
     onSetShowProgrammingInfoDefault: (Boolean) -> Unit,
-    onSetWidgetCardStyle: (WidgetCardStyle) -> Unit,
+    onSetWidgetTheme: (WidgetTheme) -> Unit,
+    onSetWidgetBackdrop: (WidgetBackdrop) -> Unit,
+    onSetWidgetDefaultContent: (WidgetContentOptions) -> Unit,
     onSetDynamicLauncherIcon: (Boolean) -> Unit,
     onReplayOnboarding: () -> Unit
 ) {
@@ -93,8 +98,8 @@ fun LazyListScope.appearanceDetailItems(
             PreferenceSectionHeader("Tema visual")
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PreferenceRadioCard(
-                    title = "Automático del sistema",
-                    subtitle = "Usa el mismo tema claro u oscuro que tiene Android",
+                    title = "Sistema",
+                    subtitle = "Sigue el tema claro u oscuro de Android",
                     icon = Icons.Filled.BrightnessAuto,
                     selected = p.themeMode == ThemeMode.SYSTEM,
                     onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
@@ -102,7 +107,7 @@ fun LazyListScope.appearanceDetailItems(
                 )
                 PreferenceRadioCard(
                     title = "Claro",
-                    subtitle = "Muestra fondos y superficies claras",
+                    subtitle = "Superficies claras",
                     icon = Icons.Filled.LightMode,
                     selected = p.themeMode == ThemeMode.LIGHT,
                     onClick = { onSetThemeMode(ThemeMode.LIGHT) },
@@ -110,7 +115,7 @@ fun LazyListScope.appearanceDetailItems(
                 )
                 PreferenceRadioCard(
                     title = "Oscuro",
-                    subtitle = "Muestra fondos oscuros para entornos con poca luz",
+                    subtitle = "Superficies oscuras para poca luz",
                     icon = Icons.Filled.DarkMode,
                     selected = p.themeMode == ThemeMode.DARK,
                     onClick = { onSetThemeMode(ThemeMode.DARK) },
@@ -121,7 +126,7 @@ fun LazyListScope.appearanceDetailItems(
                 PreferenceGroupCard {
                     PreferenceSwitchRow(
                         title = "Colores dinámicos",
-                        subtitle = "Adapta los colores de la aplicación al fondo de pantalla (Android 12 o posterior)",
+                        subtitle = "Usa la paleta del fondo de pantalla (Android 12+)",
                         icon = Icons.Filled.Palette,
                         checked = p.dynamicColor,
                         onCheckedChange = onSetDynamicColor,
@@ -137,8 +142,8 @@ fun LazyListScope.appearanceDetailItems(
             PreferenceSectionHeader("Comportamiento e interfaz")
             PreferenceGroupCard {
                 PreferenceSwitchRow(
-                    title = "Centrar la vista en la hora actual",
-                    subtitle = "En la vista Hoy, coloca la hora actual en el centro y muestra 12 horas a cada lado",
+                    title = "Centrar vista en hora actual",
+                    subtitle = "En Hoy muestra 12 h antes y 12 h después",
                     icon = Icons.Filled.Timeline,
                     checked = p.centerTimelineOnNow,
                     onCheckedChange = onSetCenterTimelineOnNow,
@@ -151,8 +156,8 @@ fun LazyListScope.appearanceDetailItems(
                 )
                 PreferenceInsetDivider()
                 PreferenceSwitchRow(
-                    title = "Mostrar explicaciones automáticamente",
-                    subtitle = "Muestra las explicaciones de cada categoría en Circuitos > Programación",
+                    title = "Ayuda en Programación",
+                    subtitle = "Muestra guías al abrir Ciclos, Grupos y Fijos",
                     icon = Icons.Outlined.Info,
                     checked = p.showProgrammingCategoryInfoByDefault,
                     onCheckedChange = onSetShowProgrammingInfoDefault,
@@ -160,8 +165,8 @@ fun LazyListScope.appearanceDetailItems(
                 )
                 PreferenceInsetDivider()
                 PreferenceSwitchRow(
-                    title = "Modo Lite (rendimiento)",
-                    subtitle = "Desactiva animaciones, rebotes, desenfoques y efectos visuales para mejorar la fluidez en dispositivos de bajos recursos",
+                    title = "Modo Lite",
+                    subtitle = "Desactiva animaciones y desenfoques para mayor fluidez",
                     icon = Icons.Filled.Speed,
                     checked = p.liteMode,
                     onCheckedChange = onSetLiteMode,
@@ -169,11 +174,11 @@ fun LazyListScope.appearanceDetailItems(
                 )
                 PreferenceInsetDivider()
                 PreferenceSwitchRow(
-                    title = "Animar los estados eléctricos",
+                    title = "Pulso eléctrico",
                     subtitle = if (p.liteMode) {
-                        "Desactivado automáticamente mientras el Modo Lite esté activo"
+                        "Inactivo mientras el Modo Lite esté encendido"
                     } else {
-                        "Muestra un pulso suave en las tarjetas y el emblema cuando hay servicio"
+                        "Pulso suave en tarjetas y emblema cuando hay servicio"
                     },
                     icon = Icons.Filled.AutoAwesome,
                     checked = p.enableElectricAnimations && !p.liteMode,
@@ -209,48 +214,153 @@ fun LazyListScope.appearanceDetailItems(
 
     item(key = "appearance_widgets_group") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PreferenceSectionHeader("Tarjetas de widgets en pantalla")
+            PreferenceSectionHeader("Widgets en pantalla")
             PreferenceGroupCard {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.padding(16.dp)
                 ) {
                     Text(
-                        text = "Estilo visual de los widgets",
+                        text = "Estilo predeterminado",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "Elige el fondo aplicado a los widgets del escritorio.",
+                        text = "Base para nuevos widgets. Cada widget puede personalizarse aparte al agregarlo o mantenerlo pulsado.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Text(
+                        text = "Tema",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium
+                    )
                     SingleLineScrollableRow(
                         spacing = 6.dp,
-                        selectedKey = p.widgetCardStyle
+                        selectedKey = p.widgetTheme
                     ) {
-                        WidgetCardStyle.entries.forEach { style ->
-                            val styleIcon = when (style) {
-                                WidgetCardStyle.SYSTEM -> Icons.Filled.AutoAwesome
-                                WidgetCardStyle.LIGHT -> Icons.Filled.LightMode
-                                WidgetCardStyle.DARK -> Icons.Filled.DarkMode
-                                WidgetCardStyle.TRANSPARENT -> Icons.Filled.Opacity
+                        WidgetTheme.entries.forEach { theme ->
+                            val themeIcon = when (theme) {
+                                WidgetTheme.SYSTEM -> Icons.Filled.BrightnessAuto
+                                WidgetTheme.LIGHT -> Icons.Filled.LightMode
+                                WidgetTheme.DARK -> Icons.Filled.DarkMode
                             }
                             FilterChip(
-                                selected = p.widgetCardStyle == style,
-                                onClick = { onSetWidgetCardStyle(style) },
+                                selected = p.widgetTheme == theme,
+                                onClick = { onSetWidgetTheme(theme) },
                                 leadingIcon = {
-                                    Icon(imageVector = styleIcon, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(imageVector = themeIcon, contentDescription = null, modifier = Modifier.size(16.dp))
                                 },
-                                label = { Text(style.label, maxLines = 1, softWrap = false) },
+                                label = { Text(theme.label, maxLines = 1, softWrap = false) },
                                 modifier = Modifier
-                                    .scrollableItemKey(style)
+                                    .scrollableItemKey(theme)
                                     .defaultMinSize(minHeight = 48.dp)
-                                    .testTag("settings_widget_style_${style.name.lowercase()}")
+                                    .testTag("settings_widget_theme_${theme.name.lowercase()}")
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "Tipo de transparencia",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium
+                    )
+                    SingleLineScrollableRow(
+                        spacing = 6.dp,
+                        selectedKey = p.widgetBackdrop
+                    ) {
+                        WidgetBackdrop.entries.forEach { backdrop ->
+                            val backdropIcon = when (backdrop) {
+                                WidgetBackdrop.SOLID -> Icons.Filled.Layers
+                                WidgetBackdrop.ACRYLIC -> Icons.Filled.Opacity
+                                WidgetBackdrop.TRANSPARENT -> Icons.Filled.AutoAwesome
+                            }
+                            FilterChip(
+                                selected = p.widgetBackdrop == backdrop,
+                                onClick = { onSetWidgetBackdrop(backdrop) },
+                                leadingIcon = {
+                                    Icon(imageVector = backdropIcon, contentDescription = null, modifier = Modifier.size(16.dp))
+                                },
+                                label = { Text(backdrop.label, maxLines = 1, softWrap = false) },
+                                modifier = Modifier
+                                    .scrollableItemKey(backdrop)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("settings_widget_backdrop_${backdrop.name.lowercase()}")
                             )
                         }
                     }
                 }
+                PreferenceInsetDivider()
+                val content = p.widgetDefaultContent
+                PreferenceSwitchRow(
+                    title = "Nombre del circuito",
+                    subtitle = "Muestra el nombre propio junto al código",
+                    icon = Icons.Filled.Tune,
+                    checked = content.showCircuitName,
+                    onCheckedChange = { onSetWidgetDefaultContent(content.copy(showCircuitName = it)) },
+                    modifier = Modifier.testTag("settings_widget_default_show_name")
+                )
+                PreferenceInsetDivider()
+                PreferenceSwitchRow(
+                    title = "Detalles del circuito",
+                    subtitle = "Muestra el reparto o nota descriptiva",
+                    icon = Icons.Outlined.Info,
+                    checked = content.showDetails,
+                    onCheckedChange = { onSetWidgetDefaultContent(content.copy(showDetails = it)) },
+                    modifier = Modifier.testTag("settings_widget_default_show_details")
+                )
+                PreferenceInsetDivider()
+                PreferenceSwitchRow(
+                    title = "Insignia de estado",
+                    subtitle = "Etiqueta CON SERVICIO / SIN SERVICIO",
+                    icon = Icons.Filled.AutoAwesome,
+                    checked = content.showStatusBadge,
+                    onCheckedChange = { onSetWidgetDefaultContent(content.copy(showStatusBadge = it)) },
+                    modifier = Modifier.testTag("settings_widget_default_show_badge")
+                )
+                PreferenceInsetDivider()
+                PreferenceSwitchRow(
+                    title = "Tiempo restante",
+                    subtitle = "Cuenta regresiva del período actual",
+                    icon = Icons.Filled.Schedule,
+                    checked = content.showRemainingTime,
+                    onCheckedChange = { onSetWidgetDefaultContent(content.copy(showRemainingTime = it)) },
+                    modifier = Modifier.testTag("settings_widget_default_show_remaining")
+                )
+                PreferenceInsetDivider()
+                PreferenceSwitchRow(
+                    title = "Próximo cambio",
+                    subtitle = "Hora estimada del siguiente servicio o corte",
+                    icon = Icons.Filled.AccessTime,
+                    checked = content.showNextChange,
+                    onCheckedChange = { onSetWidgetDefaultContent(content.copy(showNextChange = it)) },
+                    modifier = Modifier.testTag("settings_widget_default_show_next")
+                )
+                PreferenceInsetDivider()
+                PreferenceSwitchRow(
+                    title = "Período actual",
+                    subtitle = "Horario completo del bloque en widgets grandes",
+                    icon = Icons.Filled.Timeline,
+                    checked = content.showCurrentPeriod,
+                    onCheckedChange = { onSetWidgetDefaultContent(content.copy(showCurrentPeriod = it)) },
+                    modifier = Modifier.testTag("settings_widget_default_show_period")
+                )
+                PreferenceInsetDivider()
+                PreferenceSwitchRow(
+                    title = "Hora de actualización y recarga",
+                    subtitle = "Pie horario y botón de refresco en widgets",
+                    icon = Icons.Filled.RestartAlt,
+                    checked = content.showUpdateTimeAndRefresh,
+                    onCheckedChange = {
+                        onSetWidgetDefaultContent(
+                            content.copy(
+                                showUpdateTimeAndRefresh = it,
+                                showFavoritesHeaderTime = it
+                            )
+                        )
+                    },
+                    modifier = Modifier.testTag("settings_widget_default_show_refresh")
+                )
             }
         }
     }
@@ -282,15 +392,15 @@ fun LazyListScope.appearanceDetailItems(
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(
-                            text = "Ícono dinámico del lanzador",
+                            text = "Ícono dinámico",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = if (state.hasPrimaryHome) {
-                                "Según ${state.primaryHomeLabel}: verde con servicio, rojo sin servicio. Cambia al salir de la app."
+                                "Según ${state.primaryHomeLabel}: verde con servicio y rojo sin servicio al salir"
                             } else {
-                                "Marca un circuito como 'Mi vivienda' en Inicio para que el ícono cambie al salir de la app."
+                                "Elige 'Mi vivienda' en Inicio para activar el cambio al salir"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -302,6 +412,7 @@ fun LazyListScope.appearanceDetailItems(
                 PreferenceInsetDivider()
 
                 Column(modifier = Modifier.padding(16.dp)) {
+                    val largeFontScale = LocalDensity.current.fontScale >= 1.25f
                     OutlinedButton(
                         onClick = onReplayOnboarding,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
@@ -312,7 +423,11 @@ fun LazyListScope.appearanceDetailItems(
                     ) {
                         Icon(Icons.Filled.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Repetir asistente inicial", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            text = "Asistente inicial",
+                            maxLines = if (largeFontScale) 2 else 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
@@ -388,6 +503,7 @@ fun LazyListScope.timezoneAndFormatDetailItems(
                 onClick = onOpenTimezoneDialog,
                 modifier = Modifier.testTag("settings_tz_manual_chip")
             )
+            val largeFontScale = LocalDensity.current.fontScale >= 1.25f
             OutlinedButton(
                 onClick = onOpenTimezoneDialog,
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
@@ -400,7 +516,7 @@ fun LazyListScope.timezoneAndFormatDetailItems(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Elegir zona horaria",
-                    maxLines = 1,
+                    maxLines = if (largeFontScale) 2 else 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -504,6 +620,8 @@ private fun TimelineHourStepSliderRow(
     val steps = listOf(2, 3, 4)
     val selectedIdx = steps.indexOf(hourStepHours).let { if (it >= 0) it else 2 }
 
+    val largeFontScale = LocalDensity.current.fontScale >= 1.25f
+
     Column(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier
@@ -511,18 +629,21 @@ private fun TimelineHourStepSliderRow(
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         Row(
-            verticalAlignment = Alignment.Top,
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Icon(
-                imageVector = Icons.Filled.Schedule,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .padding(top = 2.dp)
-                    .size(20.dp)
-            )
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(24.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Schedule,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
             Column(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier.weight(1f)
@@ -533,7 +654,7 @@ private fun TimelineHourStepSliderRow(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Intervalo entre marcas horarias",
+                        text = "Marcas horarias",
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -558,7 +679,7 @@ private fun TimelineHourStepSliderRow(
                     }
                 }
                 Text(
-                    text = "Elige cada cuántas horas aparecen las etiquetas: 2, 3 o 4 horas.",
+                    text = "Etiquetas cada 2, 3 o 4 h en la línea de tiempo",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -623,8 +744,8 @@ private fun TimelineHourStepSliderRow(
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
-                            maxLines = 1,
-                            softWrap = false,
+                            maxLines = if (largeFontScale) 2 else 1,
+                            softWrap = largeFontScale,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                         )
                     }

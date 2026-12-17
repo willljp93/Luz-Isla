@@ -250,15 +250,9 @@ class ExpressiveUiComponentsTest {
                             onCancel = {}
                         )
                         "solar" -> DayNightTimeDialog(
-                            isAutoMode = true,
-                            isSyncing = false,
-                            statusMessage = "Sincronizado",
-                            cachedDate = "2026-12-06",
                             initialSunriseMinutes = 6 * 60 + 35,
                             initialSunsetMinutes = 18 * 60 + 20,
                             use24h = false,
-                            onSyncNow = {},
-                            onSelectAuto = {},
                             onSaveManual = { _, _ -> },
                             onDismiss = {}
                         )
@@ -297,7 +291,7 @@ class ExpressiveUiComponentsTest {
         composeRule.runOnIdle { mode = "solar" }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("day_night_time_dialog").assertIsDisplayed()
-        composeRule.onNodeWithTag("solar_dialog_sync_now_button").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        composeRule.onNodeWithTag("solar_dialog_sync_now_button").assertDoesNotExist()
         composeRule.onNodeWithTag("solar_dialog_confirm_button").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
 
         composeRule.runOnIdle { mode = "timezone" }

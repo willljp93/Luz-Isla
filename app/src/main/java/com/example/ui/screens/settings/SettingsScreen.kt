@@ -227,7 +227,9 @@ fun SettingsScreen(
                                         onSetCenterTimelineOnNow = viewModel::setCenterTimelineOnNow,
                                         onSetTimelineHourStepHours = viewModel::setTimelineHourStepHours,
                                         onSetShowProgrammingInfoDefault = viewModel::setShowProgrammingCategoryInfoByDefault,
-                                        onSetWidgetCardStyle = viewModel::setWidgetCardStyle,
+                                        onSetWidgetTheme = viewModel::setWidgetTheme,
+                                        onSetWidgetBackdrop = viewModel::setWidgetBackdrop,
+                                        onSetWidgetDefaultContent = viewModel::setWidgetDefaultContent,
                                         onSetDynamicLauncherIcon = viewModel::setDynamicLauncherIconEnabled,
                                         onReplayOnboarding = viewModel::replayOnboarding
                                     )
@@ -433,17 +435,9 @@ fun SettingsScreen(
     if (showDayNightDialog) {
         DayNightTimeDialog(
             isAutoMode = p.autoSolarSyncEnabled,
-            isSyncing = state.isSolarSyncing,
-            statusMessage = p.solarLastStatus,
-            cachedDate = p.solarCachedDate,
             initialSunriseMinutes = p.sunriseMinutes,
             initialSunsetMinutes = p.sunsetMinutes,
             use24h = p.use24HourFormat,
-            onSyncNow = viewModel::syncSolarTimesNow,
-            onSelectAuto = {
-                viewModel.setDayNightAutoMode(true)
-                showDayNightDialog = false
-            },
             onSaveManual = { sunrise, sunset ->
                 viewModel.setDayNightTimes(sunrise, sunset)
                 showDayNightDialog = false

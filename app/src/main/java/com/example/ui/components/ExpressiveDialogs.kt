@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -203,6 +204,7 @@ fun ExpressiveDialogActionsRow(
     isDestructive: Boolean = false,
     confirmIcon: ImageVector? = null
 ) {
+    val largeFontScale = LocalDensity.current.fontScale >= 1.25f
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -221,8 +223,8 @@ fun ExpressiveDialogActionsRow(
             ) {
                 Text(
                     text = dismissLabel,
-                    maxLines = 1,
-                    softWrap = false,
+                    maxLines = if (largeFontScale) 2 else 1,
+                    softWrap = largeFontScale,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -256,8 +258,8 @@ fun ExpressiveDialogActionsRow(
             }
             Text(
                 text = confirmLabel,
-                maxLines = 1,
-                softWrap = false,
+                maxLines = if (largeFontScale) 2 else 1,
+                softWrap = largeFontScale,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -273,6 +275,7 @@ fun ExpressivePrimaryButton(
     icon: ImageVector? = null,
     isDestructive: Boolean = false
 ) {
+    val largeFontScale = LocalDensity.current.fontScale >= 1.25f
     val interactionSource = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
@@ -295,7 +298,12 @@ fun ExpressivePrimaryButton(
             Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp))
             Spacer(modifier = Modifier.width(6.dp))
         }
-        Text(label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        Text(
+            text = label,
+            maxLines = if (largeFontScale) 2 else 1,
+            softWrap = largeFontScale,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -308,6 +316,7 @@ fun ExpressiveOutlinedActionButton(
     icon: ImageVector? = null,
     isDestructive: Boolean = false
 ) {
+    val largeFontScale = LocalDensity.current.fontScale >= 1.25f
     val interactionSource = remember { MutableInteractionSource() }
     OutlinedButton(
         onClick = onClick,
@@ -332,7 +341,12 @@ fun ExpressiveOutlinedActionButton(
             Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp))
             Spacer(modifier = Modifier.width(6.dp))
         }
-        Text(label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        Text(
+            text = label,
+            maxLines = if (largeFontScale) 2 else 1,
+            softWrap = largeFontScale,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

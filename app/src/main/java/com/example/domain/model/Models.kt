@@ -45,11 +45,61 @@ enum class ThemeMode {
     SYSTEM
 }
 
+enum class WidgetTheme(val label: String) {
+    SYSTEM("Sistema"),
+    LIGHT("Claro"),
+    DARK("Oscuro")
+}
+
+enum class WidgetBackdrop(val label: String) {
+    SOLID("Sólido"),
+    ACRYLIC("Acrílico"),
+    TRANSPARENT("Transparente")
+}
+
+@Serializable
+data class WidgetContentOptions(
+    val showCircuitName: Boolean = true,
+    val showDetails: Boolean = true,
+    val showStatusBadge: Boolean = true,
+    val showRemainingTime: Boolean = true,
+    val showNextChange: Boolean = true,
+    val showCurrentPeriod: Boolean = true,
+    val showUpdateTimeAndRefresh: Boolean = true,
+    val showFavoriteNames: Boolean = true,
+    val showFavoriteRemaining: Boolean = true,
+    val showFavoritesHeaderTime: Boolean = true
+)
+
+@Serializable
+data class WidgetInstanceConfig(
+    val theme: WidgetTheme = WidgetTheme.SYSTEM,
+    val backdrop: WidgetBackdrop = WidgetBackdrop.SOLID,
+    val content: WidgetContentOptions = WidgetContentOptions()
+)
+
 enum class WidgetCardStyle(val label: String) {
     SYSTEM("Automático"),
     LIGHT("Claro"),
     DARK("Oscuro"),
-    TRANSPARENT("Transparente")
+    TRANSPARENT("Transparente");
+
+    fun toThemeAndBackdrop(): Pair<WidgetTheme, WidgetBackdrop> = when (this) {
+        SYSTEM -> WidgetTheme.SYSTEM to WidgetBackdrop.SOLID
+        LIGHT -> WidgetTheme.LIGHT to WidgetBackdrop.SOLID
+        DARK -> WidgetTheme.DARK to WidgetBackdrop.SOLID
+        TRANSPARENT -> WidgetTheme.DARK to WidgetBackdrop.ACRYLIC
+    }
+
+    companion object {
+        fun fromThemeAndBackdrop(theme: WidgetTheme, backdrop: WidgetBackdrop): WidgetCardStyle = when {
+            backdrop == WidgetBackdrop.TRANSPARENT -> TRANSPARENT
+            backdrop == WidgetBackdrop.ACRYLIC && theme == WidgetTheme.DARK -> TRANSPARENT
+            theme == WidgetTheme.LIGHT -> LIGHT
+            theme == WidgetTheme.DARK -> DARK
+            else -> SYSTEM
+        }
+    }
 }
 
 enum class BottomBarBehavior(val label: String, val description: String) {

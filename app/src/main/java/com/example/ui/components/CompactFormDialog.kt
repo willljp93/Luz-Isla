@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -105,6 +106,7 @@ fun CompactFormDialog(
                             }
                         }
                     }
+                    val largeFontScale = LocalDensity.current.fontScale >= 1.25f
                     Column(
                         verticalArrangement = Arrangement.spacedBy(1.dp),
                         modifier = Modifier.weight(1f)
@@ -113,7 +115,7 @@ fun CompactFormDialog(
                             text = title,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 1,
+                            maxLines = if (largeFontScale) 2 else 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.semantics { heading() }
                         )
@@ -122,7 +124,7 @@ fun CompactFormDialog(
                                 text = subtitle,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
+                                maxLines = if (largeFontScale) 2 else 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -143,6 +145,7 @@ fun CompactFormDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    val largeFontScale = LocalDensity.current.fontScale >= 1.25f
                     val dismissInteraction = remember { MutableInteractionSource() }
                     TextButton(
                         onClick = onDismiss,
@@ -154,8 +157,8 @@ fun CompactFormDialog(
                     ) {
                         Text(
                             text = dismissLabel,
-                            maxLines = 1,
-                            softWrap = false,
+                            maxLines = if (largeFontScale) 2 else 1,
+                            softWrap = largeFontScale,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -172,8 +175,8 @@ fun CompactFormDialog(
                     ) {
                         Text(
                             text = confirmLabel,
-                            maxLines = 1,
-                            softWrap = false,
+                            maxLines = if (largeFontScale) 2 else 1,
+                            softWrap = largeFontScale,
                             overflow = TextOverflow.Ellipsis
                         )
                     }

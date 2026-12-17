@@ -343,11 +343,13 @@ fun CalendarScreen(
                                                     .fillMaxWidth()
                                                     .padding(vertical = 2.dp)
                                             ) {
+                                                val largeFontScale = LocalDensity.current.fontScale >= 1.25f
                                                 Text(
                                                     text = ScheduleEngine.formatDateEs(targetDate),
                                                     style = MaterialTheme.typography.titleSmall,
                                                     fontWeight = FontWeight.Bold,
-                                                    maxLines = 1,
+                                                    textAlign = TextAlign.Center,
+                                                    maxLines = if (largeFontScale) 2 else 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                                 if (cycleBanner != null) {
@@ -667,7 +669,7 @@ fun CalendarScreen(
                                                     text = row.circuit.displayTitle(),
                                                     style = MaterialTheme.typography.titleSmall,
                                                     fontWeight = FontWeight.Bold,
-                                                    maxLines = 1,
+                                                    maxLines = if (LocalDensity.current.fontScale >= 1.25f) 2 else 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                             }
@@ -885,9 +887,10 @@ fun CalendarScreen(
                                         modifier = Modifier.padding(14.dp),
                                         verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
+                                        val largeFontScale = LocalDensity.current.fontScale >= 1.25f
+                                        FlowRow(
                                             horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalArrangement = Arrangement.spacedBy(4.dp),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Text(
@@ -899,14 +902,15 @@ fun CalendarScreen(
                                                 } else {
                                                     MaterialTheme.colorScheme.onSurface
                                                 },
-                                                maxLines = 1,
+                                                maxLines = if (largeFontScale) 2 else 1,
                                                 overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f)
+                                                modifier = Modifier.align(Alignment.CenterVertically)
                                             )
 
                                             Row(
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                modifier = Modifier.align(Alignment.CenterVertically)
                                             ) {
                                                 if (isDayToday) {
                                                     Surface(
@@ -929,8 +933,9 @@ fun CalendarScreen(
                                                         text = "Previo al 1.er ciclo",
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        maxLines = 1,
-                                                        softWrap = false
+                                                        maxLines = if (largeFontScale) 2 else 1,
+                                                        softWrap = largeFontScale,
+                                                        overflow = TextOverflow.Ellipsis
                                                     )
                                                 } else {
                                                     Text(
@@ -939,7 +944,8 @@ fun CalendarScreen(
                                                         color = MaterialTheme.colorScheme.primary,
                                                         fontWeight = FontWeight.SemiBold,
                                                         maxLines = 1,
-                                                        softWrap = false,
+                                                        softWrap = largeFontScale,
+                                                        overflow = TextOverflow.Ellipsis,
                                                         modifier = Modifier
                                                             .clip(RoundedCornerShape(6.dp))
                                                             .clickable {

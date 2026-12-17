@@ -18,7 +18,10 @@ import com.example.domain.model.BottomBarBehavior
 import com.example.domain.model.ScheduleSnapshot
 import com.example.domain.model.ScheduledState
 import com.example.domain.model.ThemeMode
+import com.example.domain.model.WidgetBackdrop
 import com.example.domain.model.WidgetCardStyle
+import com.example.domain.model.WidgetContentOptions
+import com.example.domain.model.WidgetTheme
 import com.example.domain.version.AppChangelogCatalog
 import com.example.domain.version.AppReleaseLiteSummary
 import com.example.domain.version.AppVersionConfig
@@ -296,6 +299,27 @@ class SettingsViewModel(
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch {
             prefsRepo.setThemeMode(mode)
+            WidgetUpdateHelper.refreshAllWidgets(appContext)
+        }
+    }
+
+    fun setWidgetTheme(theme: WidgetTheme) {
+        viewModelScope.launch {
+            prefsRepo.setWidgetTheme(theme)
+            WidgetUpdateHelper.refreshAllWidgets(appContext)
+        }
+    }
+
+    fun setWidgetBackdrop(backdrop: WidgetBackdrop) {
+        viewModelScope.launch {
+            prefsRepo.setWidgetBackdrop(backdrop)
+            WidgetUpdateHelper.refreshAllWidgets(appContext)
+        }
+    }
+
+    fun setWidgetDefaultContent(content: WidgetContentOptions) {
+        viewModelScope.launch {
+            prefsRepo.setWidgetDefaultContent(content)
             WidgetUpdateHelper.refreshAllWidgets(appContext)
         }
     }

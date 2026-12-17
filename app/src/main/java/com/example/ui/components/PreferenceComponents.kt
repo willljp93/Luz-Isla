@@ -10,9 +10,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -40,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -88,7 +93,10 @@ fun AdaptiveScreenHeader(
                         .expressivePressScale(backInteraction, pressedScale = 0.92f)
                         .testTag(backTestTag)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.fillMaxSize()
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Volver a Ajustes",
@@ -191,6 +199,7 @@ fun PreferenceInsetDivider(modifier: Modifier = Modifier) {
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PreferenceNavigationRow(
     icon: ImageVector,
@@ -206,6 +215,7 @@ fun PreferenceNavigationRow(
     newIndicatorContentDescription: String? = null
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val largeFontScale = LocalDensity.current.fontScale >= 1.25f
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -223,9 +233,14 @@ fun PreferenceNavigationRow(
         Surface(
             shape = LuzIslaExpressiveShapes.SquircleShape,
             color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f),
-            modifier = Modifier.size(42.dp)
+            modifier = Modifier
+                .size(42.dp)
+                .aspectRatio(1f)
         ) {
-            Box(contentAlignment = Alignment.Center) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.fillMaxSize()
+            ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
@@ -236,12 +251,12 @@ fun PreferenceNavigationRow(
         }
         Spacer(modifier = Modifier.width(14.dp))
         Column(
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
             modifier = Modifier.weight(1f)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
@@ -249,11 +264,12 @@ fun PreferenceNavigationRow(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f, fill = false)
+                    modifier = Modifier.align(Alignment.CenterVertically)
                 )
                 if (showNewIndicatorDot) {
                     Box(
                         modifier = Modifier
+                            .align(Alignment.CenterVertically)
                             .size(8.dp)
                             .background(
                                 color = MaterialTheme.colorScheme.error,
@@ -274,15 +290,26 @@ fun PreferenceNavigationRow(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
+                maxLines = if (largeFontScale) 4 else 2,
                 overflow = TextOverflow.Ellipsis
             )
+            if (largeFontScale && !badgeText.isNullOrBlank()) {
+                PreferenceNavigationBadge(
+                    text = badgeText,
+                    highlighted = badgeHighlighted,
+                    allowWrap = true,
+                    modifier = Modifier
+                        .padding(top = 2.dp)
+                        .then(if (badgeTestTag != null) Modifier.testTag(badgeTestTag) else Modifier)
+                )
+            }
         }
-        if (!badgeText.isNullOrBlank()) {
+        if (!largeFontScale && !badgeText.isNullOrBlank()) {
             Spacer(modifier = Modifier.width(8.dp))
             PreferenceNavigationBadge(
                 text = badgeText,
                 highlighted = badgeHighlighted,
+                allowWrap = false,
                 modifier = if (badgeTestTag != null) Modifier.testTag(badgeTestTag) else Modifier
             )
         }
@@ -300,6 +327,7 @@ fun PreferenceNavigationRow(
 private fun PreferenceNavigationBadge(
     text: String,
     highlighted: Boolean,
+    allowWrap: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -320,8 +348,9 @@ private fun PreferenceNavigationBadge(
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
             },
-            maxLines = 1,
-            softWrap = false,
+            maxLines = if (allowWrap) 2 else 1,
+            softWrap = allowWrap,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )
     }
@@ -372,19 +401,22 @@ fun PreferenceSwitchRow(
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
         Row(
-            verticalAlignment = Alignment.Top,
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.weight(1f)
         ) {
             if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier
-                        .padding(top = 2.dp)
-                        .size(20.dp)
-                )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(24.dp)
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
@@ -471,9 +503,14 @@ fun PreferenceRadioCard(
                     } else {
                         MaterialTheme.colorScheme.surfaceContainer
                     },
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier
+                        .size(32.dp)
+                        .aspectRatio(1f)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.fillMaxSize()
+                    ) {
                         Icon(
                             imageVector = icon,
                             contentDescription = null,

@@ -12,7 +12,11 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.engine.CalendarWeekStart
 import com.example.domain.model.BottomBarBehavior
 import com.example.domain.model.ThemeMode
+import com.example.domain.model.WidgetBackdrop
 import com.example.domain.model.WidgetCardStyle
+import com.example.domain.model.WidgetContentOptions
+import com.example.domain.model.WidgetInstanceConfig
+import com.example.domain.model.WidgetTheme
 import com.example.domain.version.AppVersionConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -95,6 +99,10 @@ data class UserPreferences(
     val pendingSolarBannerEpochMillis: Long = 0L,
     val pendingRetrySources: Set<String> = emptySet(),
     val widgetCircuitMap: Map<Int, String> = emptyMap(),
+    val widgetTheme: WidgetTheme = WidgetTheme.SYSTEM,
+    val widgetBackdrop: WidgetBackdrop = WidgetBackdrop.SOLID,
+    val widgetDefaultContent: WidgetContentOptions = WidgetContentOptions(),
+    val widgetConfigMap: Map<Int, WidgetInstanceConfig> = emptyMap(),
     val widgetCardStyle: WidgetCardStyle = WidgetCardStyle.SYSTEM,
     val widgetStyleMap: Map<Int, WidgetCardStyle> = emptyMap(),
     val cachedLiteChangelogMarkdown: String = "",
@@ -102,7 +110,24 @@ data class UserPreferences(
     val circuitSortModeKey: String = "CODE",
     val calendarWeekStart: CalendarWeekStart = CalendarWeekStart.AUTOMATIC,
     val liteMode: Boolean = false
-)
+) {
+    fun effectiveWidgetConfig(appWidgetId: Int): WidgetInstanceConfig {
+        widgetConfigMap[appWidgetId]?.let { return it }
+        widgetStyleMap[appWidgetId]?.let { legacyStyle ->
+            val (legacyTheme, legacyBackdrop) = legacyStyle.toThemeAndBackdrop()
+            return WidgetInstanceConfig(
+                theme = legacyTheme,
+                backdrop = legacyBackdrop,
+                content = widgetDefaultContent
+            )
+        }
+        return WidgetInstanceConfig(
+            theme = widgetTheme,
+            backdrop = widgetBackdrop,
+            content = widgetDefaultContent
+        )
+    }
+}
 
 class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
     constructor(context: Context) : this(context.dataStore)
@@ -182,6 +207,10 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         val WIDGET_CIRCUIT_MAP = stringPreferencesKey("widget_circuit_map")
         val WIDGET_CARD_STYLE = stringPreferencesKey("widget_card_style")
         val WIDGET_STYLE_MAP = stringPreferencesKey("widget_style_map")
+        val WIDGET_THEME = stringPreferencesKey("widget_theme")
+        val WIDGET_BACKDROP = stringPreferencesKey("widget_backdrop")
+        val WIDGET_DEFAULT_CONTENT = stringPreferencesKey("widget_default_content")
+        val WIDGET_CONFIG_MAP = stringPreferencesKey("widget_config_map")
         val CACHED_LITE_CHANGELOG_MARKDOWN = stringPreferencesKey("cached_lite_changelog_markdown")
         val LAST_LITE_CHANGELOG_SYNC_MILLIS = longPreferencesKey("last_lite_changelog_sync_millis")
         val CIRCUIT_SORT_MODE = stringPreferencesKey("circuit_sort_mode")
@@ -212,6 +241,42 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         val parsedGlobalWidgetStyle = runCatching {
             WidgetCardStyle.valueOf(prefs[Keys.WIDGET_CARD_STYLE] ?: WidgetCardStyle.SYSTEM.name)
         }.getOrDefault(WidgetCardStyle.SYSTEM)
+        val (legacyGlobalTheme, legacyGlobalBackdrop) = parsedGlobalWidgetStyle.toThemeAndBackdrop()
+        val parsedWidgetTheme = prefs[Keys.WIDGET_THEME]?.let { raw ->
+            runCatching { WidgetTheme.valueOf(raw) }.getOrNull()
+        } ?: legacyGlobalTheme
+        val parsedWidgetBackdrop = prefs[Keys.WIDGET_BACKDROP]?.let { raw ->
+            runCatching { WidgetBackdrop.valueOf(raw) }.getOrNull()
+        } ?: legacyGlobalBackdrop
+        val parsedWidgetDefaultContent = prefs[Keys.WIDGET_DEFAULT_CONTENT]?.takeIf { it.isNotBlank() }?.let { raw ->
+            runCatching { json.decodeFromString<WidgetContentOptions>(raw) }.getOrNull()
+        } ?: WidgetContentOptions()
+
+        val parsedWidgetConfigMap: Map<Int, WidgetInstanceConfig> = run {
+            val rawConfig = prefs[Keys.WIDGET_CONFIG_MAP].orEmpty()
+            val explicitConfigs = if (rawConfig.isNotBlank()) {
+                runCatching { json.decodeFromString<Map<Int, WidgetInstanceConfig>>(rawConfig) }
+                    .getOrDefault(emptyMap())
+            } else {
+                emptyMap()
+            }
+            if (parsedWidgetStyleMap.isEmpty()) {
+                explicitConfigs
+            } else {
+                val merged = explicitConfigs.toMutableMap()
+                parsedWidgetStyleMap.forEach { (id, legacyStyle) ->
+                    if (!merged.containsKey(id)) {
+                        val (t, b) = legacyStyle.toThemeAndBackdrop()
+                        merged[id] = WidgetInstanceConfig(
+                            theme = t,
+                            backdrop = b,
+                            content = parsedWidgetDefaultContent
+                        )
+                    }
+                }
+                merged
+            }
+        }
         val activeNum = prefs[Keys.ACTIVE_CONFIG_VERSION] ?: AppVersionConfig.APP_VERSION_CODE
         val activeTs = prefs[Keys.ACTIVE_CONFIG_TIMESTAMP] ?: 0L
         val activeName = AppVersionConfig.formatConfigVersionDisplay(
@@ -322,7 +387,11 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
             pendingSolarBannerEpochMillis = prefs[Keys.PENDING_SOLAR_BANNER_MILLIS] ?: 0L,
             pendingRetrySources = parsedPendingRetrySources,
             widgetCircuitMap = parsedWidgetMap,
-            widgetCardStyle = parsedGlobalWidgetStyle,
+            widgetTheme = parsedWidgetTheme,
+            widgetBackdrop = parsedWidgetBackdrop,
+            widgetDefaultContent = parsedWidgetDefaultContent,
+            widgetConfigMap = parsedWidgetConfigMap,
+            widgetCardStyle = WidgetCardStyle.fromThemeAndBackdrop(parsedWidgetTheme, parsedWidgetBackdrop),
             widgetStyleMap = parsedWidgetStyleMap,
             cachedLiteChangelogMarkdown = prefs[Keys.CACHED_LITE_CHANGELOG_MARKDOWN].orEmpty(),
             lastLiteChangelogSyncEpochMillis = prefs[Keys.LAST_LITE_CHANGELOG_SYNC_MILLIS] ?: 0L,
@@ -581,11 +650,51 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { prefs ->
             val currentMigration = prefs[Keys.PREFS_MIGRATION_VERSION] ?: 0
             if (currentMigration < CURRENT_PREFS_MIGRATION_VERSION) {
-                val rawInterval = prefs[Keys.SYNC_INTERVAL_HOURS]
-                if (rawInterval == null || rawInterval == 0) {
-                    prefs[Keys.SYNC_INTERVAL_HOURS] = DEFAULT_SYNC_INTERVAL_HOURS
-                } else {
-                    prefs[Keys.SYNC_INTERVAL_HOURS] = normalizeSyncInterval(rawInterval)
+                if (currentMigration < 2) {
+                    val rawInterval = prefs[Keys.SYNC_INTERVAL_HOURS]
+                    if (rawInterval == null || rawInterval == 0) {
+                        prefs[Keys.SYNC_INTERVAL_HOURS] = DEFAULT_SYNC_INTERVAL_HOURS
+                    } else {
+                        prefs[Keys.SYNC_INTERVAL_HOURS] = normalizeSyncInterval(rawInterval)
+                    }
+                }
+                if (currentMigration < 3) {
+                    val legacyStyle = prefs[Keys.WIDGET_CARD_STYLE]?.let {
+                        runCatching { WidgetCardStyle.valueOf(it) }.getOrNull()
+                    }
+                    if (legacyStyle != null) {
+                        val (theme, backdrop) = legacyStyle.toThemeAndBackdrop()
+                        if (prefs[Keys.WIDGET_THEME] == null) {
+                            prefs[Keys.WIDGET_THEME] = theme.name
+                        }
+                        if (prefs[Keys.WIDGET_BACKDROP] == null) {
+                            prefs[Keys.WIDGET_BACKDROP] = backdrop.name
+                        }
+                    }
+                    val rawLegacyMap = prefs[Keys.WIDGET_STYLE_MAP].orEmpty()
+                    if (rawLegacyMap.isNotBlank()) {
+                        val parsedLegacyMap = runCatching {
+                            json.decodeFromString<Map<Int, String>>(rawLegacyMap)
+                        }.getOrDefault(emptyMap())
+                        val existingConfigMap = prefs[Keys.WIDGET_CONFIG_MAP]?.takeIf { it.isNotBlank() }?.let { raw ->
+                            runCatching { json.decodeFromString<Map<Int, WidgetInstanceConfig>>(raw) }
+                                .getOrDefault(emptyMap())
+                        }?.toMutableMap() ?: mutableMapOf()
+                        var changed = false
+                        parsedLegacyMap.forEach { (id, name) ->
+                            if (!existingConfigMap.containsKey(id)) {
+                                val style = runCatching { WidgetCardStyle.valueOf(name) }.getOrNull()
+                                if (style != null) {
+                                    val (t, b) = style.toThemeAndBackdrop()
+                                    existingConfigMap[id] = WidgetInstanceConfig(theme = t, backdrop = b)
+                                    changed = true
+                                }
+                            }
+                        }
+                        if (changed) {
+                            prefs[Keys.WIDGET_CONFIG_MAP] = json.encodeToString(existingConfigMap)
+                        }
+                    }
                 }
                 prefs[Keys.PREFS_MIGRATION_VERSION] = CURRENT_PREFS_MIGRATION_VERSION
             }
@@ -798,8 +907,63 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         }
     }
 
+    suspend fun setWidgetTheme(theme: WidgetTheme) {
+        dataStore.edit { prefs ->
+            prefs[Keys.WIDGET_THEME] = theme.name
+            val backdrop = prefs[Keys.WIDGET_BACKDROP]?.let {
+                runCatching { WidgetBackdrop.valueOf(it) }.getOrNull()
+            } ?: WidgetBackdrop.SOLID
+            prefs[Keys.WIDGET_CARD_STYLE] = WidgetCardStyle.fromThemeAndBackdrop(theme, backdrop).name
+        }
+    }
+
+    suspend fun setWidgetBackdrop(backdrop: WidgetBackdrop) {
+        dataStore.edit { prefs ->
+            prefs[Keys.WIDGET_BACKDROP] = backdrop.name
+            val theme = prefs[Keys.WIDGET_THEME]?.let {
+                runCatching { WidgetTheme.valueOf(it) }.getOrNull()
+            } ?: WidgetTheme.SYSTEM
+            prefs[Keys.WIDGET_CARD_STYLE] = WidgetCardStyle.fromThemeAndBackdrop(theme, backdrop).name
+        }
+    }
+
+    suspend fun setWidgetDefaultContent(content: WidgetContentOptions) {
+        dataStore.edit { prefs ->
+            prefs[Keys.WIDGET_DEFAULT_CONTENT] = json.encodeToString(content)
+        }
+    }
+
+    suspend fun setWidgetInstanceConfig(appWidgetId: Int, config: WidgetInstanceConfig?) {
+        dataStore.edit { prefs ->
+            val currentConfigs = prefs[Keys.WIDGET_CONFIG_MAP]?.let { raw ->
+                runCatching { json.decodeFromString<Map<Int, WidgetInstanceConfig>>(raw) }.getOrDefault(emptyMap())
+            } ?: emptyMap()
+            val updatedConfigs = currentConfigs.toMutableMap().apply {
+                if (config == null) remove(appWidgetId) else put(appWidgetId, config)
+            }
+            prefs[Keys.WIDGET_CONFIG_MAP] = json.encodeToString(updatedConfigs)
+
+            val currentStyles = prefs[Keys.WIDGET_STYLE_MAP]?.let { raw ->
+                runCatching { json.decodeFromString<Map<Int, String>>(raw) }.getOrDefault(emptyMap())
+            } ?: emptyMap()
+            val updatedStyles = currentStyles.toMutableMap().apply {
+                if (config == null) {
+                    remove(appWidgetId)
+                } else {
+                    put(appWidgetId, WidgetCardStyle.fromThemeAndBackdrop(config.theme, config.backdrop).name)
+                }
+            }
+            prefs[Keys.WIDGET_STYLE_MAP] = json.encodeToString(updatedStyles)
+        }
+    }
+
     suspend fun setWidgetCardStyle(style: WidgetCardStyle) {
-        dataStore.edit { it[Keys.WIDGET_CARD_STYLE] = style.name }
+        val (theme, backdrop) = style.toThemeAndBackdrop()
+        dataStore.edit {
+            it[Keys.WIDGET_CARD_STYLE] = style.name
+            it[Keys.WIDGET_THEME] = theme.name
+            it[Keys.WIDGET_BACKDROP] = backdrop.name
+        }
     }
 
     suspend fun setWidgetInstanceStyle(appWidgetId: Int, style: WidgetCardStyle?) {
@@ -811,6 +975,20 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
                 if (style == null) remove(appWidgetId) else put(appWidgetId, style.name)
             }
             prefs[Keys.WIDGET_STYLE_MAP] = json.encodeToString(updated)
+
+            val currentConfigs = prefs[Keys.WIDGET_CONFIG_MAP]?.let { raw ->
+                runCatching { json.decodeFromString<Map<Int, WidgetInstanceConfig>>(raw) }.getOrDefault(emptyMap())
+            } ?: emptyMap()
+            val updatedConfigs = currentConfigs.toMutableMap().apply {
+                if (style == null) {
+                    remove(appWidgetId)
+                } else {
+                    val (t, b) = style.toThemeAndBackdrop()
+                    val existingContent = get(appWidgetId)?.content ?: WidgetContentOptions()
+                    put(appWidgetId, WidgetInstanceConfig(theme = t, backdrop = b, content = existingContent))
+                }
+            }
+            prefs[Keys.WIDGET_CONFIG_MAP] = json.encodeToString(updatedConfigs)
         }
     }
 
@@ -831,6 +1009,14 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
                 appWidgetIds.forEach { remove(it) }
             }
             prefs[Keys.WIDGET_STYLE_MAP] = json.encodeToString(updatedStyles)
+
+            val currentConfigs = prefs[Keys.WIDGET_CONFIG_MAP]?.let { raw ->
+                runCatching { json.decodeFromString<Map<Int, WidgetInstanceConfig>>(raw) }.getOrDefault(emptyMap())
+            } ?: emptyMap()
+            val updatedConfigs = currentConfigs.toMutableMap().apply {
+                appWidgetIds.forEach { remove(it) }
+            }
+            prefs[Keys.WIDGET_CONFIG_MAP] = json.encodeToString(updatedConfigs)
         }
     }
 
@@ -849,7 +1035,7 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
     }
 
     companion object {
-        const val CURRENT_PREFS_MIGRATION_VERSION = 2
+        const val CURRENT_PREFS_MIGRATION_VERSION = 3
         const val DEFAULT_SYNC_INTERVAL_HOURS = 6
         const val DEFAULT_BANNER_AUTO_DISMISS_SECONDS = 10
 

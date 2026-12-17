@@ -23,7 +23,10 @@ import com.example.domain.engine.ScheduleEngine
 import com.example.domain.model.ScheduleSnapshot
 import com.example.domain.model.ScheduledState
 import com.example.domain.model.ThemeMode
+import com.example.domain.model.WidgetBackdrop
 import com.example.domain.model.WidgetCardStyle
+import com.example.domain.model.WidgetContentOptions
+import com.example.domain.model.WidgetTheme
 import com.example.notifications.ScheduleNotificationManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -40,7 +43,10 @@ enum class WidgetSizeTier {
 enum class ResolvedWidgetSurface {
     LIGHT,
     DARK,
-    TRANSPARENT
+    TRANSPARENT,
+    LIGHT_ACRYLIC,
+    DARK_ACRYLIC,
+    LIGHT_TRANSPARENT
 }
 
 internal data class WidgetSurfacePalette(
@@ -134,6 +140,28 @@ object WidgetUpdateHelper {
         }
     }
 
+    fun resolveSurface(
+        widgetTheme: WidgetTheme,
+        backdrop: WidgetBackdrop,
+        appThemeMode: ThemeMode,
+        isSystemNightMode: Boolean
+    ): ResolvedWidgetSurface {
+        val darkActive = when (widgetTheme) {
+            WidgetTheme.LIGHT -> false
+            WidgetTheme.DARK -> true
+            WidgetTheme.SYSTEM -> when (appThemeMode) {
+                ThemeMode.DARK -> true
+                ThemeMode.LIGHT -> false
+                ThemeMode.SYSTEM -> isSystemNightMode
+            }
+        }
+        return when (backdrop) {
+            WidgetBackdrop.SOLID -> if (darkActive) ResolvedWidgetSurface.DARK else ResolvedWidgetSurface.LIGHT
+            WidgetBackdrop.ACRYLIC -> if (darkActive) ResolvedWidgetSurface.DARK_ACRYLIC else ResolvedWidgetSurface.LIGHT_ACRYLIC
+            WidgetBackdrop.TRANSPARENT -> if (darkActive) ResolvedWidgetSurface.TRANSPARENT else ResolvedWidgetSurface.LIGHT_TRANSPARENT
+        }
+    }
+
     suspend fun refreshAllWidgets(context: Context) = withContext(Dispatchers.IO) {
         val appWidgetManager = runCatching { AppWidgetManager.getInstance(context) }.getOrNull() ?: return@withContext
         val primaryIds = runCatching {
@@ -212,8 +240,10 @@ object WidgetUpdateHelper {
         primaryIds.forEach { widgetId ->
             val views = runCatching {
                 val options = appWidgetManager.getAppWidgetOptions(widgetId)
-                val surface = resolveSurfaceStyle(
-                    requestedStyle = prefs.widgetStyleMap[widgetId] ?: prefs.widgetCardStyle,
+                val instanceConfig = prefs.effectiveWidgetConfig(widgetId)
+                val surface = resolveSurface(
+                    widgetTheme = instanceConfig.theme,
+                    backdrop = instanceConfig.backdrop,
                     appThemeMode = prefs.themeMode,
                     isSystemNightMode = isSystemNight
                 )
@@ -227,7 +257,8 @@ object WidgetUpdateHelper {
                     now = now,
                     zoneId = zoneId,
                     use24h = use24h,
-                    providerClass = PrimaryFavoriteWidgetProvider::class.java
+                    providerClass = PrimaryFavoriteWidgetProvider::class.java,
+                    content = instanceConfig.content
                 )
             }.getOrElse {
                 buildSafeFallbackRemoteViews(context, widgetId, PrimaryFavoriteWidgetProvider::class.java)
@@ -239,8 +270,10 @@ object WidgetUpdateHelper {
             val views = runCatching {
                 val selectedCode = prefs.widgetCircuitMap[widgetId] ?: primaryCircuit?.code
                 val options = appWidgetManager.getAppWidgetOptions(widgetId)
-                val surface = resolveSurfaceStyle(
-                    requestedStyle = prefs.widgetStyleMap[widgetId] ?: prefs.widgetCardStyle,
+                val instanceConfig = prefs.effectiveWidgetConfig(widgetId)
+                val surface = resolveSurface(
+                    widgetTheme = instanceConfig.theme,
+                    backdrop = instanceConfig.backdrop,
                     appThemeMode = prefs.themeMode,
                     isSystemNightMode = isSystemNight
                 )
@@ -254,7 +287,8 @@ object WidgetUpdateHelper {
                     now = now,
                     zoneId = zoneId,
                     use24h = use24h,
-                    providerClass = ConfigurableCircuitWidgetProvider::class.java
+                    providerClass = ConfigurableCircuitWidgetProvider::class.java,
+                    content = instanceConfig.content
                 )
             }.getOrElse {
                 buildSafeFallbackRemoteViews(context, widgetId, ConfigurableCircuitWidgetProvider::class.java)
@@ -265,8 +299,10 @@ object WidgetUpdateHelper {
         favoritesIds.forEach { widgetId ->
             val views = runCatching {
                 val options = appWidgetManager.getAppWidgetOptions(widgetId)
-                val surface = resolveSurfaceStyle(
-                    requestedStyle = prefs.widgetStyleMap[widgetId] ?: prefs.widgetCardStyle,
+                val instanceConfig = prefs.effectiveWidgetConfig(widgetId)
+                val surface = resolveSurface(
+                    widgetTheme = instanceConfig.theme,
+                    backdrop = instanceConfig.backdrop,
                     appThemeMode = prefs.themeMode,
                     isSystemNightMode = isSystemNight
                 )
@@ -278,7 +314,8 @@ object WidgetUpdateHelper {
                     snapshot = snapshot,
                     now = now,
                     zoneId = zoneId,
-                    use24h = use24h
+                    use24h = use24h,
+                    content = instanceConfig.content
                 )
             }.getOrElse {
                 buildSafeFallbackRemoteViews(
@@ -302,11 +339,12 @@ object WidgetUpdateHelper {
         now: Instant,
         zoneId: ZoneId,
         use24h: Boolean,
-        providerClass: Class<*>
+        providerClass: Class<*>,
+        content: WidgetContentOptions = WidgetContentOptions()
     ): RemoteViews {
         val orientation = context.resources.configuration.orientation
         val (effW, effH) = resolveEffectiveDimensions(options, orientation)
-        val fontScale = context.resources.configuration.fontScale.coerceIn(0.85f, 1.45f)
+        val fontScale = context.resources.configuration.fontScale.coerceIn(0.85f, 1.6f)
         val tier = resolveWidgetSizeTier(effW, effH)
 
         val layoutId = when (tier) {
@@ -319,12 +357,16 @@ object WidgetUpdateHelper {
         val palette = surfacePalette(surface)
         views.setInt(R.id.widget_root, "setBackgroundResource", palette.cardBgRes)
         views.setImageViewResource(R.id.widget_refresh_button, palette.refreshIconRes)
+        views.setViewVisibility(
+            R.id.widget_refresh_button,
+            if (content.showUpdateTimeAndRefresh) View.VISIBLE else View.GONE
+        )
         views.setTextColor(R.id.widget_circuit_title, palette.titleColor)
         views.setTextColor(R.id.widget_circuit_name, palette.titleColor)
         views.setTextColor(R.id.widget_circuit_subtitle, palette.mutedColor)
         views.setTextColor(R.id.widget_next_change, palette.secondaryColor)
         views.setTextColor(R.id.widget_updated_at, palette.mutedColor)
-        if (tier == WidgetSizeTier.LARGE) {
+        if (tier == WidgetSizeTier.LARGE || tier == WidgetSizeTier.COMPACT) {
             views.setTextColor(R.id.widget_period_line, palette.secondaryColor)
         }
 
@@ -357,20 +399,40 @@ object WidgetUpdateHelper {
             views.setTextViewText(R.id.widget_circuit_title, "Sin circuitos")
             views.setViewVisibility(R.id.widget_circuit_name, View.GONE)
             views.setViewVisibility(R.id.widget_circuit_subtitle, View.GONE)
+            views.setViewVisibility(
+                R.id.widget_status_badge,
+                if (content.showStatusBadge) View.VISIBLE else View.GONE
+            )
             views.setTextViewText(R.id.widget_status_badge, "SIN CONFIGURAR")
             views.setInt(R.id.widget_status_badge, "setBackgroundResource", palette.unknownPillRes)
+            views.setViewVisibility(
+                R.id.widget_remaining,
+                if (content.showRemainingTime) View.VISIBLE else View.GONE
+            )
             views.setTextColor(R.id.widget_remaining, palette.unknownAccent)
             views.setTextViewText(R.id.widget_remaining, "--:--:--")
+            views.setViewVisibility(
+                R.id.widget_next_change,
+                if (content.showNextChange) View.VISIBLE else View.GONE
+            )
             views.setTextViewText(R.id.widget_next_change, "Toca para abrir Luz Isla")
+            views.setViewVisibility(
+                R.id.widget_updated_at,
+                if (content.showUpdateTimeAndRefresh) View.VISIBLE else View.GONE
+            )
             views.setTextViewText(R.id.widget_updated_at, "Sin conexión requerida")
-            if (tier == WidgetSizeTier.LARGE) {
+            if (tier == WidgetSizeTier.LARGE || tier == WidgetSizeTier.COMPACT) {
                 views.setViewVisibility(R.id.widget_period_line, View.GONE)
             }
         } else {
-            val refreshWidthDp = when (tier) {
-                WidgetSizeTier.SMALL -> 28
-                WidgetSizeTier.COMPACT -> 32
-                WidgetSizeTier.LARGE -> 36
+            val refreshWidthDp = if (!content.showUpdateTimeAndRefresh) {
+                0
+            } else {
+                when (tier) {
+                    WidgetSizeTier.SMALL -> 28
+                    WidgetSizeTier.COMPACT -> 32
+                    WidgetSizeTier.LARGE -> 36
+                }
             }
             val headerWidthDp = (effW - (padHDp * 2) - refreshWidthDp - 4).coerceAtLeast(54)
             val baseTitleSp = when (tier) {
@@ -378,13 +440,17 @@ object WidgetUpdateHelper {
                 WidgetSizeTier.COMPACT -> if (effW >= 240) 16f else 15f
                 WidgetSizeTier.LARGE -> 17.5f + ((effW - 240) / 80f).coerceIn(0f, 1.5f)
             }
-            val (titleLine, splitNameLine) = resolveCircuitHeaderLines(
-                code = circuit.code,
-                customName = circuit.customName,
-                availableWidthDp = headerWidthDp,
-                titleTextSizeSp = baseTitleSp,
-                fontScale = fontScale
-            )
+            val (titleLine, splitNameLine) = if (content.showCircuitName) {
+                resolveCircuitHeaderLines(
+                    code = circuit.code,
+                    customName = circuit.customName,
+                    availableWidthDp = headerWidthDp,
+                    titleTextSizeSp = baseTitleSp,
+                    fontScale = fontScale
+                )
+            } else {
+                circuit.code to null
+            }
             views.setTextViewText(R.id.widget_circuit_title, titleLine)
             if (splitNameLine != null) {
                 hasSplitName = true
@@ -394,7 +460,7 @@ object WidgetUpdateHelper {
                 views.setViewVisibility(R.id.widget_circuit_name, View.GONE)
             }
 
-            val showSubtitle = circuit.comment.isNotBlank() && when (tier) {
+            val showSubtitle = content.showDetails && circuit.comment.isNotBlank() && when (tier) {
                 WidgetSizeTier.SMALL -> effH >= 88 || (!hasSplitName && effH >= 74)
                 WidgetSizeTier.COMPACT -> effH >= 74
                 WidgetSizeTier.LARGE -> true
@@ -429,8 +495,17 @@ object WidgetUpdateHelper {
                 )
             }
 
+            views.setViewVisibility(
+                R.id.widget_status_badge,
+                if (content.showStatusBadge) View.VISIBLE else View.GONE
+            )
             views.setTextViewText(R.id.widget_status_badge, badgeText)
             views.setInt(R.id.widget_status_badge, "setBackgroundResource", pillRes)
+
+            views.setViewVisibility(
+                R.id.widget_remaining,
+                if (content.showRemainingTime) View.VISIBLE else View.GONE
+            )
             views.setTextColor(R.id.widget_remaining, accentColor)
             views.setTextViewText(R.id.widget_remaining, remainingText)
 
@@ -449,9 +524,15 @@ object WidgetUpdateHelper {
                     }
                 else -> "Próximo cambio: Sin datos"
             }
+            views.setViewVisibility(
+                R.id.widget_next_change,
+                if (content.showNextChange) View.VISIBLE else View.GONE
+            )
             views.setTextViewText(R.id.widget_next_change, nextLine)
 
-            val hideUpdatedAt = effH < 82 || (tier == WidgetSizeTier.SMALL && (hasSplitName || hasSubtitle) && effH < 104)
+            val hideUpdatedAt = !content.showUpdateTimeAndRefresh ||
+                effH < 82 ||
+                (tier == WidgetSizeTier.SMALL && (hasSplitName || hasSubtitle) && effH < 104)
             if (hideUpdatedAt) {
                 views.setViewVisibility(R.id.widget_updated_at, View.GONE)
             } else {
@@ -462,8 +543,11 @@ object WidgetUpdateHelper {
                 )
             }
 
-            if (tier == WidgetSizeTier.LARGE) {
-                if (eval.currentIntervalStartMillis != null && eval.currentIntervalEndMillis != null) {
+            if (tier == WidgetSizeTier.LARGE || tier == WidgetSizeTier.COMPACT) {
+                val allowPeriodInTier = tier == WidgetSizeTier.LARGE || effH >= 132
+                if (content.showCurrentPeriod && allowPeriodInTier &&
+                    eval.currentIntervalStartMillis != null && eval.currentIntervalEndMillis != null
+                ) {
                     views.setViewVisibility(R.id.widget_period_line, View.VISIBLE)
                     views.setTextViewText(
                         R.id.widget_period_line,
@@ -565,7 +649,11 @@ object WidgetUpdateHelper {
         fontScale: Float,
         hasExtraHeaderLines: Boolean
     ) {
-        val systemScaleCompensation = if (fontScale > 1.15f) 0.92f else 1f
+        val systemScaleCompensation = when {
+            fontScale >= 1.4f -> 0.84f
+            fontScale > 1.15f -> 0.90f
+            else -> 1f
+        }
         val linePenalty = if (hasExtraHeaderLines && heightDp < 120) 0.92f else 1f
         val factor = systemScaleCompensation * linePenalty
 
@@ -588,6 +676,7 @@ object WidgetUpdateHelper {
                 views.setTextViewTextSize(R.id.widget_circuit_subtitle, TypedValue.COMPLEX_UNIT_SP, (11f + wideBoost * 0.5f) * factor)
                 views.setTextViewTextSize(R.id.widget_status_badge, TypedValue.COMPLEX_UNIT_SP, (10.5f + wideBoost * 0.5f) * factor)
                 views.setTextViewTextSize(R.id.widget_remaining, TypedValue.COMPLEX_UNIT_SP, (16f + wideBoost + tallBoost) * factor)
+                views.setTextViewTextSize(R.id.widget_period_line, TypedValue.COMPLEX_UNIT_SP, (11.5f + wideBoost * 0.5f) * factor)
                 views.setTextViewTextSize(R.id.widget_next_change, TypedValue.COMPLEX_UNIT_SP, (11.5f + wideBoost * 0.5f) * factor)
                 views.setTextViewTextSize(R.id.widget_updated_at, TypedValue.COMPLEX_UNIT_SP, 9.5f * systemScaleCompensation)
             }
@@ -646,7 +735,7 @@ object WidgetUpdateHelper {
         return tokens
     }
 
-    private fun surfacePalette(surface: ResolvedWidgetSurface): WidgetSurfacePalette = when (surface) {
+    internal fun surfacePalette(surface: ResolvedWidgetSurface): WidgetSurfacePalette = when (surface) {
         ResolvedWidgetSurface.LIGHT -> WidgetSurfacePalette(
             cardBgRes = R.drawable.widget_card_bg_light,
             servicePillRes = R.drawable.widget_pill_service,
@@ -673,15 +762,54 @@ object WidgetUpdateHelper {
             outageAccent = Color.parseColor("#FF8F83"),
             unknownAccent = Color.parseColor("#B0C1BA")
         )
-        ResolvedWidgetSurface.TRANSPARENT -> WidgetSurfacePalette(
-            cardBgRes = R.drawable.widget_card_bg_transparent,
+        ResolvedWidgetSurface.LIGHT_ACRYLIC -> WidgetSurfacePalette(
+            cardBgRes = R.drawable.widget_card_bg_acrylic_light,
+            servicePillRes = R.drawable.widget_pill_service_translucent,
+            outagePillRes = R.drawable.widget_pill_outage_translucent,
+            unknownPillRes = R.drawable.widget_pill_unknown_translucent,
+            refreshIconRes = R.drawable.ic_widget_refresh_light,
+            titleColor = Color.parseColor("#0F1F1A"),
+            secondaryColor = Color.parseColor("#22332D"),
+            mutedColor = Color.parseColor("#4A5D56"),
+            serviceAccent = Color.parseColor("#0B6E4F"),
+            outageAccent = Color.parseColor("#C63D2F"),
+            unknownAccent = Color.parseColor("#475569")
+        )
+        ResolvedWidgetSurface.DARK_ACRYLIC -> WidgetSurfacePalette(
+            cardBgRes = R.drawable.widget_card_bg_acrylic_dark,
             servicePillRes = R.drawable.widget_pill_service_translucent,
             outagePillRes = R.drawable.widget_pill_outage_translucent,
             unknownPillRes = R.drawable.widget_pill_unknown_translucent,
             refreshIconRes = R.drawable.ic_widget_refresh_transparent,
             titleColor = Color.parseColor("#FFFFFF"),
-            secondaryColor = Color.parseColor("#F1F5F9"),
+            secondaryColor = Color.parseColor("#E2E8F0"),
             mutedColor = Color.parseColor("#CBD5E1"),
+            serviceAccent = Color.parseColor("#6EE7B7"),
+            outageAccent = Color.parseColor("#FCA5A5"),
+            unknownAccent = Color.parseColor("#E2E8F0")
+        )
+        ResolvedWidgetSurface.LIGHT_TRANSPARENT -> WidgetSurfacePalette(
+            cardBgRes = R.drawable.widget_card_bg_full_transparent,
+            servicePillRes = R.drawable.widget_pill_service_transparent,
+            outagePillRes = R.drawable.widget_pill_outage_transparent,
+            unknownPillRes = R.drawable.widget_pill_unknown_transparent,
+            refreshIconRes = R.drawable.ic_widget_refresh_light,
+            titleColor = Color.parseColor("#0B1411"),
+            secondaryColor = Color.parseColor("#1E2D28"),
+            mutedColor = Color.parseColor("#334740"),
+            serviceAccent = Color.parseColor("#085C42"),
+            outageAccent = Color.parseColor("#A92E22"),
+            unknownAccent = Color.parseColor("#334155")
+        )
+        ResolvedWidgetSurface.TRANSPARENT -> WidgetSurfacePalette(
+            cardBgRes = R.drawable.widget_card_bg_full_transparent,
+            servicePillRes = R.drawable.widget_pill_service_transparent,
+            outagePillRes = R.drawable.widget_pill_outage_transparent,
+            unknownPillRes = R.drawable.widget_pill_unknown_transparent,
+            refreshIconRes = R.drawable.ic_widget_refresh_transparent,
+            titleColor = Color.parseColor("#FFFFFF"),
+            secondaryColor = Color.parseColor("#F1F5F9"),
+            mutedColor = Color.parseColor("#E2E8F0"),
             serviceAccent = Color.parseColor("#6EE7B7"),
             outageAccent = Color.parseColor("#FCA5A5"),
             unknownAccent = Color.parseColor("#E2E8F0")

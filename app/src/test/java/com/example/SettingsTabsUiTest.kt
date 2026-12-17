@@ -235,20 +235,35 @@ class SettingsTabsUiTest {
         }
         composeRule.onNodeWithTag("settings_programming_info_default_switch").assertIsOn()
 
-        val widgetChipTags = listOf(
-            "settings_widget_style_system",
-            "settings_widget_style_light",
-            "settings_widget_style_dark",
-            "settings_widget_style_transparent"
+        val widgetThemeTags = listOf(
+            "settings_widget_theme_system",
+            "settings_widget_theme_light",
+            "settings_widget_theme_dark"
         )
         composeRule.onNodeWithTag("settings_detail_list")
-            .performScrollToNode(hasTestTag(widgetChipTags.first()))
-        val firstWidgetBounds = composeRule.onNodeWithTag(widgetChipTags.first()).fetchSemanticsNode().boundsInRoot
-        widgetChipTags.drop(1).forEach { tag ->
+            .performScrollToNode(hasTestTag(widgetThemeTags.first()))
+        val firstThemeBounds = composeRule.onNodeWithTag(widgetThemeTags.first()).fetchSemanticsNode().boundsInRoot
+        widgetThemeTags.drop(1).forEach { tag ->
             val b = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
             assertTrue(
-                "Widget style chip $tag must share vertical alignment with first chip",
-                kotlin.math.abs(b.top - firstWidgetBounds.top) <= 3f
+                "Widget theme chip $tag must share vertical alignment with first chip",
+                kotlin.math.abs(b.top - firstThemeBounds.top) <= 3f
+            )
+        }
+
+        val widgetBackdropTags = listOf(
+            "settings_widget_backdrop_solid",
+            "settings_widget_backdrop_acrylic",
+            "settings_widget_backdrop_transparent"
+        )
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag(widgetBackdropTags.first()))
+        val firstBackdropBounds = composeRule.onNodeWithTag(widgetBackdropTags.first()).fetchSemanticsNode().boundsInRoot
+        widgetBackdropTags.drop(1).forEach { tag ->
+            val b = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            assertTrue(
+                "Widget backdrop chip $tag must share vertical alignment with first chip",
+                kotlin.math.abs(b.top - firstBackdropBounds.top) <= 3f
             )
         }
 
@@ -980,5 +995,82 @@ class SettingsTabsUiTest {
         composeRule.onNodeWithTag("settings_electric_animations_switch")
             .assertIsEnabled()
             .assertIsOn()
+    }
+
+    @Test
+    fun `desactivar sincronizacion url y solar oculta controles dependientes y conserva modo manual`() {
+        composeRule.setContent {
+            LuzIslaTheme(themeMode = ThemeMode.LIGHT, dynamicColor = false) {
+                Box(modifier = Modifier.width(360.dp).height(840.dp)) {
+                    SettingsScreen(viewModel = viewModel)
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_hub_list")
+            .performScrollToNode(hasTestTag("settings_hub_data_sync"))
+        composeRule.onNodeWithTag("settings_hub_data_sync").performClick()
+        composeRule.waitForIdle()
+
+        // URL Auto Sync ON -> interval dropdown visible
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("sync_interval_dropdown"))
+        composeRule.onNodeWithTag("sync_interval_dropdown").assertIsDisplayed()
+
+        // Turn URL Auto Sync OFF -> hides only interval dropdown, keeps manual sync and overwrite switch
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("sync_auto_enabled_switch"))
+        composeRule.onNodeWithTag("sync_auto_enabled_switch").performClick()
+        composeRule.waitUntil(3_000) { !viewModel.uiState.value.prefs.autoSyncEnabled }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("sync_interval_dropdown").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("sync_replace_names_descriptions_switch"))
+        composeRule.onNodeWithTag("sync_replace_names_descriptions_switch").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("sync_manual_now_button"))
+        composeRule.onNodeWithTag("sync_manual_now_button").assertIsDisplayed()
+
+        // Solar Auto Sync OFF -> hides Actualizar ahora & attribution, keeps Horas manuales visible
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_solar_auto_switch"))
+        composeRule.onNodeWithTag("settings_solar_auto_switch").performClick()
+        composeRule.waitUntil(3_000) { !viewModel.uiState.value.prefs.autoSolarSyncEnabled }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("settings_solar_sync_now_button").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_solar_attribution_link").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_day_night_config_button"))
+        composeRule.onNodeWithTag("settings_day_night_config_button")
+            .assertIsDisplayed()
+            .assertTextContains("Horas manuales")
+
+        // Open manual solar dialog -> no auto/sync buttons inside
+        composeRule.onNodeWithTag("settings_day_night_config_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("day_night_time_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("solar_dialog_sync_now_button").assertDoesNotExist()
+        composeRule.onNodeWithTag("solar_dialog_confirm_button").performClick()
+        composeRule.waitForIdle()
+        assertFalse(viewModel.uiState.value.prefs.autoSolarSyncEnabled)
+
+        // Check About screen omits timezone in JSON source and omits auto cache/sync lines in Solar when OFF
+        composeRule.onNodeWithTag("settings_detail_list").performScrollToIndex(0)
+        composeRule.onNodeWithTag("settings_back_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_hub_list")
+            .performScrollToNode(hasTestTag("settings_hub_about"))
+        composeRule.onNodeWithTag("settings_hub_about").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("settings_about_source_json").assertIsDisplayed()
+        composeRule.onNodeWithText("Zona horaria:", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("settings_about_source_solar"))
+        composeRule.onNodeWithTag("settings_about_source_solar").assertIsDisplayed()
+        composeRule.onNodeWithText("Última sincronización solar:", substring = true).assertDoesNotExist()
     }
 }

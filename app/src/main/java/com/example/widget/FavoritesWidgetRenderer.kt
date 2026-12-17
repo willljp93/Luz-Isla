@@ -14,6 +14,7 @@ import com.example.domain.engine.ScheduleEngine
 import com.example.domain.model.Circuit
 import com.example.domain.model.ScheduleSnapshot
 import com.example.domain.model.ScheduledState
+import com.example.domain.model.WidgetContentOptions
 import com.example.notifications.ScheduleNotificationManager
 import java.time.Instant
 import java.time.ZoneId
@@ -89,11 +90,13 @@ internal object FavoritesWidgetRenderer {
         snapshot: ScheduleSnapshot,
         now: Instant,
         zoneId: ZoneId,
-        use24h: Boolean
+        use24h: Boolean,
+        content: WidgetContentOptions = WidgetContentOptions()
     ): RemoteViews {
         val orientation = context.resources.configuration.orientation
         val (effW, effH) = WidgetUpdateHelper.resolveEffectiveDimensions(options, orientation)
-        val fontScale = context.resources.configuration.fontScale.coerceIn(0.85f, 1.45f)
+        val fontScale = context.resources.configuration.fontScale.coerceIn(0.85f, 1.6f)
+        val fontCompensation = if (fontScale >= 1.35f) 0.88f else if (fontScale > 1.15f) 0.93f else 1f
         val views = RemoteViews(context.packageName, R.layout.widget_favorites_summary)
 
         val padHDp = if (effW < 150) 8 else 10
@@ -108,6 +111,10 @@ internal object FavoritesWidgetRenderer {
 
         views.setInt(R.id.widget_root, "setBackgroundResource", palette.cardBgRes)
         views.setImageViewResource(R.id.widget_refresh_button, palette.refreshIconRes)
+        views.setViewVisibility(
+            R.id.widget_refresh_button,
+            if (content.showFavoritesHeaderTime) View.VISIBLE else View.GONE
+        )
         views.setTextColor(R.id.widget_favorites_header, palette.titleColor)
         views.setTextColor(R.id.widget_updated_at, palette.mutedColor)
         views.setTextColor(R.id.widget_favorites_empty, palette.mutedColor)
@@ -122,15 +129,15 @@ internal object FavoritesWidgetRenderer {
         views.setTextViewTextSize(
             R.id.widget_favorites_header,
             TypedValue.COMPLEX_UNIT_SP,
-            if (effW < 150) 11.5f else 12.5f
+            (if (effW < 150) 11.5f else 12.5f) * fontCompensation
         )
 
-        if (effW < 150) {
+        if (!content.showFavoritesHeaderTime || effW < 150) {
             views.setViewVisibility(R.id.widget_updated_at, View.GONE)
         } else {
             views.setViewVisibility(R.id.widget_updated_at, View.VISIBLE)
             views.setTextViewText(R.id.widget_updated_at, ScheduleEngine.formatTime(now.toEpochMilli(), use24h, zoneId))
-            views.setTextViewTextSize(R.id.widget_updated_at, TypedValue.COMPLEX_UNIT_SP, 9.5f)
+            views.setTextViewTextSize(R.id.widget_updated_at, TypedValue.COMPLEX_UNIT_SP, 9.5f * fontCompensation)
         }
 
         val openAppPi = PendingIntent.getActivity(
@@ -178,7 +185,8 @@ internal object FavoritesWidgetRenderer {
         }
 
         val narrowRow = effW < 155
-        val availableRowLabelDp = (effW - (padHDp * 2) - 80).coerceAtLeast(52)
+        val statusReserveDp = if (content.showFavoriteRemaining) 80 else 16
+        val availableRowLabelDp = (effW - (padHDp * 2) - statusReserveDp).coerceAtLeast(52)
 
         favorites.take(visibleCount).forEachIndexed { index, circuit ->
             val eval = ScheduleEngine.evaluateCircuit(circuit, snapshot, now, zoneId)
@@ -211,11 +219,12 @@ internal object FavoritesWidgetRenderer {
             }
 
             row.setImageViewResource(R.id.widget_fav_dot, dotRes)
-            val baseTitle = circuit.displayTitle()
+            val baseTitle = if (content.showFavoriteNames) circuit.displayTitle() else circuit.code
             val prefix = if (circuit.isPrimaryHome && favorites.size > 1) "⌂ " else ""
             val candidate = "$prefix$baseTitle"
-            val formattedLabel = if (circuit.customName.isNotBlank() &&
-                WidgetUpdateHelper.measureTextWidthDp(candidate, metrics.labelTextSizeSp, fontScale) > availableRowLabelDp
+            val labelTextSp = metrics.labelTextSizeSp * fontCompensation
+            val formattedLabel = if (content.showFavoriteNames && circuit.customName.isNotBlank() &&
+                WidgetUpdateHelper.measureTextWidthDp(candidate, labelTextSp, fontScale) > availableRowLabelDp
             ) {
                 "$prefix${circuit.code}\n${circuit.customName}"
             } else {
@@ -224,11 +233,16 @@ internal object FavoritesWidgetRenderer {
 
             row.setTextViewText(R.id.widget_fav_label, formattedLabel)
             row.setTextColor(R.id.widget_fav_label, palette.titleColor)
-            row.setTextViewTextSize(R.id.widget_fav_label, TypedValue.COMPLEX_UNIT_SP, metrics.labelTextSizeSp)
+            row.setTextViewTextSize(R.id.widget_fav_label, TypedValue.COMPLEX_UNIT_SP, labelTextSp)
 
-            row.setTextViewText(R.id.widget_fav_status, statusLabel)
-            row.setTextColor(R.id.widget_fav_status, statusColor)
-            row.setTextViewTextSize(R.id.widget_fav_status, TypedValue.COMPLEX_UNIT_SP, metrics.statusTextSizeSp)
+            if (content.showFavoriteRemaining) {
+                row.setViewVisibility(R.id.widget_fav_status, View.VISIBLE)
+                row.setTextViewText(R.id.widget_fav_status, statusLabel)
+                row.setTextColor(R.id.widget_fav_status, statusColor)
+                row.setTextViewTextSize(R.id.widget_fav_status, TypedValue.COMPLEX_UNIT_SP, metrics.statusTextSizeSp * fontCompensation)
+            } else {
+                row.setViewVisibility(R.id.widget_fav_status, View.GONE)
+            }
 
             val circuitPi = PendingIntent.getActivity(
                 context,
