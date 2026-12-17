@@ -1,5 +1,6 @@
 package com.example.ui.screens.home
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -7,6 +8,10 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -35,6 +40,7 @@ import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.EventBusy
@@ -48,6 +54,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.ViewAgenda
+import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -62,22 +69,22 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -93,6 +100,7 @@ import com.example.domain.version.AppVersionConfig
 import com.example.ui.components.AllFavoritesSegmentedSwitch
 import com.example.ui.components.CircuitDetailBottomSheet
 import com.example.ui.components.CompactSearchBar
+import com.example.ui.components.ConfigChangeSummarySheet
 import com.example.ui.components.DayNightAmbientScreenBrush
 import com.example.ui.components.DayNightChip
 import com.example.ui.components.ExpressiveMenuTokens
@@ -121,6 +129,7 @@ fun HomeScreen(
     viewModel: HomeViewModel,
     onOpenInCalendar: (String) -> Unit,
     onOpenAppUpdates: () -> Unit = {},
+    onOpenConfigChangeSummary: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -129,12 +138,6 @@ fun HomeScreen(
         Instant.ofEpochMilli(state.nowMillis).atZone(state.zoneId)
     }
     var shareMenuExpanded by remember { mutableStateOf(false) }
-    var dismissedSyncErrorMessage by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(state.hasSyncError, state.syncStatusMessage) {
-        if (!state.hasSyncError) {
-            dismissedSyncErrorMessage = null
-        }
-    }
 
     val liteMode = LocalLiteMode.current
     val electricAnimationsEnabled = LocalElectricAnimationsEnabled.current && state.enableElectricAnimations
@@ -517,144 +520,33 @@ fun HomeScreen(
                 }
             }
 
-            val availableUpdate = state.availableAppUpdate
-            if (!state.isLoading && availableUpdate != null) {
-                item(key = "home_update_alert") {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.42f),
-                        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("home_update_alert_card")
+            val activeBanner = state.activeBanner
+            if (!state.isLoading && activeBanner != null) {
+                item(key = "home_status_banner") {
+                    AnimatedVisibility(
+                        visible = true,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 10.dp, top = 2.dp, end = 2.dp, bottom = 2.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.SystemUpdate,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(1.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(
-                                    text = "Nueva versión ${availableUpdate.versionLabel}",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "Disponible en GitHub Releases",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            TextButton(
-                                onClick = onOpenAppUpdates,
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                modifier = Modifier
-                                    .defaultMinSize(minHeight = 48.dp)
-                                    .testTag("home_update_alert_open")
-                            ) {
-                                Text(
-                                    text = "Actualizar",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                            IconButton(
-                                onClick = viewModel::dismissAvailableAppUpdate,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("home_update_alert_dismiss")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Close,
-                                    contentDescription = "Más tarde",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (!state.isLoading &&
-                state.hasSyncError &&
-                state.syncStatusMessage.isNotBlank() &&
-                dismissedSyncErrorMessage != state.syncStatusMessage
-            ) {
-                item(key = "home_sync_error_banner") {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.28f),
-                        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.30f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("home_sync_error_banner")
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 10.dp, top = 2.dp, end = 2.dp, bottom = 2.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.CloudOff,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(1.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(
-                                    text = "Sin conexión · datos locales",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = state.syncStatusMessage,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            IconButton(
-                                onClick = { dismissedSyncErrorMessage = state.syncStatusMessage },
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("home_sync_error_close_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Close,
-                                    contentDescription = "Cerrar aviso de conexión",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
+                        HomeStatusBannerCard(
+                            banner = activeBanner,
+                            onAction = {
+                                when (activeBanner) {
+                                    is HomeStatusBanner.ConfigUpdated -> {
+                                        if (onOpenConfigChangeSummary != null) {
+                                            viewModel.dismissActiveBannerManual()
+                                            onOpenConfigChangeSummary()
+                                        } else {
+                                            viewModel.openConfigChangeSummary()
+                                        }
+                                    }
+                                    is HomeStatusBanner.AppUpdateAvailable -> onOpenAppUpdates()
+                                    is HomeStatusBanner.Offline,
+                                    is HomeStatusBanner.SolarUpdated -> Unit
+                                }
+                            },
+                            onDismiss = viewModel::dismissActiveBannerManual
+                        )
                     }
                 }
             }
@@ -778,6 +670,131 @@ fun HomeScreen(
                 onOpenInCalendar(code)
             }
         )
+    }
+
+    if (onOpenConfigChangeSummary == null && state.isConfigChangeSummaryOpen) {
+        state.latestConfigChangeSummary?.let { summary ->
+            ConfigChangeSummarySheet(
+                summary = summary,
+                use24h = state.use24h,
+                zoneId = state.zoneId,
+                onDismiss = viewModel::closeConfigChangeSummary
+            )
+        }
+    }
+}
+
+private data class HomeBannerVisualStyle(
+    val bgColor: Color,
+    val borderColor: Color,
+    val iconTint: Color,
+    val iconVector: ImageVector
+)
+
+@Composable
+private fun HomeStatusBannerCard(
+    banner: HomeStatusBanner,
+    onAction: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val statusColors = LocalElectricStatusColors.current
+    val visual = when (banner) {
+        is HomeStatusBanner.Offline -> HomeBannerVisualStyle(
+            bgColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.34f),
+            borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.36f),
+            iconTint = MaterialTheme.colorScheme.error,
+            iconVector = Icons.Filled.CloudOff
+        )
+        is HomeStatusBanner.ConfigUpdated -> HomeBannerVisualStyle(
+            bgColor = statusColors.serviceContainer.copy(alpha = 0.52f),
+            borderColor = statusColors.service.copy(alpha = 0.38f),
+            iconTint = statusColors.service,
+            iconVector = Icons.Filled.CheckCircle
+        )
+        is HomeStatusBanner.SolarUpdated -> HomeBannerVisualStyle(
+            bgColor = statusColors.serviceContainer.copy(alpha = 0.52f),
+            borderColor = statusColors.service.copy(alpha = 0.38f),
+            iconTint = statusColors.service,
+            iconVector = Icons.Filled.WbTwilight
+        )
+        is HomeStatusBanner.AppUpdateAvailable -> HomeBannerVisualStyle(
+            bgColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.48f),
+            borderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.32f),
+            iconTint = MaterialTheme.colorScheme.primary,
+            iconVector = Icons.Filled.SystemUpdate
+        )
+    }
+    val actionLabel = when (banner) {
+        is HomeStatusBanner.ConfigUpdated -> "Ver cambios"
+        is HomeStatusBanner.AppUpdateAvailable -> "Ver"
+        is HomeStatusBanner.Offline,
+        is HomeStatusBanner.SolarUpdated -> null
+    }
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = visual.bgColor,
+        border = BorderStroke(0.9.dp, visual.borderColor),
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .testTag("home_status_banner")
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, top = 2.dp, end = 2.dp, bottom = 2.dp)
+        ) {
+            Icon(
+                imageVector = visual.iconVector,
+                contentDescription = null,
+                tint = visual.iconTint,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = banner.message,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("home_status_banner_text")
+            )
+            if (actionLabel != null) {
+                TextButton(
+                    onClick = onAction,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("home_status_banner_action")
+                ) {
+                    Text(
+                        text = actionLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("home_status_banner_close")
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = "Cerrar aviso",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
     }
 }
 

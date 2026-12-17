@@ -41,7 +41,12 @@ data class ParsedSolarTimes(
 )
 
 sealed interface SolarSyncOutcome {
-    data class SyncedFromNetwork(val dateStr: String, val sunriseMinutes: Int, val sunsetMinutes: Int) : SolarSyncOutcome
+    data class SyncedFromNetwork(
+        val dateStr: String,
+        val sunriseMinutes: Int,
+        val sunsetMinutes: Int,
+        val timesChanged: Boolean = true
+    ) : SolarSyncOutcome
     data class UsedTodayCache(val dateStr: String, val sunriseMinutes: Int, val sunsetMinutes: Int) : SolarSyncOutcome
     data class SkippedManualMode(val sunriseMinutes: Int, val sunsetMinutes: Int) : SolarSyncOutcome
     data class OfflineFallback(val reason: String, val sunriseMinutes: Int, val sunsetMinutes: Int, val usedStaleCache: Boolean) : SolarSyncOutcome
@@ -105,6 +110,7 @@ class SunriseSunsetService(
                     statusMessage = "Sincronizado Nueva Gerona ($todayStr · caché local)"
                 )
             }
+            prefsRepo.clearSourcePendingRetry(UserPreferencesRepository.RETRY_SOURCE_SOLAR)
             return@withContext SolarSyncOutcome.UsedTodayCache(
                 dateStr = todayStr,
                 sunriseMinutes = prefs.solarCachedSunriseMinutes,
@@ -127,6 +133,10 @@ class SunriseSunsetService(
                 targetZoneId = zoneId
             ) ?: throw IllegalStateException("Respuesta solar inválida")
 
+            val timesChanged = prefs.sunriseMinutes != parsed.sunriseMinutes ||
+                prefs.sunsetMinutes != parsed.sunsetMinutes ||
+                prefs.solarCachedDate.isBlank()
+
             prefsRepo.saveSolarSyncSuccess(
                 dateStr = parsed.dateStr,
                 lat = DEFAULT_LAT,
@@ -139,11 +149,13 @@ class SunriseSunsetService(
                 enableAutoMode = prefs.autoSolarSyncEnabled,
                 statusMessage = "Sincronizado Nueva Gerona (${parsed.dateStr})"
             )
+            prefsRepo.clearSourcePendingRetry(UserPreferencesRepository.RETRY_SOURCE_SOLAR)
 
             SolarSyncOutcome.SyncedFromNetwork(
                 dateStr = parsed.dateStr,
                 sunriseMinutes = parsed.sunriseMinutes,
-                sunsetMinutes = parsed.sunsetMinutes
+                sunsetMinutes = parsed.sunsetMinutes,
+                timesChanged = timesChanged
             )
         } catch (e: Exception) {
             val hasStaleCache = prefs.solarCachedRawJson.isNotBlank() && prefs.solarCachedDate.isNotBlank()
@@ -165,6 +177,9 @@ class SunriseSunsetService(
             }
 
             prefsRepo.recordSolarStatusSilently(reason)
+            if (prefs.autoSolarSyncEnabled) {
+                prefsRepo.markSourcePendingRetry(UserPreferencesRepository.RETRY_SOURCE_SOLAR)
+            }
 
             SolarSyncOutcome.OfflineFallback(
                 reason = reason,

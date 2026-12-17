@@ -102,9 +102,10 @@ class SolarAndWidgetUiTest {
     }
 
     @Test
-    fun `preferences default to app-open sync, auto bottom bar, and normalize legacy intervals`() {
+    fun `preferences default to 6h sync, 10s banner auto-dismiss, auto bottom bar, and normalize intervals`() {
         val defaults = UserPreferences()
-        assertEquals(0, defaults.syncIntervalHours)
+        assertEquals(6, defaults.syncIntervalHours)
+        assertEquals(10, defaults.homeBannerAutoDismissSeconds)
         assertEquals(12, defaults.updateCheckIntervalHours)
         assertEquals(4, defaults.timelineHourStepHours)
         assertEquals(BottomBarBehavior.AUTO, defaults.bottomBarBehavior)
@@ -113,17 +114,24 @@ class SolarAndWidgetUiTest {
         assertTrue(defaults.autoSyncEnabled)
         assertEquals(HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL, defaults.syncUrl)
 
-        assertEquals(0, UserPreferencesRepository.normalizeSyncInterval(6))
-        assertEquals(0, UserPreferencesRepository.normalizeSyncInterval(12))
         assertEquals(0, UserPreferencesRepository.normalizeSyncInterval(0))
         assertEquals(1, UserPreferencesRepository.normalizeSyncInterval(1))
+        assertEquals(3, UserPreferencesRepository.normalizeSyncInterval(3))
+        assertEquals(6, UserPreferencesRepository.normalizeSyncInterval(6))
+        assertEquals(12, UserPreferencesRepository.normalizeSyncInterval(12))
         assertEquals(24, UserPreferencesRepository.normalizeSyncInterval(24))
+        assertEquals(6, UserPreferencesRepository.normalizeSyncInterval(99))
 
         assertEquals(0, UserPreferencesRepository.normalizeUpdateCheckInterval(0))
+        assertEquals(6, UserPreferencesRepository.normalizeUpdateCheckInterval(6))
         assertEquals(12, UserPreferencesRepository.normalizeUpdateCheckInterval(12))
         assertEquals(24, UserPreferencesRepository.normalizeUpdateCheckInterval(24))
         assertEquals(48, UserPreferencesRepository.normalizeUpdateCheckInterval(48))
         assertEquals(12, UserPreferencesRepository.normalizeUpdateCheckInterval(99))
+
+        assertEquals(5, UserPreferencesRepository.normalizeBannerAutoDismissSeconds(5))
+        assertEquals(0, UserPreferencesRepository.normalizeBannerAutoDismissSeconds(0))
+        assertEquals(10, UserPreferencesRepository.normalizeBannerAutoDismissSeconds(99))
 
         assertEquals(2, UserPreferencesRepository.normalizeTimelineHourStep(2))
         assertEquals(3, UserPreferencesRepository.normalizeTimelineHourStep(3))

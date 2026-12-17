@@ -27,8 +27,13 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 - ...
 -->
 
-### Preparado para próximas versiones
-- Plantilla de notas limpia compatible con GitHub Releases y el lector dinámico dentro de la app.
+### Agregado
+- **Banner único de estado en Inicio (`HomeViewModel`, `HomeScreen`)**: barra compacta de una sola línea sin detalles técnicos con prioridad `Error > Éxito > Info`, ícono y color semánticos, anuncio accesible `LiveRegionMode.Polite`, botón manual `[✕]` y autocierre configurable en Ajustes (**Nunca**, **5 s**, **10 s**, **30 s**, **1 min**; `10 s` por defecto para todos los banners).
+- **Resumen semántico de cambios de circuitos (`ConfigDiffAnalyzer`, `ConfigChangeSummarySheet`)**: compara automáticamente la configuración anterior frente a la nueva destacando *Mi vivienda* y favoritos, mostrando rangos legibles de apagón (`antes → después`), renombrados, altas y bajas; persistente para abrirlo desde `[Ver cambios]` en Inicio, desde Ajustes o al tocar la notificación del sistema (`EXTRA_OPEN_CONFIG_CHANGES`), y con supresión total cuando una actualización solo cambia versión o metadatos sin diferencias materiales.
+- **Sincronización en segundo plano y reintento al reconectar (`SolarSyncWorker`, `AppUpdateWorker`, `SyncReconnectScheduler`, `SyncRetryWorker`)**: tareas periódicas independientes en `WorkManager` (`NetworkType.CONNECTED`) para horarios solares cada 24 h y comprobación de versiones (`Solo al abrir`, `6 h`, `12 h`, `24 h`, `48 h`), más reintento automático mediante `OneTimeWorkRequest` y observador de red en primer plano cuando una fuente falló sin conexión.
+
+### Cambiado
+- **Sincronización automática al abrir la app (`StartupRefreshCoordinator`, `UserPreferencesRepository`)**: todas las fuentes activadas (circuitos JSON, horarios solares diarios si falta caché del día y actualizaciones de la app) se comprueban al iniciar la aplicación; migración única (`PREFS_MIGRATION_VERSION = 2`) de `syncIntervalHours = 0` heredado hacia `6 h` manteniendo disponible la opción explícita **Solo al abrir**, ampliación de intervalos de circuitos (**Solo al abrir**, `1 h`, `3 h`, `6 h`, `12 h`, `24 h`), descarte persistente por versión en banner de actualización (`lastDismissedUpdateTag`) y estado discreto por fuente en Ajustes.
 
 ---
 

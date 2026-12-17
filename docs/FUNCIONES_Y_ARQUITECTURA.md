@@ -19,12 +19,12 @@ app/src/main/java/com/example/
 │   ├── preferences/   # DataStore Preferences (apariencia, Modo Lite, zona, inicio de semana, ciclo solar, sync HTTPS, actualizaciones, widgets)
 │   └── repository/    # LuzIslaRepository (transacciones atómicas, fusión segura, respaldos y ciclos por membresía)
 ├── transfer/          # ConfigCodec (JSON + firma SHA-256) y CrockfordBase32 (códigos LUZ1-)
-├── sync/              # HttpsSyncManager, StartupRefreshCoordinator, ForecastSyncWorker, SunriseSunsetService, AppUpdateService, ChangelogSyncService
-├── notifications/     # ScheduleNotificationManager (alertas de horario y avisos de nueva versión) y BroadcastReceivers
+├── sync/              # HttpsSyncManager, ConfigDiffAnalyzer, StartupRefreshCoordinator, ForecastSyncWorker, SolarSyncWorker, AppUpdateWorker, SyncReconnectScheduler, SunriseSunsetService, AppUpdateService, ChangelogSyncService
+├── notifications/     # ScheduleNotificationManager (alertas de horario y avisos deduplicados de versión/cambios) y BroadcastReceivers
 ├── widget/            # PrimaryFavoriteWidgetProvider, ConfigurableCircuitWidgetProvider, FavoritesSummaryWidgetProvider, FavoritesWidgetRenderer, LauncherIconManager
 └── ui/
     ├── theme/         # Tema Material 3 Expressive, LuzIslaMotion, LocalLiteMode, fuentes locales (Space Grotesk, Plus Jakarta Sans, JetBrains Mono) y tokens
-    ├── components/    # ExpressiveDialogs, ExpressiveMenuTokens, ExpressiveSnackbarHost, Timeline24hBar, Continuous3DTickerTimeline, DayNightBackdrop, IslaEmblemBadge
+    ├── components/    # ExpressiveDialogs, ExpressiveMenuTokens, ExpressiveSnackbarHost, ConfigChangeSummarySheet, Timeline24hBar, Continuous3DTickerTimeline, DayNightBackdrop, IslaEmblemBadge
     └── screens/       # Onboarding, Home, Calendar, Circuits y Settings (hub + subpantallas)
 ```
 
@@ -186,14 +186,18 @@ La carpeta pública [`ConfCircuitos/`](../ConfCircuitos/) contiene la configurac
 
 ## 5. Integraciones externas independientes (solo HTTPS de lectura)
 
-`StartupRefreshCoordinator` coordina al arranque cada fuente de manera independiente respetando su propio interruptor, frecuencia de comprobación y caché local:
+### Resumen de cambios, banner en Inicio y política de sincronización
+- `StartupRefreshCoordinator` comprueba automáticamente al abrir la app toda fuente habilitada (`autoSyncEnabled`, `autoSolarSyncEnabled` si falta la caché del día, `notifyAppUpdates` y `CHANGELOG_LITE.md`), omitiendo por completo cualquier fuente desactivada.
+- `ConfigDiffAnalyzer` compara los horarios efectivos antes y después de sincronizar por URL y genera un `ConfigChangeSummary` serializable en DataStore; si una nueva versión solo cambia metadatos sin impacto material (`hasMaterialChanges == false`), suprime por completo el banner y la notificación del sistema.
+- `SyncReconnectScheduler` programa `SyncRetryWorker` (`OneTimeWorkRequest` con `NetworkType.CONNECTED`) y un `ConnectivityManager.NetworkCallback` mientras la app está en primer plano para reintentar automáticamente las fuentes marcadas en `pendingRetrySources`.
+- `HomeViewModel` resuelve un único banner visible con cola de prioridad (`Error > Éxito > Info`) y temporizador de autocierre configurable (`homeBannerAutoDismissSeconds`: `0`, `5`, `10`, `30`, `60`, con `10 s` por defecto).
 
 | Servicio | Política y frecuencia | Comportamiento offline |
 | :--- | :--- | :--- |
-| **GitHub Raw (`ConfCircuitos/luz_isla_config.json`)** | `Al abrir la app` (arranque) o periódico por `WorkManager` (`Cada 1 h` / `Cada 24 h`). | Conserva programación local sin sobrescribir nada y muestra aviso compacto en Inicio si falla. |
+| **GitHub Raw (`ConfCircuitos/luz_isla_config.json`)** | Comprobación al abrir la app si está activa + `ForecastSyncWorker` configurable (`Solo al abrir`, `1 h`, `3 h`, `6 h` [defecto tras migración v2], `12 h`, `24 h`). | Conserva programación local, registra fallo técnico en Ajustes, muestra banner simple `"Sin conexión · datos locales"` y agenda reintento al reconectar. |
 | **GitHub Raw (`CHANGELOG_LITE.md`)** | Caché local aislada en DataStore válida por `6 h` + refresco manual desde *Acerca de Luz Isla* (`scripts/generate_changelog_lite.py` lo sincroniza desde `CHANGELOG.md`). | Muestra la última copia cacheada (*GitHub • Sincronizado*) o el historial resumido incluido en `AppChangelogCatalog` (*Incluido en la app*). |
-| **GitHub Releases API** (`willljp93/Luz-Isla`) | Frecuencia propia (`12 h`, `24 h`, `48 h` o `Solo manual`) + interruptor `notifyAppUpdates` para alertas y enlaces a canales oficiales (**GitHub**, **Apklis**, **Telegram** y **WhatsApp**). | Devuelve el último estado cacheado sin bloquear la app. |
-| **SunriseSunset.io** | Caché diaria para Nueva Gerona (`21.8867, -82.8056`) si `autoSolarSyncEnabled = true`. | Usa la caché más reciente o los valores locales configurados (`06:30`–`18:30` por defecto). |
+| **GitHub Releases API** (`willljp93/Luz-Isla`) | Comprobación al abrir la app si `notifyAppUpdates` está activo + `AppUpdateWorker` (`Solo al abrir`, `6 h`, `12 h`, `24 h`, `48 h`). Banner informativo descartable por versión (`lastDismissedUpdateTag`). | Devuelve el último estado cacheado y agenda reintento al recuperar conectividad sin bloquear la app. |
+| **SunriseSunset.io** | Al abrir la app si falta la caché diaria de Nueva Gerona (`21.8867, -82.8056`) + `SolarSyncWorker` cada `24 h`. Emite banner de éxito en Inicio solo si cambian las horas calculadas (sin notificación del sistema). | Usa la caché más reciente o los valores locales configurados (`06:30`–`18:30` por defecto) y agenda reintento al reconectar. |
 
 ---
 

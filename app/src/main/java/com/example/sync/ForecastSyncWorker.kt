@@ -22,20 +22,24 @@ class ForecastSyncWorker(
     override suspend fun doWork(): Result {
         val db = AppDatabase.getInstance(applicationContext)
         val prefsRepo = UserPreferencesRepository(applicationContext)
+        prefsRepo.ensureMigrated()
         val repository = LuzIslaRepository(db, prefsRepo)
         val prefs = prefsRepo.getSnapshot()
 
         if (!prefs.autoSyncEnabled || prefs.syncUrl.isBlank()) {
+            prefsRepo.clearSourcePendingRetry(UserPreferencesRepository.RETRY_SOURCE_CONFIG)
             return Result.success()
         }
 
         val syncManager = HttpsSyncManager(repository, prefsRepo, appContext = applicationContext)
         return when (val outcome = syncManager.syncFromUrl(prefs.syncUrl, forceApply = false)) {
             is SyncOutcome.Updated -> {
-                if (prefs.notifyNewForecast) {
-                    ScheduleNotificationManager.showNewForecastNotification(
+                val summary = outcome.changeSummary
+                if (summary != null && summary.hasMaterialChanges) {
+                    ScheduleNotificationManager.notifyNewForecastIfNeeded(
                         context = applicationContext,
-                        version = outcome.version,
+                        prefsRepo = prefsRepo,
+                        summary = summary,
                         circuitCount = outcome.circuitCount
                     )
                 }
@@ -56,11 +60,12 @@ class ForecastSyncWorker(
     }
 
     companion object {
-        private const val WORK_NAME = "luz_isla_periodic_forecast_sync"
+        internal const val WORK_NAME = "luz_isla_periodic_forecast_sync"
 
         fun schedule(context: Context, enabled: Boolean, intervalHours: Int) {
             val wm = runCatching { WorkManager.getInstance(context) }.getOrNull() ?: return
-            if (!enabled || intervalHours <= 0) {
+            val normalized = UserPreferencesRepository.normalizeSyncInterval(intervalHours)
+            if (!enabled || normalized <= 0) {
                 wm.cancelUniqueWork(WORK_NAME)
                 return
             }
@@ -68,7 +73,7 @@ class ForecastSyncWorker(
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build()
             val request = PeriodicWorkRequestBuilder<ForecastSyncWorker>(
-                intervalHours.coerceIn(1, 24).toLong(),
+                normalized.toLong(),
                 TimeUnit.HOURS
             )
                 .setConstraints(constraints)

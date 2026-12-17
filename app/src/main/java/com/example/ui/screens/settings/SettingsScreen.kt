@@ -44,6 +44,7 @@ import com.example.domain.engine.ScheduleEngine
 import com.example.sync.HttpsSyncManager
 import com.example.sync.SunriseSunsetService
 import com.example.ui.components.AdaptiveScreenHeader
+import com.example.ui.components.ConfigChangeSummarySheet
 import com.example.ui.components.ExpressiveSnackbarHost
 import com.example.ui.components.TimezonePickerDialog
 import com.example.ui.theme.LocalBottomOverlayPadding
@@ -56,6 +57,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     initialDestination: SettingsDestination? = null,
     onConsumeInitialDestination: () -> Unit = {},
+    onOpenConfigChangeSummary: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -312,6 +314,13 @@ fun SettingsScreen(
                                         onSyncSolarNow = viewModel::syncSolarTimesNow,
                                         onOpenSolarAttribution = {
                                             runCatching { uriHandler.openUri(SunriseSunsetService.ATTRIBUTION_URL) }
+                                        },
+                                        onOpenLastConfigChanges = {
+                                            if (onOpenConfigChangeSummary != null) {
+                                                onOpenConfigChangeSummary()
+                                            } else {
+                                                viewModel.openConfigChangeSummary()
+                                            }
                                         }
                                     )
                                 }
@@ -338,7 +347,8 @@ fun SettingsScreen(
                                         context = context,
                                         notifPermLauncher = notifPermLauncher,
                                         onUpdateNotificationPrefs = viewModel::updateNotificationPrefs,
-                                        onSetNotifyAppUpdates = viewModel::setNotifyAppUpdates
+                                        onSetNotifyAppUpdates = viewModel::setNotifyAppUpdates,
+                                        onSetBannerAutoDismissSeconds = viewModel::setHomeBannerAutoDismissSeconds
                                     )
                                 }
 
@@ -451,5 +461,16 @@ fun SettingsScreen(
             onOpenWeb = viewModel::openExternalUrl,
             onDismiss = viewModel::dismissPendingUpdateDialog
         )
+    }
+
+    if (onOpenConfigChangeSummary == null && state.isConfigChangeSummaryOpen) {
+        state.latestConfigChangeSummary?.let { summary ->
+            ConfigChangeSummarySheet(
+                summary = summary,
+                use24h = p.use24HourFormat,
+                zoneId = activeZone,
+                onDismiss = viewModel::closeConfigChangeSummary
+            )
+        }
     }
 }

@@ -158,12 +158,14 @@ class MainActivity : ComponentActivity() {
 
     private val deepLinkCircuitCode = androidx.compose.runtime.mutableStateOf<String?>(null)
     private val deepLinkOpenUpdates = androidx.compose.runtime.mutableStateOf(false)
+    private val deepLinkOpenConfigChanges = androidx.compose.runtime.mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         deepLinkCircuitCode.value = intent?.getStringExtra(ScheduleNotificationManager.EXTRA_CIRCUIT_CODE)
         deepLinkOpenUpdates.value = intent?.getBooleanExtra(ScheduleNotificationManager.EXTRA_OPEN_UPDATES, false) == true
+        deepLinkOpenConfigChanges.value = intent?.getBooleanExtra(ScheduleNotificationManager.EXTRA_OPEN_CONFIG_CHANGES, false) == true
 
         val database = AppDatabase.getInstance(applicationContext)
         val prefsRepo = UserPreferencesRepository(applicationContext)
@@ -277,7 +279,9 @@ class MainActivity : ComponentActivity() {
                                 initialCircuitCode = deepLinkCircuitCode.value,
                                 onConsumeDeepLink = { deepLinkCircuitCode.value = null },
                                 openUpdatesFromDeepLink = deepLinkOpenUpdates.value,
-                                onConsumeOpenUpdatesDeepLink = { deepLinkOpenUpdates.value = false }
+                                onConsumeOpenUpdatesDeepLink = { deepLinkOpenUpdates.value = false },
+                                openConfigChangesFromDeepLink = deepLinkOpenConfigChanges.value,
+                                onConsumeOpenConfigChangesDeepLink = { deepLinkOpenConfigChanges.value = false }
                             )
                         }
                     }
@@ -301,6 +305,9 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(ScheduleNotificationManager.EXTRA_OPEN_UPDATES, false)) {
             deepLinkOpenUpdates.value = true
         }
+        if (intent.getBooleanExtra(ScheduleNotificationManager.EXTRA_OPEN_CONFIG_CHANGES, false)) {
+            deepLinkOpenConfigChanges.value = true
+        }
     }
 }
 
@@ -314,7 +321,9 @@ private fun LuzIslaApp(
     initialCircuitCode: String?,
     onConsumeDeepLink: () -> Unit,
     openUpdatesFromDeepLink: Boolean,
-    onConsumeOpenUpdatesDeepLink: () -> Unit
+    onConsumeOpenUpdatesDeepLink: () -> Unit,
+    openConfigChangesFromDeepLink: Boolean = false,
+    onConsumeOpenConfigChangesDeepLink: () -> Unit = {}
 ) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -336,6 +345,7 @@ private fun LuzIslaApp(
     val settingsViewModel: SettingsViewModel = viewModel(
         factory = SettingsViewModel.Factory(appContext, repository, prefsRepo)
     )
+    val homeUiState by homeViewModel.uiState.collectAsStateWithLifecycle()
 
     var pendingSettingsDestination by rememberSaveable { mutableStateOf<SettingsDestination?>(null) }
 
@@ -357,6 +367,13 @@ private fun LuzIslaApp(
                 restoreState = true
             }
             onConsumeOpenUpdatesDeepLink()
+        }
+    }
+
+    LaunchedEffect(openConfigChangesFromDeepLink) {
+        if (openConfigChangesFromDeepLink) {
+            homeViewModel.openConfigChangeSummary()
+            onConsumeOpenConfigChangesDeepLink()
         }
     }
 
@@ -572,6 +589,9 @@ private fun LuzIslaApp(
                                 onOpenAppUpdates = {
                                     pendingSettingsDestination = SettingsDestination.UPDATES
                                     navigateToTab(SettingsRoute)
+                                },
+                                onOpenConfigChangeSummary = {
+                                    homeViewModel.openConfigChangeSummary()
                                 }
                             )
                         }
@@ -585,7 +605,10 @@ private fun LuzIslaApp(
                             SettingsScreen(
                                 viewModel = settingsViewModel,
                                 initialDestination = pendingSettingsDestination,
-                                onConsumeInitialDestination = { pendingSettingsDestination = null }
+                                onConsumeInitialDestination = { pendingSettingsDestination = null },
+                                onOpenConfigChangeSummary = {
+                                    homeViewModel.openConfigChangeSummary()
+                                }
                             )
                         }
                     }
@@ -738,6 +761,17 @@ private fun LuzIslaApp(
                     }
                 }
             }
+        }
+    }
+
+    if (homeUiState.isConfigChangeSummaryOpen) {
+        homeUiState.latestConfigChangeSummary?.let { summary ->
+            com.example.ui.components.ConfigChangeSummarySheet(
+                summary = summary,
+                use24h = homeUiState.use24h,
+                zoneId = homeUiState.zoneId,
+                onDismiss = homeViewModel::closeConfigChangeSummary
+            )
         }
     }
 }

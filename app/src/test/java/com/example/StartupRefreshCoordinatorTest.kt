@@ -69,7 +69,7 @@ class StartupRefreshCoordinatorTest {
     }
 
     @Test
-    fun `startup coordinator evaluates json, solar, and github update policies independently`() = runTest {
+    fun `startup coordinator checks enabled json, solar, and github updates on app open and skips disabled sources`() = runTest {
         val havana = ZoneId.of("America/Havana")
         val day = LocalDate.of(2026, 11, 30)
         val t0 = 1_700_000_000_000L
@@ -120,10 +120,11 @@ class StartupRefreshCoordinatorTest {
             }
         }
 
-        // Case 1: JSON interval = 24h (managed by WorkManager, skipped at startup),
-        // Solar auto = true, Updates = 0 (manual only) -> only Solar hits network
-        prefsRepo.setSyncConfig("https://example.com/config.json", autoSync = true, intervalHours = 24)
+        // Case 1: All three sources enabled -> JSON sync runs even when interval = 24h,
+        // Solar fetches because today's cache is missing, Updates fetches even when interval = 0 (Solo al abrir)
+        prefsRepo.setSyncConfig("https://127.0.0.1:1/unreachable-config.json", autoSync = true, intervalHours = 24)
         prefsRepo.setAutoSolarSyncEnabled(true)
+        prefsRepo.setNotifyAppUpdates(true)
         prefsRepo.setUpdateCheckIntervalHours(0)
 
         val coordinator = StartupRefreshCoordinator(
@@ -136,28 +137,30 @@ class StartupRefreshCoordinatorTest {
         )
 
         val report1 = coordinator.refreshOnStartup(zoneId = havana, today = day, nowMillis = t0)
-        assertTrue(report1.jsonSkipped)
-        assertNull(report1.jsonOutcome)
+        assertEquals(false, report1.jsonSkipped)
+        assertTrue(report1.jsonOutcome != null)
         assertTrue(report1.solarOutcome is SolarSyncOutcome.SyncedFromNetwork)
-        assertTrue(report1.updateResult is UpdateCheckResult.SkippedManualOnly)
+        assertTrue(report1.updateResult is UpdateCheckResult.UpToDate || report1.updateResult is UpdateCheckResult.UpdateAvailable)
         assertEquals(1, solarCalls)
-        assertEquals(0, releaseCalls)
+        assertEquals(1, releaseCalls)
 
-        // Case 2: Second launch same day with updates switched to 12h -> Solar uses cache, Updates fetches
+        // Case 2: Second launch same day -> Solar uses today's cache, Updates still checks because enabled on open
         prefsRepo.setUpdateCheckIntervalHours(12)
         val report2 = coordinator.refreshOnStartup(zoneId = havana, today = day, nowMillis = t0)
         assertTrue(report2.solarOutcome is SolarSyncOutcome.UsedTodayCache)
         assertEquals(1, solarCalls)
-        assertEquals(1, releaseCalls)
+        assertEquals(2, releaseCalls)
 
-        // Case 3: Manual solar mode skips solar network fetch; JSON autoSync=false skips JSON even with interval=0
+        // Case 3: Disabled sources (autoSync=false, autoSolarSync=false, notifyAppUpdates=false) skip network completely
         prefsRepo.setSyncConfig("https://example.com/config.json", autoSync = false, intervalHours = 0)
         prefsRepo.setAutoSolarSyncEnabled(false)
+        prefsRepo.setNotifyAppUpdates(false)
         val report3 = coordinator.refreshOnStartup(zoneId = havana, today = day.plusDays(1), nowMillis = t0 + 3600_000L)
         assertTrue(report3.jsonSkipped)
         assertTrue(report3.solarOutcome is SolarSyncOutcome.SkippedManualMode)
+        assertTrue(report3.updateResult is UpdateCheckResult.SkippedManualOnly)
         assertEquals(1, solarCalls)
-        assertEquals(1, releaseCalls) // Within 12h cooldown
+        assertEquals(2, releaseCalls)
     }
 
     @Test

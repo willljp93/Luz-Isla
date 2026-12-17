@@ -135,7 +135,8 @@ fun LazyListScope.dataSyncDetailItems(
     onSetAutoSolarSync: (Boolean) -> Unit,
     onOpenDayNightDialog: () -> Unit,
     onSyncSolarNow: () -> Unit,
-    onOpenSolarAttribution: () -> Unit
+    onOpenSolarAttribution: () -> Unit,
+    onOpenLastConfigChanges: () -> Unit = {}
 ) {
     val p = state.prefs
     val isDefaultPersisted = HttpsSyncManager.normalizeSyncUrl(p.syncUrl)
@@ -378,9 +379,12 @@ fun LazyListScope.dataSyncDetailItems(
                     modifier = Modifier.padding(16.dp)
                 ) {
                     val intervalOptions = listOf(
-                        Triple(0, "Al abrir la app", Icons.Filled.Sync),
-                        Triple(1, "Cada 1h", Icons.Filled.Schedule),
-                        Triple(24, "Cada 24h", Icons.Filled.Update)
+                        Triple(0, "Solo al abrir", Icons.Filled.Sync),
+                        Triple(1, "Cada 1 h", Icons.Filled.Schedule),
+                        Triple(3, "Cada 3 h", Icons.Filled.Schedule),
+                        Triple(6, "Cada 6 h", Icons.Filled.Schedule),
+                        Triple(12, "Cada 12 h", Icons.Filled.Schedule),
+                        Triple(24, "Cada 24 h", Icons.Filled.Update)
                     )
                     val selectedOption = intervalOptions.firstOrNull { it.first == syncIntervalHours } ?: intervalOptions.first()
                     var intervalExpanded by remember { mutableStateOf(false) }
@@ -464,21 +468,30 @@ fun LazyListScope.dataSyncDetailItems(
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        val lastSyncStr = if (p.lastSyncEpochMillis > 0L) {
+                        val lastSyncRel = formatRelativeSyncTime(
+                            epochMillis = p.lastSyncEpochMillis,
+                            use24h = p.use24HourFormat,
+                            zoneId = activeZone,
+                            neverLabel = "nunca sincronizado"
+                        )
+                        Text(
+                            text = "Última sincronización: $lastSyncRel · Versión ${p.activeConfigVersionName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (p.lastSyncEpochMillis > 0L && p.lastRemoteConfigVersion > 0) {
                             val remoteVerLabel = AppVersionConfig.formatConfigVersionDisplay(
                                 numericVersion = p.lastRemoteConfigVersion,
                                 versionName = p.lastRemoteConfigVersionName,
                                 fallbackTimestampMillis = p.lastSyncEpochMillis
                             )
-                            "Última descarga: ${ScheduleEngine.formatDateTimeReadable(p.lastSyncEpochMillis, p.use24HourFormat, activeZone)} • v$remoteVerLabel"
-                        } else {
-                            "Sin descargas HTTPS recientes"
+                            Text(
+                                text = "Última descarga HTTPS: ${ScheduleEngine.formatDateTimeReadable(p.lastSyncEpochMillis, p.use24HourFormat, activeZone)} · v$remoteVerLabel",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                        Text(
-                            text = lastSyncStr,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                         Text(
                             text = if (isDefaultPersisted) {
                                 "Fuente activa: Dirección predeterminada"
@@ -490,16 +503,29 @@ fun LazyListScope.dataSyncDetailItems(
                             fontWeight = FontWeight.Medium
                         )
                         Text(
-                            text = "Versión aplicada: v${p.activeConfigVersionName}",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
                             text = p.lastSyncStatus,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+
+                    if (state.latestConfigChangeSummary != null) {
+                        OutlinedButton(
+                            onClick = onOpenLastConfigChanges,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("sync_view_last_changes_button")
+                        ) {
+                            Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Ver último resumen de cambios",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
 
                     if (showCustomEditor) {
@@ -566,7 +592,7 @@ fun LazyListScope.dataSyncDetailItems(
                 PreferenceSwitchRow(
                     title = "Actualizar horarios solares automáticamente",
                     subtitle = if (p.autoSolarSyncEnabled) {
-                        "Consulta una vez al día los datos de Nueva Gerona y los guarda en caché"
+                        "Comprueba al abrir si falta hoy y cada 24 h en segundo plano"
                     } else {
                         "Modo manual activo: conserva tus horarios configurados"
                     },
@@ -638,31 +664,26 @@ fun LazyListScope.dataSyncDetailItems(
                     )
 
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        val solarRel = formatRelativeSyncTime(
+                            epochMillis = p.solarLastSyncEpochMillis,
+                            use24h = p.use24HourFormat,
+                            zoneId = activeZone,
+                            neverLabel = "nunca sincronizado"
+                        )
+                        val solarDayInfo = if (p.solarCachedDate.isNotBlank()) {
+                            "Caché ${p.solarCachedDate}"
+                        } else {
+                            "Valores locales"
+                        }
                         Text(
-                            text = if (p.solarCachedDate.isNotBlank()) {
-                                "Fecha en caché: ${p.solarCachedDate}"
-                            } else {
-                                "Caché diario: valores locales predeterminados"
-                            },
+                            text = "Última sincronización: $solarRel · $solarDayInfo",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        if (p.solarLastSyncEpochMillis > 0L) {
-                            Text(
-                                text = "Última sincronización: ${ScheduleEngine.formatDateTimeReadable(p.solarLastSyncEpochMillis, p.use24HourFormat, activeZone)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                         Text(
                             text = p.solarLastStatus,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "Los horarios solares se descargan como máximo una vez al día para tu zona horaria y se reutilizan desde caché sin consultas repetidas.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
                         )
                     }
 
@@ -843,7 +864,8 @@ fun LazyListScope.notificationsDetailItems(
     context: Context,
     notifPermLauncher: ManagedActivityResultLauncher<String, Boolean>,
     onUpdateNotificationPrefs: (Boolean, Boolean, Boolean, Boolean, Int, Boolean) -> Unit,
-    onSetNotifyAppUpdates: (Boolean) -> Unit
+    onSetNotifyAppUpdates: (Boolean) -> Unit,
+    onSetBannerAutoDismissSeconds: (Int) -> Unit = {}
 ) {
     val p = state.prefs
 
@@ -934,6 +956,110 @@ fun LazyListScope.notificationsDetailItems(
                     },
                     modifier = Modifier.testTag("settings_notify_app_updates_switch")
                 )
+            }
+        }
+    }
+
+    item(key = "notifications_home_banner_group") {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PreferenceSectionHeader("Banner de estado en Inicio")
+            PreferenceGroupCard {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(16.dp)
+                ) {
+                    val autoDismissOptions = listOf(
+                        0 to "Nunca (solo cierre manual)",
+                        5 to "5 segundos",
+                        10 to "10 segundos",
+                        30 to "30 segundos",
+                        60 to "1 minuto"
+                    )
+                    val selectedDismissLabel = autoDismissOptions
+                        .firstOrNull { it.first == p.homeBannerAutoDismissSeconds }?.second
+                        ?: "${p.homeBannerAutoDismissSeconds} segundos"
+                    var dismissExpanded by remember { mutableStateOf(false) }
+
+                    ExposedDropdownMenuBox(
+                        expanded = dismissExpanded,
+                        onExpandedChange = { dismissExpanded = !dismissExpanded },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = selectedDismissLabel,
+                            onValueChange = {},
+                            readOnly = true,
+                            singleLine = true,
+                            shape = ExpressiveMenuTokens.AnchorShape,
+                            label = { Text("Autocierre del banner") },
+                            leadingIcon = {
+                                Icon(Icons.Filled.Timer, contentDescription = null, modifier = Modifier.size(18.dp))
+                            },
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = dismissExpanded)
+                            },
+                            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                            modifier = Modifier
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                .fillMaxWidth()
+                                .testTag("settings_banner_autodismiss_dropdown")
+                        )
+                        ExposedDropdownMenu(
+                            expanded = dismissExpanded,
+                            onDismissRequest = { dismissExpanded = false },
+                            shape = ExpressiveMenuTokens.MenuShape,
+                            containerColor = ExpressiveMenuTokens.containerColor(),
+                            tonalElevation = ExpressiveMenuTokens.TonalElevation,
+                            shadowElevation = ExpressiveMenuTokens.ShadowElevation,
+                            border = ExpressiveMenuTokens.border()
+                        ) {
+                            autoDismissOptions.forEach { (secs, label) ->
+                                val isSelected = secs == p.homeBannerAutoDismissSeconds
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = label,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Filled.Timer,
+                                            contentDescription = null,
+                                            tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    trailingIcon = if (isSelected) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Filled.Check,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                    onClick = {
+                                        onSetBannerAutoDismissSeconds(secs)
+                                        dismissExpanded = false
+                                    },
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("settings_banner_autodismiss_${secs}s")
+                                )
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = "Los avisos en Inicio se ocultan automáticamente pasado este tiempo o al pulsar cerrar.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }
@@ -1197,24 +1323,31 @@ fun LazyListScope.updatesDetailItems(
                             modifier = Modifier.testTag("settings_updates_status_badge")
                         )
 
+                        val lastUpdateCheckRel = formatRelativeSyncTime(
+                            epochMillis = p.lastUpdateCheckEpochMillis,
+                            use24h = p.use24HourFormat,
+                            zoneId = activeZone,
+                            neverLabel = "nunca comprobado"
+                        )
                         Text(
                             text = when {
                                 p.lastUpdateCheckEpochMillis > 0L ->
-                                    "Última comprobación: ${ScheduleEngine.formatDateTimeReadable(p.lastUpdateCheckEpochMillis, p.use24HourFormat, activeZone)}"
+                                    "Última comprobación: $lastUpdateCheckRel"
                                 isOfflineUpdate ->
-                                    "No se pudo conectar con GitHub Releases"
+                                    "Última comprobación: sin conexión con GitHub Releases"
                                 else ->
-                                    "Todavía no se ha comprobado con GitHub Releases"
+                                    "Última comprobación: nunca comprobado"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
                         val updateIntervalOptions = listOf(
+                            Triple(0, "Solo al abrir", Icons.Filled.Tune),
+                            Triple(6, "Cada 6 h", Icons.Filled.Schedule),
                             Triple(12, "Cada 12 h", Icons.Filled.Schedule),
                             Triple(24, "Cada 24 h", Icons.Filled.Update),
-                            Triple(48, "Cada 48 h", Icons.Filled.History),
-                            Triple(0, "Solo manual", Icons.Filled.Tune)
+                            Triple(48, "Cada 48 h", Icons.Filled.History)
                         )
                         val selectedUpdateInterval = updateIntervalOptions.firstOrNull {
                             it.first == p.updateCheckIntervalHours
@@ -1300,9 +1433,9 @@ fun LazyListScope.updatesDetailItems(
                         }
                         Text(
                             text = if (p.updateCheckIntervalHours == 0) {
-                                "Solo buscará nuevas versiones cuando pulses Comprobar ahora."
+                                "Comprueba al abrir la app si las notificaciones de versión están activas, o al pulsar Comprobar ahora."
                             } else {
-                                "Consulta GitHub Releases al abrir la app si ha transcurrido este intervalo."
+                                "Comprueba al abrir la app y cada ${p.updateCheckIntervalHours} h en segundo plano si las notificaciones de versión están activas."
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1766,7 +1899,7 @@ fun LazyListScope.aboutDetailItems(
                             )
                         }
                         val freqLabel = when (p.updateCheckIntervalHours) {
-                            0 -> "Solo manual"
+                            0 -> "Solo al abrir"
                             else -> "Cada ${p.updateCheckIntervalHours} h"
                         }
                         SourceSummaryItem(
@@ -2176,3 +2309,21 @@ private fun SourceSummaryItem(
         }
     }
 }
+
+internal fun formatRelativeSyncTime(
+    epochMillis: Long,
+    use24h: Boolean,
+    zoneId: ZoneId,
+    neverLabel: String,
+    nowMillis: Long = System.currentTimeMillis()
+): String {
+    if (epochMillis <= 0L) return neverLabel
+    val diffMinutes = ((nowMillis - epochMillis).coerceAtLeast(0L)) / 60_000L
+    return when {
+        diffMinutes < 1L -> "hace un momento"
+        diffMinutes < 60L -> "hace $diffMinutes min"
+        diffMinutes < 24L * 60L -> "hace ${diffMinutes / 60L} h"
+        else -> ScheduleEngine.formatDateTimeReadable(epochMillis, use24h, zoneId)
+    }
+}
+

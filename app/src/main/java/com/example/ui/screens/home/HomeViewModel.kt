@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
 import com.example.data.preferences.UserPreferences
 import com.example.data.preferences.UserPreferencesRepository
 import com.example.data.repository.LuzIslaRepository
@@ -12,9 +13,9 @@ import com.example.domain.model.CircuitStatusEvaluation
 import com.example.domain.model.ScheduleSnapshot
 import com.example.domain.model.ScheduledState
 import com.example.domain.model.ThemeMode
-import com.example.BuildConfig
 import com.example.notifications.ScheduleNotificationManager
 import com.example.sync.AppUpdateService
+import com.example.sync.ConfigChangeSummary
 import com.example.sync.ShareHelper
 import com.example.sync.StartupRefreshCoordinator
 import com.example.sync.UpdateCheckResult
@@ -24,7 +25,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -37,6 +40,54 @@ enum class HomeFilter(val label: String) {
     WITH_SERVICE("Con servicio"),
     OUTAGE("Sin servicio"),
     UNKNOWN("Sin info")
+}
+
+enum class HomeBannerType(val priority: Int) {
+    ERROR(3),
+    SUCCESS(2),
+    INFO(1)
+}
+
+sealed interface HomeStatusBanner {
+    val id: String
+    val type: HomeBannerType
+    val message: String
+
+    data class Offline(override val id: String) : HomeStatusBanner {
+        override val type: HomeBannerType = HomeBannerType.ERROR
+        override val message: String = "Sin conexión · datos locales"
+    }
+
+    data class ConfigUpdated(
+        override val id: String,
+        val versionLabel: String
+    ) : HomeStatusBanner {
+        override val type: HomeBannerType = HomeBannerType.SUCCESS
+        override val message: String = if (versionLabel.isNotBlank()) {
+            val formatted = if (versionLabel.startsWith("v", ignoreCase = true)) {
+                versionLabel
+            } else {
+                "v$versionLabel"
+            }
+            "Circuitos actualizados · $formatted"
+        } else {
+            "Circuitos actualizados"
+        }
+    }
+
+    data class SolarUpdated(override val id: String) : HomeStatusBanner {
+        override val type: HomeBannerType = HomeBannerType.SUCCESS
+        override val message: String = "Horarios solares actualizados"
+    }
+
+    data class AppUpdateAvailable(
+        override val id: String,
+        val versionTag: String,
+        val versionLabel: String
+    ) : HomeStatusBanner {
+        override val type: HomeBannerType = HomeBannerType.INFO
+        override val message: String = "Nueva versión disponible: $versionLabel"
+    }
 }
 
 data class HomeUiState(
@@ -68,6 +119,10 @@ data class HomeUiState(
     val syncStatusMessage: String = "",
     val hasSyncError: Boolean = false,
     val availableAppUpdate: UpdateCheckResult.UpdateAvailable? = null,
+    val activeBanner: HomeStatusBanner? = null,
+    val bannerAutoDismissSeconds: Int = UserPreferencesRepository.DEFAULT_BANNER_AUTO_DISMISS_SECONDS,
+    val latestConfigChangeSummary: ConfigChangeSummary? = null,
+    val isConfigChangeSummaryOpen: Boolean = false,
     val selectedDetailCode: String? = null
 ) {
     val selectedEvaluation: CircuitStatusEvaluation?
@@ -87,6 +142,8 @@ class HomeViewModel(
     private val searchQuery = MutableStateFlow("")
     private val selectedFilter = MutableStateFlow(HomeFilter.ALL)
     private val selectedDetailCode = MutableStateFlow<String?>(null)
+    private val autoHiddenBannerIds = MutableStateFlow<Set<String>>(emptySet())
+    private val isConfigChangeSummaryOpen = MutableStateFlow(false)
     private var lastSyncedIconState: Pair<Boolean, ScheduledState?>? = null
 
     private val tickerFlow = flow {
@@ -96,8 +153,22 @@ class HomeViewModel(
         }
     }
 
+    private val bannerStateFlow = combine(
+        prefsRepo.preferencesFlow,
+        autoHiddenBannerIds
+    ) { prefs, hiddenIds ->
+        val pendingUpdate = buildPendingAppUpdate(prefs)
+        val banner = resolveHighestPriorityBanner(
+            prefs = prefs,
+            pendingUpdate = pendingUpdate,
+            hiddenBannerIds = hiddenIds
+        )
+        Triple(banner, prefs.homeBannerAutoDismissSeconds, pendingUpdate)
+    }
+
     init {
         viewModelScope.launch {
+            prefsRepo.ensureMigrated()
             repository.ensureSeeded()
             ScheduleNotificationManager.rescheduleUpcomingNotifications(appContext)
             WidgetUpdateHelper.refreshAllWidgets(appContext)
@@ -108,6 +179,16 @@ class HomeViewModel(
                     .refreshOnStartup(zoneId = zoneId)
             }
         }
+        viewModelScope.launch {
+            bannerStateFlow
+                .distinctUntilChanged { a, b -> a.first?.id == b.first?.id && a.second == b.second }
+                .collectLatest { (banner, timeoutSeconds, _) ->
+                    if (banner != null && timeoutSeconds > 0) {
+                        delay(timeoutSeconds * 1000L)
+                        dismissBannerInternal(banner, isAutoDismiss = true)
+                    }
+                }
+        }
     }
 
     val uiState: StateFlow<HomeUiState> = combine(
@@ -116,7 +197,9 @@ class HomeViewModel(
         prefsRepo.preferencesFlow,
         searchQuery,
         selectedFilter,
-        selectedDetailCode
+        selectedDetailCode,
+        bannerStateFlow,
+        isConfigChangeSummaryOpen
     ) { values ->
         val nowMillis = values[0] as Long
         val snapshot = values[1] as ScheduleSnapshot
@@ -124,6 +207,9 @@ class HomeViewModel(
         val query = values[3] as String
         val filter = values[4] as HomeFilter
         val detailCode = values[5] as String?
+        @Suppress("UNCHECKED_CAST")
+        val bannerTriple = values[6] as Triple<HomeStatusBanner?, Int, UpdateCheckResult.UpdateAvailable?>
+        val summarySheetOpen = values[7] as Boolean
 
         val zoneId = ScheduleEngine.effectiveZone(prefs.useSystemTimezone, prefs.manualTimezoneId)
         val nowInstant = Instant.ofEpochMilli(nowMillis)
@@ -187,48 +273,8 @@ class HomeViewModel(
         )
 
         val rawSyncMsg = prefs.lastSyncStatus.trim()
-        val lowerSync = rawSyncMsg.lowercase()
-        val isSyncProblem = lowerSync.contains("error") ||
-            lowerSync.contains("fall") ||
-            lowerSync.contains("rechaz") ||
-            lowerSync.contains("sin conexión") ||
-            lowerSync.contains("sin internet") ||
-            lowerSync.contains("no se pudo") ||
-            lowerSync.contains("inválid") ||
-            lowerSync.contains("tiempo de espera")
-
-        val hasNewAppVersion = AppUpdateService.isRemoteVersionNewer(
-            remoteTag = prefs.latestKnownTag,
-            releaseTitle = prefs.latestKnownTitle,
-            releaseBody = prefs.latestKnownNotes,
-            currentVersionName = BuildConfig.VERSION_NAME,
-            currentVersionCode = BuildConfig.VERSION_CODE,
-            remoteVersionCodeOverride = prefs.latestKnownVersionCode.takeIf { it > 0 }
-        )
-        val pendingUpdateAlert = if (
-            prefs.notifyAppUpdates &&
-            hasNewAppVersion &&
-            prefs.latestKnownTag.isNotBlank() &&
-            prefs.lastDismissedUpdateTag != prefs.latestKnownTag
-        ) {
-            UpdateCheckResult.UpdateAvailable(
-                latestTag = prefs.latestKnownTag,
-                versionLabel = AppUpdateService.normalizeVersionLabel(prefs.latestKnownTag),
-                remoteVersionCode = prefs.latestKnownVersionCode,
-                releaseTitle = AppUpdateService.formatReleaseNotesForDisplay(prefs.latestKnownTitle)
-                    .ifBlank { prefs.latestKnownTag },
-                releaseNotes = AppUpdateService.formatReleaseNotesForDisplay(prefs.latestKnownNotes),
-                publishedAt = prefs.latestKnownPublishedAt,
-                releasePageUrl = prefs.latestKnownReleasePageUrl.ifBlank { AppUpdateService.GITHUB_RELEASES_URL },
-                preferredApkUrl = prefs.latestKnownDownloadUrl.ifBlank {
-                    prefs.latestKnownReleasePageUrl.ifBlank { AppUpdateService.GITHUB_RELEASES_URL }
-                },
-                preferredApkName = prefs.latestKnownApkName,
-                apkSizeBytes = 0L
-            )
-        } else {
-            null
-        }
+        val isSyncProblem = UserPreferencesRepository.looksLikeSyncFailureMessage(rawSyncMsg) ||
+            prefs.lastSyncFailureEpochMillis > 0L
 
         HomeUiState(
             isLoading = false,
@@ -258,7 +304,11 @@ class HomeViewModel(
             totalUnknownCount = unknownCount,
             syncStatusMessage = rawSyncMsg,
             hasSyncError = isSyncProblem,
-            availableAppUpdate = pendingUpdateAlert,
+            availableAppUpdate = bannerTriple.third,
+            activeBanner = bannerTriple.first,
+            bannerAutoDismissSeconds = bannerTriple.second,
+            latestConfigChangeSummary = ConfigChangeSummary.fromJson(prefs.lastConfigChangeSummaryJson),
+            isConfigChangeSummaryOpen = summarySheetOpen,
             selectedDetailCode = detailCode
         )
     }.stateIn(
@@ -292,7 +342,44 @@ class HomeViewModel(
     fun dismissAvailableAppUpdate() {
         val tag = uiState.value.availableAppUpdate?.latestTag ?: return
         viewModelScope.launch {
+            autoHiddenBannerIds.value = autoHiddenBannerIds.value + "update:$tag"
             prefsRepo.dismissUpdateAlertTag(tag)
+        }
+    }
+
+    fun dismissActiveBannerManual() {
+        val banner = uiState.value.activeBanner ?: return
+        viewModelScope.launch {
+            dismissBannerInternal(banner, isAutoDismiss = false)
+        }
+    }
+
+    fun openConfigChangeSummary() {
+        isConfigChangeSummaryOpen.value = true
+        val active = uiState.value.activeBanner
+        if (active is HomeStatusBanner.ConfigUpdated) {
+            autoHiddenBannerIds.value = autoHiddenBannerIds.value + active.id
+        }
+        viewModelScope.launch {
+            prefsRepo.clearPendingConfigChangeBanner()
+        }
+    }
+
+    fun closeConfigChangeSummary() {
+        isConfigChangeSummaryOpen.value = false
+    }
+
+    private suspend fun dismissBannerInternal(banner: HomeStatusBanner, isAutoDismiss: Boolean) {
+        autoHiddenBannerIds.value = autoHiddenBannerIds.value + banner.id
+        when (banner) {
+            is HomeStatusBanner.Offline -> prefsRepo.clearPendingSyncFailureBanner()
+            is HomeStatusBanner.ConfigUpdated -> prefsRepo.clearPendingConfigChangeBanner()
+            is HomeStatusBanner.SolarUpdated -> prefsRepo.clearPendingSolarBanner()
+            is HomeStatusBanner.AppUpdateAvailable -> {
+                if (!isAutoDismiss) {
+                    prefsRepo.dismissUpdateAlertTag(banner.versionTag)
+                }
+            }
         }
     }
 
@@ -339,6 +426,87 @@ class HomeViewModel(
     fun shareSummaryImage() {
         val st = uiState.value
         ShareHelper.shareSummaryImage(appContext, "Resumen de circuitos", st.evaluations, st.use24h, st.zoneId)
+    }
+
+    companion object {
+        internal fun buildPendingAppUpdate(prefs: UserPreferences): UpdateCheckResult.UpdateAvailable? {
+            val hasNewAppVersion = AppUpdateService.isRemoteVersionNewer(
+                remoteTag = prefs.latestKnownTag,
+                releaseTitle = prefs.latestKnownTitle,
+                releaseBody = prefs.latestKnownNotes,
+                currentVersionName = BuildConfig.VERSION_NAME,
+                currentVersionCode = BuildConfig.VERSION_CODE,
+                remoteVersionCodeOverride = prefs.latestKnownVersionCode.takeIf { it > 0 }
+            )
+            return if (
+                prefs.notifyAppUpdates &&
+                hasNewAppVersion &&
+                prefs.latestKnownTag.isNotBlank() &&
+                prefs.lastDismissedUpdateTag != prefs.latestKnownTag
+            ) {
+                UpdateCheckResult.UpdateAvailable(
+                    latestTag = prefs.latestKnownTag,
+                    versionLabel = AppUpdateService.normalizeVersionLabel(prefs.latestKnownTag),
+                    remoteVersionCode = prefs.latestKnownVersionCode,
+                    releaseTitle = AppUpdateService.formatReleaseNotesForDisplay(prefs.latestKnownTitle)
+                        .ifBlank { prefs.latestKnownTag },
+                    releaseNotes = AppUpdateService.formatReleaseNotesForDisplay(prefs.latestKnownNotes),
+                    publishedAt = prefs.latestKnownPublishedAt,
+                    releasePageUrl = prefs.latestKnownReleasePageUrl.ifBlank { AppUpdateService.GITHUB_RELEASES_URL },
+                    preferredApkUrl = prefs.latestKnownDownloadUrl.ifBlank {
+                        prefs.latestKnownReleasePageUrl.ifBlank { AppUpdateService.GITHUB_RELEASES_URL }
+                    },
+                    preferredApkName = prefs.latestKnownApkName,
+                    apkSizeBytes = 0L
+                )
+            } else {
+                null
+            }
+        }
+
+        internal fun resolveHighestPriorityBanner(
+            prefs: UserPreferences,
+            pendingUpdate: UpdateCheckResult.UpdateAvailable?,
+            hiddenBannerIds: Set<String>
+        ): HomeStatusBanner? {
+            val candidates = mutableListOf<HomeStatusBanner>()
+            if (prefs.lastSyncFailureEpochMillis > 0L) {
+                candidates += HomeStatusBanner.Offline(id = "offline:${prefs.lastSyncFailureEpochMillis}")
+            }
+            if (prefs.pendingConfigChangeBannerVersion.isNotBlank()) {
+                candidates += HomeStatusBanner.ConfigUpdated(
+                    id = "config:${prefs.pendingConfigChangeBannerVersion}",
+                    versionLabel = prefs.pendingConfigChangeBannerVersion
+                )
+            }
+            if (prefs.pendingSolarBannerEpochMillis > 0L) {
+                candidates += HomeStatusBanner.SolarUpdated(
+                    id = "solar:${prefs.pendingSolarBannerEpochMillis}"
+                )
+            }
+            if (pendingUpdate != null) {
+                candidates += HomeStatusBanner.AppUpdateAvailable(
+                    id = "update:${pendingUpdate.latestTag}",
+                    versionTag = pendingUpdate.latestTag,
+                    versionLabel = pendingUpdate.versionLabel
+                )
+            }
+
+            return candidates
+                .filterNot { it.id in hiddenBannerIds }
+                .sortedWith(
+                    compareByDescending<HomeStatusBanner> { it.type.priority }
+                        .thenBy {
+                            when (it) {
+                                is HomeStatusBanner.Offline -> 0
+                                is HomeStatusBanner.ConfigUpdated -> 1
+                                is HomeStatusBanner.SolarUpdated -> 2
+                                is HomeStatusBanner.AppUpdateAvailable -> 3
+                            }
+                        }
+                )
+                .firstOrNull()
+        }
     }
 
     class Factory(

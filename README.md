@@ -52,9 +52,9 @@ Luz Isla es una aplicación Android *offline-first* para consultar, organizar y 
 - Establecer relaciones entre circuitos, como mismo horario, horario inverso o dependiente.
 
 ### Sincronizar, importar y compartir
-- Control independiente de fuentes externas: **Configuración JSON comunitaria** por HTTPS (mostrada como **Dirección predeterminada** con opción de personalizar y restaurar en un toque), **horarios solares de Nueva Gerona** y **actualizaciones en GitHub Releases**, cada una con su propia frecuencia y caché local.
+- Control independiente de fuentes externas: **Configuración JSON comunitaria** por HTTPS (mostrada como **Dirección predeterminada** con opción de personalizar y restaurar en un toque), **horarios solares de Nueva Gerona** y **actualizaciones en GitHub Releases**, con comprobación automática al abrir la app cuando están activadas, intervalos configurables en segundo plano y reintento al recuperar la conexión.
 - Revisión previa unificada (**Resumen de sincronización**) tanto al importar archivos JSON como al sincronizar manualmente por URL, con opción dedicada para conservar o **reemplazar nombres y descripciones personalizadas** sin afectar favoritos ni *Mi vivienda*.
-- Avisos compactos en línea en **Inicio** ante errores de red o nuevas versiones sin bloquear la pantalla.
+- **Banner único de estado en Inicio** con prioridad (`Error > Éxito > Info`), autocierre configurable (`10 s` por defecto), **resumen de cambios de circuitos** consultable desde el banner, Ajustes o la notificación (resaltando *Mi vivienda* y favoritos) y descarte por versión en avisos de nueva app.
 - Importar y exportar archivos JSON con suma de verificación SHA-256.
 - Compartir configuraciones mediante códigos compactos **LUZ1**.
 - Crear respaldos locales antes de aplicar importaciones o sincronizaciones y conservar datos personales al fusionar configuraciones compatibles.

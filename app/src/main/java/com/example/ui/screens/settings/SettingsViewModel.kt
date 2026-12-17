@@ -25,9 +25,11 @@ import com.example.domain.version.AppVersionConfig
 import com.example.notifications.NotificationMonitoringSummary
 import com.example.notifications.ScheduleNotificationManager
 import com.example.sync.AppUpdateService
+import com.example.sync.AppUpdateWorker
 import com.example.sync.ChangelogHistorySource
 import com.example.sync.ChangelogLiteResult
 import com.example.sync.ChangelogSyncService
+import com.example.sync.ConfigChangeSummary
 import com.example.sync.DistributionChannel
 import com.example.sync.ForecastSyncWorker
 import com.example.sync.HttpsSyncManager
@@ -35,6 +37,7 @@ import com.example.sync.OkHttpReleaseFetcher
 import com.example.sync.ReleaseHttpFetcher
 import com.example.sync.ShareHelper
 import com.example.sync.SolarSyncOutcome
+import com.example.sync.SolarSyncWorker
 import com.example.sync.SunriseSunsetService
 import com.example.sync.SyncFetchResult
 import com.example.sync.UpdateCheckResult
@@ -103,7 +106,9 @@ data class SettingsUiState(
     val changelogHistory: List<AppReleaseLiteSummary> = AppChangelogCatalog.liteHistory(),
     val changelogSource: ChangelogHistorySource = ChangelogHistorySource.BUNDLED,
     val changelogSyncEpochMillis: Long = 0L,
-    val isChangelogRefreshing: Boolean = false
+    val isChangelogRefreshing: Boolean = false,
+    val latestConfigChangeSummary: ConfigChangeSummary? = null,
+    val isConfigChangeSummaryOpen: Boolean = false
 )
 
 private data class ExtraSettingsState(
@@ -135,6 +140,7 @@ class SettingsViewModel(
     private val pendingModifiedImportWarning = MutableStateFlow<PendingModifiedImportWarning?>(null)
     private val pendingUpdateAvailable = MutableStateFlow<UpdateCheckResult.UpdateAvailable?>(null)
     private val feedbackMessage = MutableStateFlow<String?>(null)
+    private val isConfigChangeSummaryOpen = MutableStateFlow(false)
 
     private val syncManager = HttpsSyncManager(repository, prefsRepo, client = syncClient, appContext = appContext)
     private val solarSyncService = SunriseSunsetService(prefsRepo)
@@ -181,8 +187,16 @@ class SettingsViewModel(
         prefsAndBackupsFlow,
         syncingStateFlow,
         importFlow,
-        extraUiFlow
-    ) { base, syncFlags, importState, extra ->
+        extraUiFlow,
+        isConfigChangeSummaryOpen
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        val base = values[0] as Triple<UserPreferences, Boolean, ScheduleSnapshot>
+        val syncFlags = values[1] as SettingsSyncFlags
+        @Suppress("UNCHECKED_CAST")
+        val importState = values[2] as Triple<PendingImportReview?, PendingModifiedImportWarning?, UpdateCheckResult.UpdateAvailable?>
+        val extra = values[3] as ExtraSettingsState
+        val changeSummaryOpen = values[4] as Boolean
         val prefs = base.first
         val hasBackup = base.second
         val snapshot: ScheduleSnapshot = base.third
@@ -245,7 +259,10 @@ class SettingsViewModel(
             changelogHistory = resolvedChangelog.releases,
             changelogSource = resolvedChangelog.source,
             changelogSyncEpochMillis = resolvedChangelog.lastSyncEpochMillis,
-            isChangelogRefreshing = extra.isChangelogRefreshing
+            isChangelogRefreshing = extra.isChangelogRefreshing,
+            latestConfigChangeSummary = ConfigChangeSummary.fromJson(prefs.lastConfigChangeSummaryJson)
+                ?.takeIf { it.hasMaterialChanges },
+            isConfigChangeSummaryOpen = changeSummaryOpen
         )
     }.stateIn(
         scope = viewModelScope,
@@ -329,8 +346,10 @@ class SettingsViewModel(
 
     fun setDayNightAutoMode(enabled: Boolean) {
         viewModelScope.launch {
+            SolarSyncWorker.schedule(appContext, enabled)
             if (!enabled) {
                 prefsRepo.setAutoSolarSyncEnabled(false, statusMessage = "Modo manual personalizado")
+                prefsRepo.clearSourcePendingRetry(UserPreferencesRepository.RETRY_SOURCE_SOLAR)
                 return@launch
             }
             prefsRepo.setAutoSolarSyncEnabled(true)
@@ -418,7 +437,26 @@ class SettingsViewModel(
         val normalized = UserPreferencesRepository.normalizeUpdateCheckInterval(hours)
         viewModelScope.launch {
             prefsRepo.setUpdateCheckIntervalHours(normalized)
+            val notifyEnabled = prefsRepo.getSnapshot().notifyAppUpdates
+            AppUpdateWorker.schedule(appContext, notifyEnabled, normalized)
         }
+    }
+
+    fun setHomeBannerAutoDismissSeconds(seconds: Int) {
+        viewModelScope.launch {
+            prefsRepo.setHomeBannerAutoDismissSeconds(seconds)
+        }
+    }
+
+    fun openConfigChangeSummary() {
+        isConfigChangeSummaryOpen.value = true
+        viewModelScope.launch {
+            prefsRepo.clearPendingConfigChangeBanner()
+        }
+    }
+
+    fun closeConfigChangeSummary() {
+        isConfigChangeSummaryOpen.value = false
     }
 
     fun setDynamicLauncherIconEnabled(enabled: Boolean) {
@@ -548,6 +586,9 @@ class SettingsViewModel(
         val normalizedHours = UserPreferencesRepository.normalizeSyncInterval(intervalHours)
         viewModelScope.launch {
             prefsRepo.setSyncConfig(effectiveUrl, autoSync, normalizedHours)
+            if (!autoSync) {
+                prefsRepo.clearSourcePendingRetry(UserPreferencesRepository.RETRY_SOURCE_CONFIG)
+            }
             ForecastSyncWorker.schedule(appContext, autoSync && effectiveUrl.isNotEmpty(), normalizedHours)
             feedbackMessage.value = if (autoSync && normalizedHours == 0) {
                 "Configuración guardada: sincronización automática al abrir la app."
@@ -871,7 +912,10 @@ class SettingsViewModel(
     fun setNotifyAppUpdates(enabled: Boolean) {
         viewModelScope.launch {
             prefsRepo.setNotifyAppUpdates(enabled)
+            val interval = prefsRepo.getSnapshot().updateCheckIntervalHours
+            AppUpdateWorker.schedule(appContext, enabled, interval)
             if (!enabled) {
+                prefsRepo.clearSourcePendingRetry(UserPreferencesRepository.RETRY_SOURCE_UPDATE)
                 ScheduleNotificationManager.cancelAppUpdateNotification(appContext)
             }
         }

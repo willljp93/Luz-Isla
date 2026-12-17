@@ -57,13 +57,15 @@ data class UserPreferences(
     val lastExportDayBuild: Int = 0,
     val syncUrl: String = com.example.sync.HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL,
     val autoSyncEnabled: Boolean = true,
-    val syncIntervalHours: Int = 0,
+    val syncIntervalHours: Int = UserPreferencesRepository.DEFAULT_SYNC_INTERVAL_HOURS,
+    val prefsMigrationVersion: Int = UserPreferencesRepository.CURRENT_PREFS_MIGRATION_VERSION,
     val lastSyncEpochMillis: Long = 0L,
     val lastForecastUpdateEpochMillis: Long = 0L,
     val lastRemoteConfigVersion: Int = 0,
     val lastRemoteConfigVersionName: String = "",
     val lastRemoteJsonHash: String = "",
     val lastSyncStatus: String = "Sincronización GitHub lista",
+    val lastSyncFailureEpochMillis: Long = 0L,
     val replaceCustomNamesAndDescriptionsOnSync: Boolean = false,
     val notifyServiceStart: Boolean = true,
     val notifyServiceEnd: Boolean = true,
@@ -86,6 +88,12 @@ data class UserPreferences(
     val directUpdateDownloadEnabled: Boolean = true,
     val lastNotifiedUpdateTag: String = "",
     val lastDismissedUpdateTag: String = "",
+    val homeBannerAutoDismissSeconds: Int = UserPreferencesRepository.DEFAULT_BANNER_AUTO_DISMISS_SECONDS,
+    val lastConfigChangeSummaryJson: String = "",
+    val lastNotifiedForecastVersion: String = "",
+    val pendingConfigChangeBannerVersion: String = "",
+    val pendingSolarBannerEpochMillis: Long = 0L,
+    val pendingRetrySources: Set<String> = emptySet(),
     val widgetCircuitMap: Map<Int, String> = emptyMap(),
     val widgetCardStyle: WidgetCardStyle = WidgetCardStyle.SYSTEM,
     val widgetStyleMap: Map<Int, WidgetCardStyle> = emptyMap(),
@@ -135,12 +143,14 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         val SYNC_URL = stringPreferencesKey("sync_url")
         val AUTO_SYNC_ENABLED = booleanPreferencesKey("auto_sync_enabled")
         val SYNC_INTERVAL_HOURS = intPreferencesKey("sync_interval_hours")
+        val PREFS_MIGRATION_VERSION = intPreferencesKey("prefs_migration_version")
         val LAST_SYNC_MILLIS = longPreferencesKey("last_sync_millis")
         val LAST_FORECAST_UPDATE_MILLIS = longPreferencesKey("last_forecast_update_millis")
         val LAST_REMOTE_VERSION = intPreferencesKey("last_remote_version")
         val LAST_REMOTE_VERSION_NAME = stringPreferencesKey("last_remote_version_name")
         val LAST_REMOTE_JSON_HASH = stringPreferencesKey("last_remote_json_hash")
         val LAST_SYNC_STATUS = stringPreferencesKey("last_sync_status")
+        val LAST_SYNC_FAILURE_MILLIS = longPreferencesKey("last_sync_failure_millis")
         val REPLACE_CUSTOM_NAMES_DESCRIPTIONS_ON_SYNC = booleanPreferencesKey("replace_custom_names_descriptions_on_sync")
         val NOTIFY_SERVICE_START = booleanPreferencesKey("notify_service_start")
         val NOTIFY_SERVICE_END = booleanPreferencesKey("notify_service_end")
@@ -163,6 +173,12 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         val DIRECT_UPDATE_DOWNLOAD_ENABLED = booleanPreferencesKey("direct_update_download_enabled")
         val LAST_NOTIFIED_UPDATE_TAG = stringPreferencesKey("last_notified_update_tag")
         val LAST_DISMISSED_UPDATE_TAG = stringPreferencesKey("last_dismissed_update_tag")
+        val HOME_BANNER_AUTO_DISMISS_SECONDS = intPreferencesKey("home_banner_auto_dismiss_seconds")
+        val LAST_CONFIG_CHANGE_SUMMARY_JSON = stringPreferencesKey("last_config_change_summary_json")
+        val LAST_NOTIFIED_FORECAST_VERSION = stringPreferencesKey("last_notified_forecast_version")
+        val PENDING_CONFIG_CHANGE_BANNER_VERSION = stringPreferencesKey("pending_config_change_banner_version")
+        val PENDING_SOLAR_BANNER_MILLIS = longPreferencesKey("pending_solar_banner_millis")
+        val PENDING_RETRY_SOURCES = stringPreferencesKey("pending_retry_sources")
         val WIDGET_CIRCUIT_MAP = stringPreferencesKey("widget_circuit_map")
         val WIDGET_CARD_STYLE = stringPreferencesKey("widget_card_style")
         val WIDGET_STYLE_MAP = stringPreferencesKey("widget_style_map")
@@ -207,6 +223,24 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
             CalendarWeekStart.valueOf(prefs[Keys.CALENDAR_WEEK_START] ?: CalendarWeekStart.AUTOMATIC.name)
         }.getOrDefault(CalendarWeekStart.AUTOMATIC)
 
+        val parsedMigrationVersion = prefs[Keys.PREFS_MIGRATION_VERSION] ?: 0
+        val rawSyncInterval = prefs[Keys.SYNC_INTERVAL_HOURS]
+        val resolvedSyncInterval = if (parsedMigrationVersion < CURRENT_PREFS_MIGRATION_VERSION) {
+            if (rawSyncInterval == null || rawSyncInterval == 0) {
+                DEFAULT_SYNC_INTERVAL_HOURS
+            } else {
+                normalizeSyncInterval(rawSyncInterval)
+            }
+        } else {
+            normalizeSyncInterval(rawSyncInterval ?: DEFAULT_SYNC_INTERVAL_HOURS)
+        }
+        val parsedPendingRetrySources = prefs[Keys.PENDING_RETRY_SOURCES]
+            .orEmpty()
+            .split(',')
+            .map { it.trim().uppercase() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+
         UserPreferences(
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
             themeMode = runCatching {
@@ -248,13 +282,15 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
                 ?.let { com.example.sync.HttpsSyncManager.normalizeSyncUrl(it) }
                 ?: com.example.sync.HttpsSyncManager.DEFAULT_GITHUB_SYNC_URL,
             autoSyncEnabled = prefs[Keys.AUTO_SYNC_ENABLED] ?: true,
-            syncIntervalHours = normalizeSyncInterval(prefs[Keys.SYNC_INTERVAL_HOURS] ?: 0),
+            syncIntervalHours = resolvedSyncInterval,
+            prefsMigrationVersion = parsedMigrationVersion,
             lastSyncEpochMillis = prefs[Keys.LAST_SYNC_MILLIS] ?: 0L,
             lastForecastUpdateEpochMillis = prefs[Keys.LAST_FORECAST_UPDATE_MILLIS] ?: 0L,
             lastRemoteConfigVersion = prefs[Keys.LAST_REMOTE_VERSION] ?: 0,
             lastRemoteConfigVersionName = prefs[Keys.LAST_REMOTE_VERSION_NAME].orEmpty(),
             lastRemoteJsonHash = prefs[Keys.LAST_REMOTE_JSON_HASH].orEmpty(),
             lastSyncStatus = prefs[Keys.LAST_SYNC_STATUS] ?: "Sincronización GitHub lista",
+            lastSyncFailureEpochMillis = prefs[Keys.LAST_SYNC_FAILURE_MILLIS] ?: 0L,
             replaceCustomNamesAndDescriptionsOnSync = prefs[Keys.REPLACE_CUSTOM_NAMES_DESCRIPTIONS_ON_SYNC] ?: false,
             notifyServiceStart = prefs[Keys.NOTIFY_SERVICE_START] ?: true,
             notifyServiceEnd = prefs[Keys.NOTIFY_SERVICE_END] ?: true,
@@ -277,6 +313,14 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
             directUpdateDownloadEnabled = prefs[Keys.DIRECT_UPDATE_DOWNLOAD_ENABLED] ?: true,
             lastNotifiedUpdateTag = prefs[Keys.LAST_NOTIFIED_UPDATE_TAG].orEmpty(),
             lastDismissedUpdateTag = prefs[Keys.LAST_DISMISSED_UPDATE_TAG].orEmpty(),
+            homeBannerAutoDismissSeconds = normalizeBannerAutoDismissSeconds(
+                prefs[Keys.HOME_BANNER_AUTO_DISMISS_SECONDS] ?: DEFAULT_BANNER_AUTO_DISMISS_SECONDS
+            ),
+            lastConfigChangeSummaryJson = prefs[Keys.LAST_CONFIG_CHANGE_SUMMARY_JSON].orEmpty(),
+            lastNotifiedForecastVersion = prefs[Keys.LAST_NOTIFIED_FORECAST_VERSION].orEmpty(),
+            pendingConfigChangeBannerVersion = prefs[Keys.PENDING_CONFIG_CHANGE_BANNER_VERSION].orEmpty(),
+            pendingSolarBannerEpochMillis = prefs[Keys.PENDING_SOLAR_BANNER_MILLIS] ?: 0L,
+            pendingRetrySources = parsedPendingRetrySources,
             widgetCircuitMap = parsedWidgetMap,
             widgetCardStyle = parsedGlobalWidgetStyle,
             widgetStyleMap = parsedWidgetStyleMap,
@@ -533,12 +577,106 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         }
     }
 
+    suspend fun ensureMigrated() {
+        dataStore.edit { prefs ->
+            val currentMigration = prefs[Keys.PREFS_MIGRATION_VERSION] ?: 0
+            if (currentMigration < CURRENT_PREFS_MIGRATION_VERSION) {
+                val rawInterval = prefs[Keys.SYNC_INTERVAL_HOURS]
+                if (rawInterval == null || rawInterval == 0) {
+                    prefs[Keys.SYNC_INTERVAL_HOURS] = DEFAULT_SYNC_INTERVAL_HOURS
+                } else {
+                    prefs[Keys.SYNC_INTERVAL_HOURS] = normalizeSyncInterval(rawInterval)
+                }
+                prefs[Keys.PREFS_MIGRATION_VERSION] = CURRENT_PREFS_MIGRATION_VERSION
+            }
+        }
+    }
+
+    suspend fun setHomeBannerAutoDismissSeconds(seconds: Int) {
+        dataStore.edit {
+            it[Keys.HOME_BANNER_AUTO_DISMISS_SECONDS] = normalizeBannerAutoDismissSeconds(seconds)
+        }
+    }
+
+    suspend fun saveConfigChangeSummary(summaryJson: String, bannerVersionTag: String?) {
+        dataStore.edit {
+            it[Keys.LAST_CONFIG_CHANGE_SUMMARY_JSON] = summaryJson
+            if (!bannerVersionTag.isNullOrBlank()) {
+                it[Keys.PENDING_CONFIG_CHANGE_BANNER_VERSION] = bannerVersionTag
+            }
+        }
+    }
+
+    suspend fun clearPendingConfigChangeBanner() {
+        dataStore.edit {
+            it[Keys.PENDING_CONFIG_CHANGE_BANNER_VERSION] = ""
+        }
+    }
+
+    suspend fun markForecastVersionNotified(versionKey: String) {
+        val clean = versionKey.trim()
+        if (clean.isNotEmpty()) {
+            dataStore.edit { it[Keys.LAST_NOTIFIED_FORECAST_VERSION] = clean }
+        }
+    }
+
+    suspend fun triggerPendingSolarBanner(epochMillis: Long = System.currentTimeMillis()) {
+        dataStore.edit { it[Keys.PENDING_SOLAR_BANNER_MILLIS] = epochMillis }
+    }
+
+    suspend fun clearPendingSolarBanner() {
+        dataStore.edit { it[Keys.PENDING_SOLAR_BANNER_MILLIS] = 0L }
+    }
+
+    suspend fun markSourcePendingRetry(source: String) {
+        val normalized = source.trim().uppercase()
+        if (normalized.isEmpty()) return
+        dataStore.edit { prefs ->
+            val current = prefs[Keys.PENDING_RETRY_SOURCES]
+                .orEmpty()
+                .split(',')
+                .map { it.trim().uppercase() }
+                .filter { it.isNotEmpty() }
+                .toMutableSet()
+            current.add(normalized)
+            prefs[Keys.PENDING_RETRY_SOURCES] = current.sorted().joinToString(",")
+        }
+    }
+
+    suspend fun clearSourcePendingRetry(source: String) {
+        val normalized = source.trim().uppercase()
+        if (normalized.isEmpty()) return
+        dataStore.edit { prefs ->
+            val current = prefs[Keys.PENDING_RETRY_SOURCES]
+                .orEmpty()
+                .split(',')
+                .map { it.trim().uppercase() }
+                .filter { it.isNotEmpty() && it != normalized }
+                .distinct()
+                .sorted()
+            prefs[Keys.PENDING_RETRY_SOURCES] = current.joinToString(",")
+        }
+    }
+
+    suspend fun clearPendingSyncFailureBanner() {
+        dataStore.edit {
+            it[Keys.LAST_SYNC_FAILURE_MILLIS] = 0L
+        }
+    }
+
+    suspend fun markSyncFailureNow(epochMillis: Long = System.currentTimeMillis()) {
+        dataStore.edit {
+            it[Keys.LAST_SYNC_FAILURE_MILLIS] = epochMillis
+        }
+    }
+
     suspend fun setSyncConfig(url: String, autoSync: Boolean, intervalHours: Int) {
         val normalized = com.example.sync.HttpsSyncManager.normalizeSyncUrl(url)
         dataStore.edit {
             it[Keys.SYNC_URL] = normalized
             it[Keys.AUTO_SYNC_ENABLED] = autoSync
             it[Keys.SYNC_INTERVAL_HOURS] = normalizeSyncInterval(intervalHours)
+            it[Keys.PREFS_MIGRATION_VERSION] = CURRENT_PREFS_MIGRATION_VERSION
         }
     }
 
@@ -563,12 +701,40 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
                 it[Keys.LAST_REMOTE_JSON_HASH] = remoteJsonHash
             }
             it[Keys.LAST_SYNC_STATUS] = statusMessage
+            it[Keys.LAST_SYNC_FAILURE_MILLIS] = 0L
         }
     }
 
-    suspend fun recordSyncStatus(statusMessage: String) {
+    suspend fun recordSyncMetadataUpToDate(
+        version: Int,
+        versionName: String,
+        remoteJsonHash: String,
+        statusMessage: String
+    ) {
+        dataStore.edit {
+            it[Keys.LAST_SYNC_MILLIS] = System.currentTimeMillis()
+            if (version > 0) {
+                it[Keys.LAST_REMOTE_VERSION] = version
+            }
+            if (versionName.isNotBlank()) {
+                it[Keys.LAST_REMOTE_VERSION_NAME] = versionName
+            }
+            if (remoteJsonHash.isNotBlank()) {
+                it[Keys.LAST_REMOTE_JSON_HASH] = remoteJsonHash
+            }
+            it[Keys.LAST_SYNC_STATUS] = statusMessage
+            it[Keys.LAST_SYNC_FAILURE_MILLIS] = 0L
+        }
+    }
+
+    suspend fun recordSyncStatus(statusMessage: String, isFailure: Boolean = looksLikeSyncFailureMessage(statusMessage)) {
         dataStore.edit {
             it[Keys.LAST_SYNC_STATUS] = statusMessage
+            if (isFailure) {
+                it[Keys.LAST_SYNC_FAILURE_MILLIS] = System.currentTimeMillis()
+            } else {
+                it[Keys.LAST_SYNC_FAILURE_MILLIS] = 0L
+            }
         }
     }
 
@@ -683,18 +849,40 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
     }
 
     companion object {
+        const val CURRENT_PREFS_MIGRATION_VERSION = 2
+        const val DEFAULT_SYNC_INTERVAL_HOURS = 6
+        const val DEFAULT_BANNER_AUTO_DISMISS_SECONDS = 10
+
+        const val RETRY_SOURCE_CONFIG = "CONFIG"
+        const val RETRY_SOURCE_SOLAR = "SOLAR"
+        const val RETRY_SOURCE_UPDATE = "UPDATE"
+
+        fun looksLikeSyncFailureMessage(raw: String): Boolean {
+            val lower = raw.trim().lowercase()
+            if (lower.isEmpty()) return false
+            return lower.contains("error") ||
+                lower.contains("fall") ||
+                lower.contains("rechaz") ||
+                lower.contains("sin conexión") ||
+                lower.contains("sin internet") ||
+                lower.contains("no se pudo") ||
+                lower.contains("inválid") ||
+                lower.contains("tiempo de espera")
+        }
+
         fun normalizeSyncInterval(hours: Int): Int = when (hours) {
-            1 -> 1
-            24 -> 24
-            else -> 0
+            0, 1, 3, 6, 12, 24 -> hours
+            else -> DEFAULT_SYNC_INTERVAL_HOURS
         }
 
         fun normalizeUpdateCheckInterval(hours: Int): Int = when (hours) {
-            0 -> 0
-            12 -> 12
-            24 -> 24
-            48 -> 48
+            0, 6, 12, 24, 48 -> hours
             else -> 12
+        }
+
+        fun normalizeBannerAutoDismissSeconds(seconds: Int): Int = when (seconds) {
+            0, 5, 10, 30, 60 -> seconds
+            else -> DEFAULT_BANNER_AUTO_DISMISS_SECONDS
         }
 
         fun normalizeTimelineHourStep(hours: Int): Int = when (hours) {

@@ -118,7 +118,7 @@ fun SettingsHubContent(
     val syncSourceLabel = if (isDefaultSyncUrl) "Dirección predeterminada" else "URL personalizada"
     val syncSubtitle = when {
         p.autoSyncEnabled && p.syncIntervalHours == 0 ->
-            "Al abrir la app • $syncSourceLabel"
+            "Solo al abrir • $syncSourceLabel"
         p.autoSyncEnabled ->
             "Cada ${p.syncIntervalHours} h • $syncSourceLabel"
         else ->

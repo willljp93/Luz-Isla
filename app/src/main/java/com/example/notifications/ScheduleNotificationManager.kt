@@ -70,7 +70,9 @@ object ScheduleNotificationManager {
     const val EXTRA_CIRCUIT_CODE = "extra_circuit_code"
     const val EXTRA_NOTIF_ID = "extra_notif_id"
     const val EXTRA_OPEN_UPDATES = "extra_open_updates"
+    const val EXTRA_OPEN_CONFIG_CHANGES = "extra_open_config_changes"
 
+    private const val NOTIF_ID_FORECAST_UPDATE = 9001
     private const val NOTIF_ID_APP_UPDATE = 9002
 
     const val MAX_SCHEDULED_ALARMS = 24
@@ -434,7 +436,8 @@ object ScheduleNotificationManager {
         title: String,
         body: String,
         circuitCode: String? = null,
-        openUpdates: Boolean = false
+        openUpdates: Boolean = false,
+        openConfigChanges: Boolean = false
     ) {
         ensureChannels(context)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -450,6 +453,7 @@ object ScheduleNotificationManager {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             if (circuitCode != null) putExtra(EXTRA_CIRCUIT_CODE, circuitCode)
             if (openUpdates) putExtra(EXTRA_OPEN_UPDATES, true)
+            if (openConfigChanges) putExtra(EXTRA_OPEN_CONFIG_CHANGES, true)
         }
         val contentPi = PendingIntent.getActivity(
             context,
@@ -477,14 +481,59 @@ object ScheduleNotificationManager {
         }
     }
 
-    fun showNewForecastNotification(context: Context, version: Int, circuitCount: Int) {
+    fun showNewForecastNotification(
+        context: Context,
+        version: Int,
+        circuitCount: Int,
+        summary: com.example.sync.ConfigChangeSummary? = null
+    ) {
+        val title = summary?.notificationHeadline()
+            ?: "Circuitos actualizados (v$version)"
+        val body = summary?.notificationBody()
+            ?: "Se actualizó la programación para $circuitCount circuitos. Toca para ver los cambios."
         postNotification(
             context = context,
-            notificationId = 9001,
+            notificationId = NOTIF_ID_FORECAST_UPDATE,
             channelId = CHANNEL_UPDATES,
-            title = "Nueva configuración disponible (v$version)",
-            body = "Se actualizó la programación para $circuitCount circuitos conservando tus favoritos y nombres."
+            title = title,
+            body = body,
+            openConfigChanges = true
         )
+    }
+
+    suspend fun notifyNewForecastIfNeeded(
+        context: Context,
+        prefsRepo: UserPreferencesRepository,
+        summary: com.example.sync.ConfigChangeSummary,
+        circuitCount: Int
+    ): Boolean {
+        if (!summary.hasMaterialChanges) return false
+        val prefs = prefsRepo.getSnapshot()
+        if (!prefs.notifyNewForecast) return false
+        val versionKey = buildForecastVersionDedupKey(summary.newVersion, summary.newVersionName)
+        if (versionKey.isNotEmpty() && prefs.lastNotifiedForecastVersion == versionKey) {
+            return false
+        }
+        showNewForecastNotification(
+            context = context,
+            version = summary.newVersion,
+            circuitCount = circuitCount,
+            summary = summary
+        )
+        if (versionKey.isNotEmpty()) {
+            prefsRepo.markForecastVersionNotified(versionKey)
+        }
+        return true
+    }
+
+    fun buildForecastVersionDedupKey(version: Int, versionName: String): String {
+        val cleanName = versionName.trim()
+        return when {
+            cleanName.isNotEmpty() && version > 0 -> "$version:$cleanName"
+            cleanName.isNotEmpty() -> cleanName
+            version > 0 -> version.toString()
+            else -> ""
+        }
     }
 
     fun showAppUpdateNotification(

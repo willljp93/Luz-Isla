@@ -37,7 +37,8 @@ sealed interface SyncOutcome {
         val circuitCount: Int,
         val forecastCount: Int,
         val versionName: String = "",
-        val sha256Status: Sha256Status = Sha256Status.VERIFIED
+        val sha256Status: Sha256Status = Sha256Status.VERIFIED,
+        val changeSummary: ConfigChangeSummary? = null
     ) : SyncOutcome
 
     data class UpToDate(
@@ -227,7 +228,8 @@ class HttpsSyncManager(
         mode: ImportMergeMode = ImportMergeMode.MERGE_KEEP_PERSONAL,
         includePersonalFromIncoming: Boolean = false,
         replaceNamesAndDescriptions: Boolean = false,
-        prefsSnapshot: UserPreferences? = null
+        prefsSnapshot: UserPreferences? = null,
+        emitHomeBannerOnMaterialChange: Boolean = true
     ): SyncOutcome.Updated = withContext(Dispatchers.IO) {
         val prefs = prefsSnapshot ?: prefsRepo.getSnapshot()
         val ts = ConfigCodec.parseGeneratedAtMillis(decoded.payload.generatedAtIso)
@@ -235,11 +237,13 @@ class HttpsSyncManager(
         val remoteVersionName = decoded.payload.displayVersion(ts)
 
         // Respaldo previo antes de aplicar la actualización
-        val currentSnapshot = repository.getCurrentSnapshot()
+        val beforeSnapshot = repository.getCurrentSnapshot()
+        val prevVersion = prefs.activeConfigVersion
+        val prevVersionName = prefs.activeConfigVersionName
         val backupPayload = ConfigCodec.snapshotToPayload(
-            snapshot = currentSnapshot,
-            configVersion = prefs.activeConfigVersion.coerceAtLeast(1),
-            configVersionName = prefs.activeConfigVersionName,
+            snapshot = beforeSnapshot,
+            configVersion = prevVersion.coerceAtLeast(1),
+            configVersionName = prevVersionName,
             includePersonalData = true,
             sourceName = "Respaldo previo a sincronización"
         )
@@ -255,12 +259,33 @@ class HttpsSyncManager(
             replaceNamesAndDescriptions = replaceNamesAndDescriptions
         )
 
+        val afterSnapshot = repository.getCurrentSnapshot()
+        val zoneId = com.example.domain.engine.ScheduleEngine.effectiveZone(
+            prefs.useSystemTimezone,
+            prefs.manualTimezoneId
+        )
+        val changeSummary = ConfigDiffAnalyzer.analyze(
+            before = beforeSnapshot,
+            after = afterSnapshot,
+            previousVersion = prevVersion,
+            previousVersionName = prevVersionName,
+            newVersion = decoded.payload.configVersion,
+            newVersionName = remoteVersionName,
+            generatedAtMillis = ts,
+            zoneId = zoneId,
+            use24h = prefs.use24HourFormat
+        )
+
         val integrityNote = when (decoded.sha256Status) {
             Sha256Status.VERIFIED -> "SHA-256 verificado"
             Sha256Status.MISSING -> "sin SHA-256 (integridad no verificada)"
             Sha256Status.MISMATCH_IGNORED -> "SHA-256 omitido"
         }
-        val status = "Actualizado a v$remoteVersionName (${decoded.snapshot.circuits.size} circuitos • $integrityNote)"
+        val status = if (changeSummary.hasMaterialChanges) {
+            "Actualizado a v$remoteVersionName (${decoded.snapshot.circuits.size} circuitos • $integrityNote)"
+        } else {
+            "Ya tienes la versión más reciente (v$remoteVersionName)"
+        }
         prefsRepo.recordSyncSuccess(
             version = decoded.payload.configVersion,
             forecastUpdateMillis = System.currentTimeMillis(),
@@ -268,6 +293,19 @@ class HttpsSyncManager(
             versionName = remoteVersionName,
             remoteJsonHash = bodyHash
         )
+        prefsRepo.clearSourcePendingRetry(UserPreferencesRepository.RETRY_SOURCE_CONFIG)
+
+        if (changeSummary.hasMaterialChanges) {
+            prefsRepo.saveConfigChangeSummary(
+                summaryJson = changeSummary.toJson(),
+                bannerVersionTag = if (emitHomeBannerOnMaterialChange) {
+                    changeSummary.newVersionTag().ifBlank { "v$remoteVersionName" }
+                } else {
+                    null
+                }
+            )
+        }
+
         val sourcePrefix = if (decoded.sha256Status == Sha256Status.VERIFIED) {
             "Sincronización HTTPS"
         } else {
@@ -290,7 +328,8 @@ class HttpsSyncManager(
             circuitCount = decoded.snapshot.circuits.size,
             forecastCount = decoded.snapshot.explicitForecasts.size,
             versionName = remoteVersionName,
-            sha256Status = decoded.sha256Status
+            sha256Status = decoded.sha256Status,
+            changeSummary = changeSummary
         )
     }
 
@@ -300,12 +339,20 @@ class HttpsSyncManager(
         replaceNamesAndDescriptions: Boolean? = null
     ): SyncOutcome = withContext(Dispatchers.IO) {
         when (val fetchResult = fetchForReview(url)) {
-            is SyncFetchResult.Failure ->
+            is SyncFetchResult.Failure -> {
+                if (fetchResult.errorType == SyncErrorType.NETWORK_ERROR ||
+                    fetchResult.errorType == SyncErrorType.HTTP_ERROR
+                ) {
+                    prefsRepo.markSourcePendingRetry(UserPreferencesRepository.RETRY_SOURCE_CONFIG)
+                    appContext?.let { SyncReconnectScheduler.enqueueConnectedRetry(it) }
+                }
                 SyncOutcome.Failure(fetchResult.reason, fetchResult.errorType)
+            }
             is SyncFetchResult.Ready -> {
                 if (!forceApply && fetchResult.isAlreadyUpToDate) {
                     val msg = "Ya tienes la versión más reciente (${fetchResult.activeRemoteLabel})."
-                    prefsRepo.recordSyncStatus(msg)
+                    prefsRepo.recordSyncStatus(msg, isFailure = false)
+                    prefsRepo.clearSourcePendingRetry(UserPreferencesRepository.RETRY_SOURCE_CONFIG)
                     return@withContext SyncOutcome.UpToDate(
                         version = fetchResult.activeRemoteVersion,
                         versionName = fetchResult.activeRemoteLabel
@@ -319,7 +366,8 @@ class HttpsSyncManager(
                     mode = ImportMergeMode.MERGE_KEEP_PERSONAL,
                     includePersonalFromIncoming = false,
                     replaceNamesAndDescriptions = shouldReplaceNames,
-                    prefsSnapshot = prefs
+                    prefsSnapshot = prefs,
+                    emitHomeBannerOnMaterialChange = !forceApply
                 )
             }
         }

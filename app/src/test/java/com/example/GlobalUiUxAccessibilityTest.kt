@@ -180,23 +180,24 @@ class GlobalUiUxAccessibilityTest {
             Triple(840.dp, ThemeMode.LIGHT, 1.2f)
         )
 
-        // Verify network/sync error appears as a compact inline banner instead of a blocking pop-up
+        // Verify network/sync error appears as a compact one-line inline banner instead of technical details or blocking pop-up
         composeRule.waitUntil(3_000) { !viewModel.uiState.value.isLoading }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home_sync_error_dialog").assertDoesNotExist()
         composeRule.onNodeWithTag("home_lazy_column")
-            .performScrollToNode(hasTestTag("home_sync_error_banner"))
-        composeRule.onNodeWithTag("home_sync_error_banner").assertIsDisplayed()
-        composeRule.onNodeWithText("Error de conexión al sincronizar").assertIsDisplayed()
-        val closeBannerBounds = composeRule.onNodeWithTag("home_sync_error_close_button")
+            .performScrollToNode(hasTestTag("home_status_banner"))
+        composeRule.onNodeWithTag("home_status_banner").assertIsDisplayed()
+        composeRule.onNodeWithText("Sin conexión · datos locales").assertIsDisplayed()
+        composeRule.onNodeWithText("Error de conexión al sincronizar").assertDoesNotExist()
+        val closeBannerBounds = composeRule.onNodeWithTag("home_status_banner_close")
             .fetchSemanticsNode().boundsInRoot
         assertTrue(
-            "home_sync_error_close_button height (${closeBannerBounds.height}) must be >= 48dp",
+            "home_status_banner_close height (${closeBannerBounds.height}) must be >= 48dp",
             closeBannerBounds.height >= (48f * capturedDensity) - 1f
         )
-        composeRule.onNodeWithTag("home_sync_error_close_button").performClick()
+        composeRule.onNodeWithTag("home_status_banner_close").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("home_sync_error_banner").assertDoesNotExist()
+        composeRule.onNodeWithTag("home_status_banner").assertDoesNotExist()
 
         configs.forEach { (w, theme, scale) ->
             composeRule.runOnIdle {

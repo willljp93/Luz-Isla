@@ -127,7 +127,8 @@ class AppUpdateService(
         currentVersionCode: Int = BuildConfig.VERSION_CODE,
         supportedAbis: List<String> = Build.SUPPORTED_ABIS?.toList().orEmpty(),
         force: Boolean = false,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        ignoreIntervalGate: Boolean = false
     ): UpdateCheckResult = withContext(Dispatchers.IO) {
         val prefs = prefsRepo.getSnapshot()
         val now = nowMillis
@@ -169,7 +170,11 @@ class AppUpdateService(
             return null
         }
 
-        if (!force && intervalHours == 0) {
+        if (!force && !prefs.notifyAppUpdates && ignoreIntervalGate) {
+            return@withContext UpdateCheckResult.SkippedManualOnly(prefs.latestKnownTag)
+        }
+
+        if (!force && !ignoreIntervalGate && intervalHours == 0) {
             return@withContext buildCachedOutcomeOrNull()
                 ?: UpdateCheckResult.SkippedManualOnly(prefs.latestKnownTag)
         }
@@ -178,7 +183,7 @@ class AppUpdateService(
         val recentlyChecked = prefs.lastUpdateCheckEpochMillis > 0L &&
             (now - prefs.lastUpdateCheckEpochMillis) in 0 until cooldownMs
 
-        if (!force && recentlyChecked) {
+        if (!force && !ignoreIntervalGate && recentlyChecked) {
             buildCachedOutcomeOrNull()?.let { return@withContext it }
             if (prefs.latestKnownStatus.contains("Aún no hay versiones", ignoreCase = true)) {
                 return@withContext UpdateCheckResult.NoReleasesYet(GITHUB_RELEASES_URL)
@@ -192,6 +197,7 @@ class AppUpdateService(
                     checkEpochMillis = now,
                     statusMessage = "Aún no hay versiones publicadas en GitHub Releases"
                 )
+                prefsRepo.clearSourcePendingRetry(UserPreferencesRepository.RETRY_SOURCE_UPDATE)
                 return@withContext UpdateCheckResult.NoReleasesYet(GITHUB_RELEASES_URL)
             }
 
@@ -234,6 +240,7 @@ class AppUpdateService(
                 publishedAt = published,
                 statusMessage = status
             )
+            prefsRepo.clearSourcePendingRetry(UserPreferencesRepository.RETRY_SOURCE_UPDATE)
 
             if (isNewer) {
                 UpdateCheckResult.UpdateAvailable(
@@ -265,6 +272,9 @@ class AppUpdateService(
                 checkEpochMillis = prefs.lastUpdateCheckEpochMillis,
                 statusMessage = status
             )
+            if (prefs.notifyAppUpdates) {
+                prefsRepo.markSourcePendingRetry(UserPreferencesRepository.RETRY_SOURCE_UPDATE)
+            }
             UpdateCheckResult.CheckFailed(
                 reason = status,
                 cachedLatestTag = prefs.latestKnownTag,

@@ -64,6 +64,10 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w412dp-h1200dp")
@@ -75,29 +79,45 @@ class ProgrammingAndCalendarImprovementsTest {
     @get:Rule
     val tempFolder = TemporaryFolder()
 
-    private val testDispatcher = UnconfinedTestDispatcher()
+    private lateinit var testDispatcher: kotlinx.coroutines.test.TestDispatcher
     private lateinit var testScope: CoroutineScope
+    private lateinit var storeScope: CoroutineScope
     private val zone = ZoneId.of("America/Havana")
 
     private lateinit var context: Context
     private lateinit var db: AppDatabase
     private lateinit var repository: LuzIslaRepository
     private lateinit var prefsRepo: UserPreferencesRepository
+    private val viewModelStores = mutableListOf<ViewModelStore>()
+
+    private fun <T : ViewModel> registerVm(factory: () -> T, clazz: Class<T>): T {
+        val store = ViewModelStore()
+        viewModelStores += store
+        return ViewModelProvider(
+            store,
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <VM : ViewModel> create(modelClass: Class<VM>): VM = factory() as VM
+            }
+        )[clazz]
+    }
 
     private fun epochAt(date: LocalDate, hour: Int = 0, minute: Int = 0): Long =
         date.atTime(LocalTime.of(hour, minute)).atZone(zone).toInstant().toEpochMilli()
 
     @Before
     fun setUp() {
+        testDispatcher = UnconfinedTestDispatcher()
         Dispatchers.setMain(testDispatcher)
         testScope = CoroutineScope(SupervisorJob() + testDispatcher)
+        storeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         context = ApplicationProvider.getApplicationContext()
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        val prefsFile = File(tempFolder.newFolder(), "improvements_prefs.preferences_pb")
+        val prefsFile = File(tempFolder.newFolder(), "improvements_${System.nanoTime()}.preferences_pb")
         val dataStore = PreferenceDataStoreFactory.create(
-            scope = testScope,
+            scope = storeScope,
             produceFile = { prefsFile }
         )
         prefsRepo = UserPreferencesRepository(dataStore)
@@ -106,9 +126,12 @@ class ProgrammingAndCalendarImprovementsTest {
 
     @After
     fun tearDown() {
-        Dispatchers.resetMain()
+        viewModelStores.forEach { it.clear() }
+        viewModelStores.clear()
         testScope.cancel()
+        storeScope.cancel()
         db.close()
+        Dispatchers.resetMain()
     }
 
     @Test
@@ -161,7 +184,7 @@ class ProgrammingAndCalendarImprovementsTest {
             )
         )
 
-        val vm1 = CircuitsViewModel(context, repository, prefsRepo)
+        val vm1 = registerVm({ CircuitsViewModel(context, repository, prefsRepo) }, CircuitsViewModel::class.java)
         val collect1 = testScope.launch { vm1.uiState.collect {} }
         try {
             val allState = vm1.uiState.first { !it.isLoading && it.cycles.size == 4 }
@@ -182,7 +205,7 @@ class ProgrammingAndCalendarImprovementsTest {
         }
 
         // Simulate app restart with new ViewModel reading same UserPreferencesRepository
-        val vm2 = CircuitsViewModel(context, repository, prefsRepo)
+        val vm2 = registerVm({ CircuitsViewModel(context, repository, prefsRepo) }, CircuitsViewModel::class.java)
         val collect2 = testScope.launch { vm2.uiState.collect {} }
         try {
             val restored = vm2.uiState.first { !it.isLoading }
@@ -200,7 +223,7 @@ class ProgrammingAndCalendarImprovementsTest {
         repository.upsertGroup(ScheduleGroup(id = "g_act", name = "Activo", referenceEpochMillis = now, isActive = true))
         repository.upsertGroup(ScheduleGroup(id = "g_off", name = "Inactivo", referenceEpochMillis = now, isActive = false))
 
-        val vm = CircuitsViewModel(context, repository, prefsRepo)
+        val vm = registerVm({ CircuitsViewModel(context, repository, prefsRepo) }, CircuitsViewModel::class.java)
         val collectJob = testScope.launch { vm.uiState.collect {} }
         try {
             vm.setOnlyCurrentProgramming(true).join()
@@ -254,9 +277,10 @@ class ProgrammingAndCalendarImprovementsTest {
             )
         }
 
-        val vm = CircuitsViewModel(context, repository, prefsRepo)
+        val vm = registerVm({ CircuitsViewModel(context, repository, prefsRepo) }, CircuitsViewModel::class.java)
         vm.selectPrimaryTab(CircuitsPrimaryTab.PROGRAMMING)
         vm.selectProgrammingSubTab(ProgrammingSubTab.CYCLES)
+        runBlocking { vm.uiState.first { !it.isLoading } }
 
         composeRule.setContent {
             LuzIslaTheme {
@@ -325,7 +349,7 @@ class ProgrammingAndCalendarImprovementsTest {
         repository.upsertCycle(RotationCycle(id = "cyc_2", name = "C2", referenceEpochMillis = epochAt(dec12, 8), orderedGroupIds = listOf("g1")))
         prefsRepo.setCalendarWeekStart(CalendarWeekStart.MONDAY_ISO)
 
-        val vm = CalendarViewModel(repository, prefsRepo)
+        val vm = registerVm({ CalendarViewModel(repository, prefsRepo) }, CalendarViewModel::class.java)
         val collectJob = testScope.launch { vm.uiState.collect {} }
         try {
             vm.selectDate(dec10)
@@ -392,7 +416,7 @@ class ProgrammingAndCalendarImprovementsTest {
                 reason = "Mantenimiento previo"
             )
         )
-        val vm = CalendarViewModel(repository, prefsRepo)
+        val vm = registerVm({ CalendarViewModel(repository, prefsRepo) }, CalendarViewModel::class.java)
         val collectJob = testScope.launch { vm.uiState.collect {} }
         try {
             val state = vm.uiState.first { !it.isLoading && it.snapshot.cycles.size == 1 && it.snapshot.manualExceptions.size == 1 }
@@ -412,7 +436,7 @@ class ProgrammingAndCalendarImprovementsTest {
             prefsRepo.setCalendarWeekStart(CalendarWeekStart.MONDAY_ISO)
         }
 
-        val vm = CalendarViewModel(repository, prefsRepo)
+        val vm = registerVm({ CalendarViewModel(repository, prefsRepo) }, CalendarViewModel::class.java)
         vm.selectDate(dec5)
 
         composeRule.setContent {
@@ -506,9 +530,10 @@ class ProgrammingAndCalendarImprovementsTest {
             )
         }
 
-        val vm = CircuitsViewModel(context, repository, prefsRepo)
+        val vm = registerVm({ CircuitsViewModel(context, repository, prefsRepo) }, CircuitsViewModel::class.java)
         vm.selectPrimaryTab(CircuitsPrimaryTab.PROGRAMMING)
         vm.selectProgrammingSubTab(ProgrammingSubTab.CYCLES)
+        runBlocking { vm.uiState.first { !it.isLoading } }
 
         composeRule.setContent {
             LuzIslaTheme {
@@ -578,9 +603,10 @@ class ProgrammingAndCalendarImprovementsTest {
             )
         }
 
-        val vm = CircuitsViewModel(context, repository, prefsRepo)
+        val vm = registerVm({ CircuitsViewModel(context, repository, prefsRepo) }, CircuitsViewModel::class.java)
         vm.selectPrimaryTab(CircuitsPrimaryTab.PROGRAMMING)
         vm.selectProgrammingSubTab(ProgrammingSubTab.CYCLES)
+        runBlocking { vm.uiState.first { !it.isLoading } }
 
         composeRule.setContent {
             LuzIslaTheme {
@@ -688,9 +714,10 @@ class ProgrammingAndCalendarImprovementsTest {
             )
         }
 
-        val vm = CircuitsViewModel(context, repository, prefsRepo)
+        val vm = registerVm({ CircuitsViewModel(context, repository, prefsRepo) }, CircuitsViewModel::class.java)
         vm.selectPrimaryTab(CircuitsPrimaryTab.PROGRAMMING)
         vm.selectProgrammingSubTab(ProgrammingSubTab.GROUPS)
+        runBlocking { vm.uiState.first { !it.isLoading } }
 
         composeRule.setContent {
             LuzIslaTheme {
