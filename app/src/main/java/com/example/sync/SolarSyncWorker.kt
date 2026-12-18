@@ -28,7 +28,7 @@ class SolarSyncWorker(
 
         val zoneId = ScheduleEngine.effectiveZone(prefs.useSystemTimezone, prefs.manualTimezoneId)
         val outcome = SunriseSunsetService(prefsRepo).syncIfNeeded(zoneId = zoneId, force = false)
-        if (outcome is SolarSyncOutcome.SyncedFromNetwork && outcome.timesChanged) {
+        if (outcome is SolarSyncOutcome.SyncedFromNetwork && outcome.isNewDay && outcome.timesChanged) {
             prefsRepo.triggerPendingSolarBanner()
         }
         return when (outcome) {

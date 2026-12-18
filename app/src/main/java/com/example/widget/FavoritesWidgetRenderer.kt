@@ -177,6 +177,89 @@ internal object FavoritesWidgetRenderer {
             favoriteCount = favorites.size,
             verticalPaddingDp = padVDp * 2
         )
+
+        val useTwoColumnPairs = effW >= 240 && favorites.size > metrics.maxRows
+        if (useTwoColumnPairs) {
+            val pairCapacity = metrics.maxRows * 2
+            val hasOverflow = favorites.size > pairCapacity
+            val visibleCount = if (hasOverflow && metrics.maxRows > 1) {
+                (metrics.maxRows - 1) * 2
+            } else {
+                favorites.size.coerceAtMost(pairCapacity)
+            }
+            val labelTextSp = (metrics.labelTextSizeSp - 0.5f).coerceAtLeast(10f) * fontCompensation
+            val statusTextSp = (metrics.statusTextSizeSp - 0.5f).coerceAtLeast(9.5f) * fontCompensation
+
+            favorites.take(visibleCount).chunked(2).forEachIndexed { rowIdx, pair ->
+                val pairRow = RemoteViews(context.packageName, R.layout.widget_favorite_pair_row)
+                val rowPadPx = WidgetUpdateHelper.dpToPx(context, metrics.rowPadVerticalDp)
+                pairRow.setViewPadding(R.id.widget_favorite_pair_root, 0, rowPadPx, 0, rowPadPx)
+
+                bindPairCell(
+                    context = context,
+                    appWidgetId = appWidgetId,
+                    row = pairRow,
+                    cellIndex = rowIdx * 2,
+                    circuit = pair[0],
+                    favoritesSize = favorites.size,
+                    snapshot = snapshot,
+                    now = now,
+                    zoneId = zoneId,
+                    palette = palette,
+                    content = content,
+                    labelTextSp = labelTextSp,
+                    statusTextSp = statusTextSp,
+                    containerId = R.id.widget_fav_left_container,
+                    dotId = R.id.widget_fav_left_dot,
+                    labelId = R.id.widget_fav_left_label,
+                    statusId = R.id.widget_fav_left_status
+                )
+
+                val second = pair.getOrNull(1)
+                if (second != null) {
+                    pairRow.setViewVisibility(R.id.widget_fav_right_container, View.VISIBLE)
+                    bindPairCell(
+                        context = context,
+                        appWidgetId = appWidgetId,
+                        row = pairRow,
+                        cellIndex = rowIdx * 2 + 1,
+                        circuit = second,
+                        favoritesSize = favorites.size,
+                        snapshot = snapshot,
+                        now = now,
+                        zoneId = zoneId,
+                        palette = palette,
+                        content = content,
+                        labelTextSp = labelTextSp,
+                        statusTextSp = statusTextSp,
+                        containerId = R.id.widget_fav_right_container,
+                        dotId = R.id.widget_fav_right_dot,
+                        labelId = R.id.widget_fav_right_label,
+                        statusId = R.id.widget_fav_right_status
+                    )
+                } else {
+                    pairRow.setViewVisibility(R.id.widget_fav_right_container, View.INVISIBLE)
+                }
+                views.addView(R.id.widget_favorites_list, pairRow)
+            }
+
+            if (hasOverflow) {
+                val remaining = favorites.size - visibleCount
+                val moreRow = RemoteViews(context.packageName, R.layout.widget_favorite_item_row)
+                moreRow.setImageViewResource(R.id.widget_fav_dot, R.drawable.widget_dot_unknown)
+                moreRow.setTextViewText(R.id.widget_fav_label, "+$remaining favoritos más")
+                moreRow.setTextColor(R.id.widget_fav_label, palette.mutedColor)
+                moreRow.setTextViewTextSize(R.id.widget_fav_label, TypedValue.COMPLEX_UNIT_SP, (metrics.labelTextSizeSp - 0.5f).coerceAtLeast(9.5f))
+                moreRow.setViewVisibility(R.id.widget_fav_next, View.GONE)
+                moreRow.setTextViewText(R.id.widget_fav_status, "Ver")
+                moreRow.setTextColor(R.id.widget_fav_status, palette.secondaryColor)
+                moreRow.setTextViewTextSize(R.id.widget_fav_status, TypedValue.COMPLEX_UNIT_SP, (metrics.statusTextSizeSp - 0.5f).coerceAtLeast(9.5f))
+                moreRow.setOnClickPendingIntent(R.id.widget_favorite_row_root, openAppPi)
+                views.addView(R.id.widget_favorites_list, moreRow)
+            }
+            return views
+        }
+
         val hasOverflow = favorites.size > metrics.maxRows
         val visibleCount = if (hasOverflow && metrics.maxRows > 1) {
             metrics.maxRows - 1
@@ -184,8 +267,13 @@ internal object FavoritesWidgetRenderer {
             favorites.size.coerceAtMost(metrics.maxRows)
         }
 
-        val narrowRow = effW < 155
-        val statusReserveDp = if (content.showFavoriteRemaining) 80 else 16
+        val narrowRow = effW < 180
+        val showNextHint = effW >= 240 && content.showFavoriteRemaining
+        val statusReserveDp = if (content.showFavoriteRemaining) {
+            if (showNextHint) 136 else 72
+        } else {
+            16
+        }
         val availableRowLabelDp = (effW - (padHDp * 2) - statusReserveDp).coerceAtLeast(52)
 
         favorites.take(visibleCount).forEachIndexed { index, circuit ->
@@ -235,6 +323,26 @@ internal object FavoritesWidgetRenderer {
             row.setTextColor(R.id.widget_fav_label, palette.titleColor)
             row.setTextViewTextSize(R.id.widget_fav_label, TypedValue.COMPLEX_UNIT_SP, labelTextSp)
 
+            if (showNextHint && eval.state != ScheduledState.UNKNOWN) {
+                val nextText = when {
+                    eval.state == ScheduledState.SERVICE_SCHEDULED && eval.currentIntervalEndMillis != null ->
+                        "Corte ${ScheduleEngine.formatTime(eval.currentIntervalEndMillis, use24h, zoneId)}"
+                    eval.nextServiceStartMillis != null ->
+                        "Próx. ${ScheduleEngine.formatTime(eval.nextServiceStartMillis, use24h, zoneId)}"
+                    else -> null
+                }
+                if (nextText != null) {
+                    row.setViewVisibility(R.id.widget_fav_next, View.VISIBLE)
+                    row.setTextViewText(R.id.widget_fav_next, nextText)
+                    row.setTextColor(R.id.widget_fav_next, palette.mutedColor)
+                    row.setTextViewTextSize(R.id.widget_fav_next, TypedValue.COMPLEX_UNIT_SP, 9.5f * fontCompensation)
+                } else {
+                    row.setViewVisibility(R.id.widget_fav_next, View.GONE)
+                }
+            } else {
+                row.setViewVisibility(R.id.widget_fav_next, View.GONE)
+            }
+
             if (content.showFavoriteRemaining) {
                 row.setViewVisibility(R.id.widget_fav_status, View.VISIBLE)
                 row.setTextViewText(R.id.widget_fav_status, statusLabel)
@@ -264,6 +372,7 @@ internal object FavoritesWidgetRenderer {
             moreRow.setTextViewText(R.id.widget_fav_label, "+$remaining favoritos más")
             moreRow.setTextColor(R.id.widget_fav_label, palette.mutedColor)
             moreRow.setTextViewTextSize(R.id.widget_fav_label, TypedValue.COMPLEX_UNIT_SP, (metrics.labelTextSizeSp - 0.5f).coerceAtLeast(9.5f))
+            moreRow.setViewVisibility(R.id.widget_fav_next, View.GONE)
             moreRow.setTextViewText(R.id.widget_fav_status, "Ver")
             moreRow.setTextColor(R.id.widget_fav_status, palette.secondaryColor)
             moreRow.setTextViewTextSize(R.id.widget_fav_status, TypedValue.COMPLEX_UNIT_SP, (metrics.statusTextSizeSp - 0.5f).coerceAtLeast(9.5f))
@@ -272,6 +381,73 @@ internal object FavoritesWidgetRenderer {
         }
 
         return views
+    }
+
+    private fun bindPairCell(
+        context: Context,
+        appWidgetId: Int,
+        row: RemoteViews,
+        cellIndex: Int,
+        circuit: Circuit,
+        favoritesSize: Int,
+        snapshot: ScheduleSnapshot,
+        now: Instant,
+        zoneId: ZoneId,
+        palette: WidgetSurfacePalette,
+        content: WidgetContentOptions,
+        labelTextSp: Float,
+        statusTextSp: Float,
+        containerId: Int,
+        dotId: Int,
+        labelId: Int,
+        statusId: Int
+    ) {
+        val eval = ScheduleEngine.evaluateCircuit(circuit, snapshot, now, zoneId)
+        val (dotRes, statusColor, statusLabel) = when (eval.state) {
+            ScheduledState.SERVICE_SCHEDULED -> Triple(
+                R.drawable.widget_dot_service,
+                palette.serviceAccent,
+                eval.remainingMillis?.let { formatCompactDuration(it) } ?: "Luz"
+            )
+            ScheduledState.OUTAGE_SCHEDULED -> Triple(
+                R.drawable.widget_dot_outage,
+                palette.outageAccent,
+                eval.remainingMillis?.let { formatCompactDuration(it) } ?: "Sin luz"
+            )
+            ScheduledState.UNKNOWN -> Triple(
+                R.drawable.widget_dot_unknown,
+                palette.unknownAccent,
+                "Sin info"
+            )
+        }
+        row.setImageViewResource(dotId, dotRes)
+        val prefix = if (circuit.isPrimaryHome && favoritesSize > 1) "⌂ " else ""
+        val label = if (content.showFavoriteNames && circuit.customName.isNotBlank()) {
+            "$prefix${circuit.code} · ${circuit.customName}"
+        } else {
+            "$prefix${circuit.code}"
+        }
+        row.setTextViewText(labelId, label)
+        row.setTextColor(labelId, palette.titleColor)
+        row.setTextViewTextSize(labelId, TypedValue.COMPLEX_UNIT_SP, labelTextSp)
+        if (content.showFavoriteRemaining) {
+            row.setViewVisibility(statusId, View.VISIBLE)
+            row.setTextViewText(statusId, statusLabel)
+            row.setTextColor(statusId, statusColor)
+            row.setTextViewTextSize(statusId, TypedValue.COMPLEX_UNIT_SP, statusTextSp)
+        } else {
+            row.setViewVisibility(statusId, View.GONE)
+        }
+        val circuitPi = PendingIntent.getActivity(
+            context,
+            7000 + (appWidgetId * 32) + cellIndex,
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(ScheduleNotificationManager.EXTRA_CIRCUIT_CODE, circuit.code)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        row.setOnClickPendingIntent(containerId, circuitPi)
     }
 
     internal data class FavoritesLayoutMetrics(

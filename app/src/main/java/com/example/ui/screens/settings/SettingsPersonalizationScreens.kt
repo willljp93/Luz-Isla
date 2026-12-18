@@ -26,9 +26,7 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Schedule
@@ -37,7 +35,6 @@ import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -62,16 +59,12 @@ import com.example.data.preferences.UserPreferences
 import com.example.domain.engine.ScheduleEngine
 import com.example.domain.model.BottomBarBehavior
 import com.example.domain.model.ThemeMode
-import com.example.domain.model.WidgetBackdrop
-import com.example.domain.model.WidgetContentOptions
-import com.example.domain.model.WidgetTheme
 import com.example.ui.components.IslaEmblemBadge
 import com.example.ui.components.PreferenceGroupCard
 import com.example.ui.components.PreferenceInsetDivider
 import com.example.ui.components.PreferenceRadioCard
 import com.example.ui.components.PreferenceSectionHeader
 import com.example.ui.components.PreferenceSwitchRow
-import com.example.ui.components.SingleLineScrollableRow
 import java.time.Instant
 import java.time.ZoneId
 
@@ -85,9 +78,6 @@ fun LazyListScope.appearanceDetailItems(
     onSetCenterTimelineOnNow: (Boolean) -> Unit,
     onSetTimelineHourStepHours: (Int) -> Unit,
     onSetShowProgrammingInfoDefault: (Boolean) -> Unit,
-    onSetWidgetTheme: (WidgetTheme) -> Unit,
-    onSetWidgetBackdrop: (WidgetBackdrop) -> Unit,
-    onSetWidgetDefaultContent: (WidgetContentOptions) -> Unit,
     onSetDynamicLauncherIcon: (Boolean) -> Unit,
     onReplayOnboarding: () -> Unit
 ) {
@@ -212,158 +202,7 @@ fun LazyListScope.appearanceDetailItems(
         }
     }
 
-    item(key = "appearance_widgets_group") {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PreferenceSectionHeader("Widgets en pantalla")
-            PreferenceGroupCard {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(16.dp)
-                ) {
-                    Text(
-                        text = "Estilo predeterminado",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = "Base para nuevos widgets. Cada widget puede personalizarse aparte al agregarlo o mantenerlo pulsado.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = "Tema",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Medium
-                    )
-                    SingleLineScrollableRow(
-                        spacing = 6.dp,
-                        selectedKey = p.widgetTheme
-                    ) {
-                        WidgetTheme.entries.forEach { theme ->
-                            val themeIcon = when (theme) {
-                                WidgetTheme.SYSTEM -> Icons.Filled.BrightnessAuto
-                                WidgetTheme.LIGHT -> Icons.Filled.LightMode
-                                WidgetTheme.DARK -> Icons.Filled.DarkMode
-                            }
-                            FilterChip(
-                                selected = p.widgetTheme == theme,
-                                onClick = { onSetWidgetTheme(theme) },
-                                leadingIcon = {
-                                    Icon(imageVector = themeIcon, contentDescription = null, modifier = Modifier.size(16.dp))
-                                },
-                                label = { Text(theme.label, maxLines = 1, softWrap = false) },
-                                modifier = Modifier
-                                    .scrollableItemKey(theme)
-                                    .defaultMinSize(minHeight = 48.dp)
-                                    .testTag("settings_widget_theme_${theme.name.lowercase()}")
-                            )
-                        }
-                    }
 
-                    Text(
-                        text = "Tipo de transparencia",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Medium
-                    )
-                    SingleLineScrollableRow(
-                        spacing = 6.dp,
-                        selectedKey = p.widgetBackdrop
-                    ) {
-                        WidgetBackdrop.entries.forEach { backdrop ->
-                            val backdropIcon = when (backdrop) {
-                                WidgetBackdrop.SOLID -> Icons.Filled.Layers
-                                WidgetBackdrop.ACRYLIC -> Icons.Filled.Opacity
-                                WidgetBackdrop.TRANSPARENT -> Icons.Filled.AutoAwesome
-                            }
-                            FilterChip(
-                                selected = p.widgetBackdrop == backdrop,
-                                onClick = { onSetWidgetBackdrop(backdrop) },
-                                leadingIcon = {
-                                    Icon(imageVector = backdropIcon, contentDescription = null, modifier = Modifier.size(16.dp))
-                                },
-                                label = { Text(backdrop.label, maxLines = 1, softWrap = false) },
-                                modifier = Modifier
-                                    .scrollableItemKey(backdrop)
-                                    .defaultMinSize(minHeight = 48.dp)
-                                    .testTag("settings_widget_backdrop_${backdrop.name.lowercase()}")
-                            )
-                        }
-                    }
-                }
-                PreferenceInsetDivider()
-                val content = p.widgetDefaultContent
-                PreferenceSwitchRow(
-                    title = "Nombre del circuito",
-                    subtitle = "Muestra el nombre propio junto al código",
-                    icon = Icons.Filled.Tune,
-                    checked = content.showCircuitName,
-                    onCheckedChange = { onSetWidgetDefaultContent(content.copy(showCircuitName = it)) },
-                    modifier = Modifier.testTag("settings_widget_default_show_name")
-                )
-                PreferenceInsetDivider()
-                PreferenceSwitchRow(
-                    title = "Detalles del circuito",
-                    subtitle = "Muestra el reparto o nota descriptiva",
-                    icon = Icons.Outlined.Info,
-                    checked = content.showDetails,
-                    onCheckedChange = { onSetWidgetDefaultContent(content.copy(showDetails = it)) },
-                    modifier = Modifier.testTag("settings_widget_default_show_details")
-                )
-                PreferenceInsetDivider()
-                PreferenceSwitchRow(
-                    title = "Insignia de estado",
-                    subtitle = "Etiqueta CON SERVICIO / SIN SERVICIO",
-                    icon = Icons.Filled.AutoAwesome,
-                    checked = content.showStatusBadge,
-                    onCheckedChange = { onSetWidgetDefaultContent(content.copy(showStatusBadge = it)) },
-                    modifier = Modifier.testTag("settings_widget_default_show_badge")
-                )
-                PreferenceInsetDivider()
-                PreferenceSwitchRow(
-                    title = "Tiempo restante",
-                    subtitle = "Cuenta regresiva del período actual",
-                    icon = Icons.Filled.Schedule,
-                    checked = content.showRemainingTime,
-                    onCheckedChange = { onSetWidgetDefaultContent(content.copy(showRemainingTime = it)) },
-                    modifier = Modifier.testTag("settings_widget_default_show_remaining")
-                )
-                PreferenceInsetDivider()
-                PreferenceSwitchRow(
-                    title = "Próximo cambio",
-                    subtitle = "Hora estimada del siguiente servicio o corte",
-                    icon = Icons.Filled.AccessTime,
-                    checked = content.showNextChange,
-                    onCheckedChange = { onSetWidgetDefaultContent(content.copy(showNextChange = it)) },
-                    modifier = Modifier.testTag("settings_widget_default_show_next")
-                )
-                PreferenceInsetDivider()
-                PreferenceSwitchRow(
-                    title = "Período actual",
-                    subtitle = "Horario completo del bloque en widgets grandes",
-                    icon = Icons.Filled.Timeline,
-                    checked = content.showCurrentPeriod,
-                    onCheckedChange = { onSetWidgetDefaultContent(content.copy(showCurrentPeriod = it)) },
-                    modifier = Modifier.testTag("settings_widget_default_show_period")
-                )
-                PreferenceInsetDivider()
-                PreferenceSwitchRow(
-                    title = "Hora de actualización y recarga",
-                    subtitle = "Pie horario y botón de refresco en widgets",
-                    icon = Icons.Filled.RestartAlt,
-                    checked = content.showUpdateTimeAndRefresh,
-                    onCheckedChange = {
-                        onSetWidgetDefaultContent(
-                            content.copy(
-                                showUpdateTimeAndRefresh = it,
-                                showFavoritesHeaderTime = it
-                            )
-                        )
-                    },
-                    modifier = Modifier.testTag("settings_widget_default_show_refresh")
-                )
-            }
-        }
-    }
 
     item(key = "appearance_icon_assistant_group") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

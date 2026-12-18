@@ -190,13 +190,15 @@ class HttpsSyncManager(
                     ?: System.currentTimeMillis()
                 val remoteVersionName = decoded.payload.displayVersion(ts)
 
+                val exactSameBodyHash = prefs.lastRemoteJsonHash.isNotBlank() && bodyHash == prefs.lastRemoteJsonHash
                 val sameNumeric = decoded.payload.configVersion <= prefs.lastRemoteConfigVersion
                 val sameName = decoded.payload.configVersionName.isBlank() ||
                     decoded.payload.configVersionName == prefs.lastRemoteConfigVersionName
                 val sameContent = prefs.lastRemoteJsonHash.isBlank() || bodyHash == prefs.lastRemoteJsonHash
-                val isAlreadyUpToDate = prefs.lastRemoteConfigVersion > 0 && sameNumeric && sameName && sameContent
+                val isAlreadyUpToDate = exactSameBodyHash ||
+                    (prefs.lastRemoteConfigVersion > 0 && sameNumeric && sameName && sameContent)
                 val activeRemoteLabel = prefs.lastRemoteConfigVersionName.ifBlank {
-                    "v${prefs.lastRemoteConfigVersion}"
+                    if (prefs.lastRemoteConfigVersion > 0) "v${prefs.lastRemoteConfigVersion}" else remoteVersionName
                 }
 
                 SyncFetchResult.Ready(
@@ -304,6 +306,8 @@ class HttpsSyncManager(
                     null
                 }
             )
+        } else {
+            prefsRepo.clearPendingConfigChangeBanner()
         }
 
         val sourcePrefix = if (decoded.sha256Status == Sha256Status.VERIFIED) {
@@ -353,6 +357,7 @@ class HttpsSyncManager(
                     val msg = "Ya tienes la versión más reciente (${fetchResult.activeRemoteLabel})."
                     prefsRepo.recordSyncStatus(msg, isFailure = false)
                     prefsRepo.clearSourcePendingRetry(UserPreferencesRepository.RETRY_SOURCE_CONFIG)
+                    prefsRepo.clearPendingConfigChangeBanner()
                     return@withContext SyncOutcome.UpToDate(
                         version = fetchResult.activeRemoteVersion,
                         versionName = fetchResult.activeRemoteLabel

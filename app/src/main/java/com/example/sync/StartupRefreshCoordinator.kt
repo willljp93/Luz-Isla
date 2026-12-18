@@ -157,8 +157,11 @@ class StartupRefreshCoordinator(
     ): SolarSyncOutcome {
         val outcome = SunriseSunsetService(prefsRepo, solarFetcher)
             .syncIfNeeded(zoneId = zoneId, today = today, force = false)
-        if (outcome is SolarSyncOutcome.SyncedFromNetwork && outcome.timesChanged) {
-            prefsRepo.triggerPendingSolarBanner(nowMillis)
+        when {
+            outcome is SolarSyncOutcome.SyncedFromNetwork && outcome.isNewDay && outcome.timesChanged ->
+                prefsRepo.triggerPendingSolarBanner(nowMillis)
+            outcome is SolarSyncOutcome.UsedTodayCache ->
+                prefsRepo.clearPendingSolarBanner()
         }
         return outcome
     }

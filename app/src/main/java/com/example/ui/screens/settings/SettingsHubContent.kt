@@ -42,7 +42,7 @@ enum class SettingsDestination(
 ) {
     APPEARANCE(
         title = "Apariencia e interfaz",
-        subtitle = "Tema, barra, animaciones y widgets"
+        subtitle = "Tema, barra, animaciones e ícono"
     ),
     TIMEZONE_FORMAT(
         title = "Zona horaria y formato",
@@ -165,7 +165,6 @@ fun SettingsHubContent(
                         ) {
                             PersonalizationGroup(
                                 themeLabel = themeLabel,
-                                widgetStyleLabel = "${p.widgetTheme.label} · ${p.widgetBackdrop.label}",
                                 liteMode = p.liteMode,
                                 onNavigate = onNavigate
                             )
@@ -200,7 +199,6 @@ fun SettingsHubContent(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         PersonalizationGroup(
                             themeLabel = themeLabel,
-                            widgetStyleLabel = "${p.widgetTheme.label} · ${p.widgetBackdrop.label}",
                             liteMode = p.liteMode,
                             onNavigate = onNavigate
                         )
@@ -242,7 +240,6 @@ fun SettingsHubContent(
 @Composable
 private fun PersonalizationGroup(
     themeLabel: String,
-    widgetStyleLabel: String,
     liteMode: Boolean,
     onNavigate: (SettingsDestination) -> Unit
 ) {
@@ -252,7 +249,7 @@ private fun PersonalizationGroup(
         PreferenceNavigationRow(
             icon = Icons.Filled.Palette,
             title = "Apariencia e interfaz",
-            subtitle = "${litePrefix}Tema $themeLabel • Widgets: $widgetStyleLabel • Barra e ícono",
+            subtitle = "${litePrefix}Tema $themeLabel • Barra, animaciones e ícono",
             badgeText = themeLabel,
             onClick = { onNavigate(SettingsDestination.APPEARANCE) },
             modifier = Modifier.testTag("settings_hub_appearance")

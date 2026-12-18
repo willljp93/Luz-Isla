@@ -10,6 +10,7 @@ import com.example.data.preferences.UserPreferencesRepository
 import com.example.data.repository.LuzIslaRepository
 import com.example.domain.engine.ScheduleEngine
 import com.example.domain.model.CircuitStatusEvaluation
+import com.example.domain.model.HomeViewMode
 import com.example.domain.model.ScheduleSnapshot
 import com.example.domain.model.ScheduledState
 import com.example.domain.model.ThemeMode
@@ -96,7 +97,7 @@ data class HomeUiState(
     val lastUpdateMillis: Long = 0L,
     val searchQuery: String = "",
     val selectedFilter: HomeFilter = HomeFilter.ALL,
-    val compactMode: Boolean = false,
+    val viewMode: HomeViewMode = HomeViewMode.WIDE,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val use24h: Boolean = false,
     val zoneId: ZoneId = ScheduleEngine.HAVANA_ZONE,
@@ -125,6 +126,9 @@ data class HomeUiState(
     val isConfigChangeSummaryOpen: Boolean = false,
     val selectedDetailCode: String? = null
 ) {
+    val compactMode: Boolean
+        get() = viewMode == HomeViewMode.COMPACT
+
     val selectedEvaluation: CircuitStatusEvaluation?
         get() = selectedDetailCode?.let { code ->
             evaluations.firstOrNull { it.circuit.code.equals(code, ignoreCase = true) }
@@ -282,7 +286,7 @@ class HomeViewModel(
             lastUpdateMillis = prefs.lastForecastUpdateEpochMillis,
             searchQuery = query,
             selectedFilter = effectiveFilter,
-            compactMode = prefs.compactHomeCards,
+            viewMode = prefs.homeViewMode,
             themeMode = prefs.themeMode,
             use24h = prefs.use24HourFormat,
             zoneId = zoneId,
@@ -325,10 +329,19 @@ class HomeViewModel(
         selectedFilter.value = filter
     }
 
-    fun toggleCompactMode() {
-        viewModelScope.launch {
-            prefsRepo.setCompactHomeCards(!uiState.value.compactMode)
+    fun cycleViewMode() {
+        val nextMode = when (uiState.value.viewMode) {
+            HomeViewMode.WIDE -> HomeViewMode.COMPACT
+            HomeViewMode.COMPACT -> HomeViewMode.GRID_SQUARE
+            HomeViewMode.GRID_SQUARE -> HomeViewMode.WIDE
         }
+        viewModelScope.launch {
+            prefsRepo.setHomeViewMode(nextMode)
+        }
+    }
+
+    fun toggleCompactMode() {
+        cycleViewMode()
     }
 
     fun openCircuitDetail(code: String) {

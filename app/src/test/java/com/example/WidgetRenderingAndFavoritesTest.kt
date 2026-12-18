@@ -412,4 +412,148 @@ class WidgetRenderingAndFavoritesTest {
         assertTrue(!firstRowLabel.contains("Micro 70"))
         assertEquals(View.GONE, firstRow.findViewById<View>(R.id.widget_fav_status).visibility)
     }
+
+    @Test
+    fun `small widget abbreviates countdown like 11m instead of Faltan 00 11`() {
+        assertEquals("11m", WidgetUpdateHelper.formatAbbreviatedDuration(11L * 60_000L))
+        assertEquals("2h 15m", WidgetUpdateHelper.formatAbbreviatedDuration((2 * 60 + 15) * 60_000L))
+        assertEquals("3h", WidgetUpdateHelper.formatAbbreviatedDuration(3 * 60 * 60_000L))
+
+        val baseTime = Instant.parse("2026-12-03T15:00:00Z")
+        val outageGroup = ScheduleGroup(
+            id = "grp_out",
+            name = "Grupo Out",
+            serviceDurationMinutes = 240,
+            outageDurationMinutes = 720,
+            // Service was 03:00..07:00 UTC, outage is 07:00..19:00 UTC -> at 18:49:00Z, 11m remain
+            referenceEpochMillis = Instant.parse("2026-12-03T03:00:00Z").toEpochMilli(),
+            phaseOffsetMinutes = 0,
+            isActive = true
+        )
+        val snap = ScheduleSnapshot(
+            circuits = listOf(
+                Circuit(
+                    code = "A210",
+                    customName = "Micro 70",
+                    groupId = "grp_out",
+                    scheduleType = ScheduleType.ROTATING,
+                    isActive = true,
+                    isPrimaryHome = true
+                )
+            ),
+            groups = listOf(outageGroup),
+            cycles = emptyList(),
+            fixedRules = emptyList(),
+            explicitForecasts = emptyList(),
+            manualExceptions = emptyList(),
+            relations = emptyList()
+        )
+        val options = Bundle().apply {
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 125)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 125)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 76)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 76)
+        }
+        val testNow = Instant.parse("2026-12-03T18:49:00Z")
+        val rv = WidgetUpdateHelper.buildCircuitRemoteViews(
+            context = context,
+            appWidgetId = 201,
+            options = options,
+            surface = ResolvedWidgetSurface.DARK,
+            circuitCode = "A210",
+            snapshot = snap,
+            now = testNow,
+            zoneId = zoneId,
+            use24h = false,
+            providerClass = PrimaryFavoriteWidgetProvider::class.java
+        )
+        val inflated = rv.apply(context, FrameLayout(context))
+        val remainingText = inflated.findViewById<TextView>(R.id.widget_remaining).text.toString()
+        assertEquals("11m", remainingText)
+    }
+
+    @Test
+    fun `wide short and wide large widgets rearrange content side by side and favorites uses 2 columns when wide and crowded`() {
+        val snapshot = sampleSnapshot()
+
+        // Wide short (300x85) -> uses widget_circuit_wide (two-column horizontal layout)
+        val wideShortOpts = Bundle().apply {
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 300)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 300)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 85)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 85)
+        }
+        val wideShortRv = WidgetUpdateHelper.buildCircuitRemoteViews(
+            context = context,
+            appWidgetId = 202,
+            options = wideShortOpts,
+            surface = ResolvedWidgetSurface.LIGHT,
+            circuitCode = "A210",
+            snapshot = snapshot,
+            now = now,
+            zoneId = zoneId,
+            use24h = false,
+            providerClass = PrimaryFavoriteWidgetProvider::class.java
+        )
+        val wideShortInflated = wideShortRv.apply(context, FrameLayout(context))
+        assertEquals(R.layout.widget_circuit_wide, wideShortRv.layoutId)
+        assertEquals("CON SERVICIO", wideShortInflated.findViewById<TextView>(R.id.widget_status_badge).text.toString())
+        assertEquals(View.VISIBLE, wideShortInflated.findViewById<View>(R.id.widget_period_line).visibility)
+
+        // Wide large (280x190) -> uses widget_circuit_large_wide (two-column dashboard)
+        val wideLargeOpts = Bundle().apply {
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 280)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 280)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 190)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 190)
+        }
+        val wideLargeRv = WidgetUpdateHelper.buildCircuitRemoteViews(
+            context = context,
+            appWidgetId = 203,
+            options = wideLargeOpts,
+            surface = ResolvedWidgetSurface.DARK_ACRYLIC,
+            circuitCode = "A210",
+            snapshot = snapshot,
+            now = now,
+            zoneId = zoneId,
+            use24h = true,
+            providerClass = PrimaryFavoriteWidgetProvider::class.java
+        )
+        val wideLargeInflated = wideLargeRv.apply(context, FrameLayout(context))
+        assertEquals(R.layout.widget_circuit_large_wide, wideLargeRv.layoutId)
+        assertEquals(View.VISIBLE, wideLargeInflated.findViewById<View>(R.id.widget_next_change).visibility)
+
+        // Wide favorites with 6 items in modest height -> 2-column pair rows
+        val sixFavs = (1..6).map { idx ->
+            Circuit(
+                code = "F0$idx",
+                customName = "Circuito $idx",
+                groupId = "grp_1",
+                scheduleType = ScheduleType.ROTATING,
+                isActive = true,
+                isFavorite = true
+            )
+        }
+        val wideFavOpts = Bundle().apply {
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 280)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 280)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 115)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 115)
+        }
+        val favPairRv = FavoritesWidgetRenderer.buildRemoteViews(
+            context = context,
+            appWidgetId = 204,
+            options = wideFavOpts,
+            palette = WidgetUpdateHelper.surfacePalette(ResolvedWidgetSurface.LIGHT),
+            snapshot = snapshot.copy(circuits = sixFavs),
+            now = now,
+            zoneId = zoneId,
+            use24h = true
+        )
+        val favPairInflated = favPairRv.apply(context, FrameLayout(context))
+        val favList = favPairInflated.findViewById<LinearLayout>(R.id.widget_favorites_list)
+        assertEquals(3, favList.childCount)
+        assertNotNull(favList.getChildAt(0).findViewById<View>(R.id.widget_favorite_pair_root))
+        assertNotNull(favList.getChildAt(0).findViewById<TextView>(R.id.widget_fav_right_label))
+    }
 }

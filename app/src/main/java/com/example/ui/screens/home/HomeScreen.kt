@@ -25,9 +25,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,6 +46,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.EventBusy
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.PowerOff
@@ -95,6 +98,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.domain.engine.ScheduleEngine
 import com.example.domain.model.CircuitStatusEvaluation
+import com.example.domain.model.HomeViewMode
 import com.example.domain.model.ScheduledState
 import com.example.domain.version.AppVersionConfig
 import com.example.ui.components.AllFavoritesSegmentedSwitch
@@ -173,6 +177,7 @@ fun HomeScreen(
     )
 
     val bottomOverlayPadding = LocalBottomOverlayPadding.current
+    val gridRows = remember(state.evaluations) { state.evaluations.chunked(2) }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -474,15 +479,20 @@ fun HomeScreen(
                                     .expressivePressScale(viewModeInteraction, pressedScale = 0.94f)
                             ) {
                                 IconButton(
-                                    onClick = viewModel::toggleCompactMode,
+                                    onClick = viewModel::cycleViewMode,
                                     interactionSource = viewModeInteraction,
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .testTag("home_compact_toggle")
                                 ) {
+                                    val (modeIcon, modeDesc) = when (state.viewMode) {
+                                        HomeViewMode.WIDE -> Icons.AutoMirrored.Filled.ViewList to "Cambiar a vista compacta"
+                                        HomeViewMode.COMPACT -> Icons.Filled.GridView to "Cambiar a vista en cuadrícula"
+                                        HomeViewMode.GRID_SQUARE -> Icons.Filled.ViewAgenda to "Cambiar a vista en tarjetas"
+                                    }
                                     Icon(
-                                        imageVector = if (state.compactMode) Icons.Filled.ViewAgenda else Icons.AutoMirrored.Filled.ViewList,
-                                        contentDescription = if (state.compactMode) "Vista en tarjetas" else "Vista compacta",
+                                        imageVector = modeIcon,
+                                        contentDescription = modeDesc,
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -605,9 +615,38 @@ fun HomeScreen(
                             )
                         }
                     }
+                } else if (state.viewMode == HomeViewMode.GRID_SQUARE) {
+                    items(
+                        items = gridRows,
+                        key = { row ->
+                            "grid_${row.first().circuit.code}_${row.getOrNull(1)?.circuit?.code.orEmpty()}"
+                        }
+                    ) { row ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            row.forEach { eval ->
+                                Box(modifier = Modifier.weight(1f)) {
+                                    SquareGridCircuitCard(
+                                        eval = eval,
+                                        use24h = state.use24h,
+                                        zoneId = state.zoneId,
+                                        electricPulse = electricPulse,
+                                        enableAnimations = state.enableElectricAnimations,
+                                        onClick = { viewModel.openCircuitDetail(eval.circuit.code) },
+                                        onToggleFavorite = { viewModel.toggleFavorite(eval.circuit.code) }
+                                    )
+                                }
+                            }
+                            if (row.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
                 } else {
                     items(state.evaluations, key = { it.circuit.code }) { eval ->
-                        if (state.compactMode) {
+                        if (state.viewMode == HomeViewMode.COMPACT) {
                             CompactCircuitRow(
                                 eval = eval,
                                 use24h = state.use24h,
@@ -1178,7 +1217,290 @@ private fun CompactCircuitRow(
 ) {
     val statusColors = LocalElectricStatusColors.current
     val circuit = eval.circuit
-    val (accent, container, _, icon, statusShort) = when (eval.state) {
+    val (accent, container, onContainer, icon, stateText) = when (eval.state) {
+        ScheduledState.SERVICE_SCHEDULED -> CardVisual(
+            statusColors.service,
+            statusColors.serviceContainer,
+            statusColors.onServiceContainer,
+            Icons.Filled.Bolt,
+            "Con servicio"
+        )
+        ScheduledState.OUTAGE_SCHEDULED -> CardVisual(
+            statusColors.outage,
+            statusColors.outageContainer,
+            statusColors.onOutageContainer,
+            Icons.Filled.PowerOff,
+            "Sin servicio"
+        )
+        ScheduledState.UNKNOWN -> CardVisual(
+            statusColors.unknown,
+            statusColors.unknownContainer,
+            statusColors.onUnknownContainer,
+            Icons.AutoMirrored.Filled.HelpOutline,
+            "Sin información"
+        )
+    }
+
+    val compactInteraction = remember { MutableInteractionSource() }
+    val fontScale = LocalDensity.current.fontScale
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = if (circuit.isPrimaryHome) {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLowest
+        },
+        border = BorderStroke(
+            width = if (circuit.isPrimaryHome) 1.6.dp else 1.dp,
+            color = if (circuit.isPrimaryHome) statusColors.favorite else accent.copy(alpha = 0.28f)
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .expressivePressScale(compactInteraction, pressedScale = 0.985f)
+            .clip(MaterialTheme.shapes.medium)
+            .testTag("circuit_compact_${circuit.code}")
+            .clickable(
+                interactionSource = compactInteraction,
+                indication = ripple(),
+                onClick = onClick
+            )
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+        ) {
+            if (circuit.isPrimaryHome) {
+                Row(
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = statusColors.favoriteContainer,
+                        border = BorderStroke(0.8.dp, statusColors.favorite.copy(alpha = 0.40f))
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Home,
+                                contentDescription = null,
+                                tint = statusColors.onFavoriteContainer,
+                                modifier = Modifier.size(11.dp)
+                            )
+                            Text(
+                                text = "Mi vivienda",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                                fontWeight = FontWeight.SemiBold,
+                                color = statusColors.onFavoriteContainer,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Prioridad en alertas",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                        color = statusColors.favorite,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                StatusEmblemIconBox(
+                    state = eval.state,
+                    accent = accent,
+                    container = container,
+                    icon = icon,
+                    contentDescription = stateText,
+                    electricPulse = electricPulse,
+                    enableAnimations = enableAnimations,
+                    boxSize = 32.dp,
+                    iconSize = 17.dp
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(1.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = circuit.displayTitle(),
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontSize = 13.sp,
+                            lineHeight = 16.sp
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        maxLines = if (fontScale >= 1.25f) 2 else 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (circuit.comment.isNotBlank()) {
+                        Text(
+                            text = circuit.comment,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 10.5.sp,
+                                lineHeight = 13.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("compact_card_comment_${circuit.code}")
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = onToggleFavorite,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        imageVector = if (circuit.isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                        contentDescription = if (circuit.isFavorite) "Quitar favorito" else "Agregar favorito",
+                        tint = if (circuit.isFavorite) statusColors.favorite else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+            }
+
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = container,
+                    border = BorderStroke(0.8.dp, accent.copy(alpha = 0.25f)),
+                    modifier = Modifier
+                        .align(Alignment.CenterVertically)
+                        .testTag("compact_card_status_${circuit.code}")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = onContainer,
+                            modifier = Modifier.size(11.dp)
+                        )
+                        Text(
+                            text = stateText,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            fontWeight = FontWeight.SemiBold,
+                            color = onContainer,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                if (eval.remainingMillis != null && eval.state != ScheduledState.UNKNOWN) {
+                    val remainingPrefix = if (eval.state == ScheduledState.SERVICE_SCHEDULED) "Quedan" else "Faltan"
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = Modifier.align(Alignment.CenterVertically)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Timer,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = "$remainingPrefix ${ScheduleEngine.formatDurationHms(eval.remainingMillis)}",
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp).asTabularNumeric(),
+                            fontFamily = JetBrainsMonoFontFamily,
+                            color = accent,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val wrapFooter = fontScale >= 1.25f || maxWidth < 235.dp
+                val periodStr = if (eval.currentIntervalStartMillis != null && eval.currentIntervalEndMillis != null) {
+                    "${ScheduleEngine.formatTime(eval.currentIntervalStartMillis, use24h, zoneId)}\u2060–\u2060${ScheduleEngine.formatTime(eval.currentIntervalEndMillis, use24h, zoneId)}"
+                } else {
+                    "Sin datos de horario"
+                }
+                val nextStr = if (eval.nextServiceStartMillis != null) {
+                    "Próx. serv.: ${ScheduleEngine.formatTime(eval.nextServiceStartMillis, use24h, zoneId)}"
+                } else {
+                    "Próx. serv.: --"
+                }
+                val footerSize = if (maxWidth >= 295.dp) 10.sp else 9.3.sp
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = Modifier.align(Alignment.CenterVertically)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Schedule,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(11.dp)
+                        )
+                        Text(
+                            text = periodStr,
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = footerSize),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = if (wrapFooter) 2 else 1,
+                            softWrap = wrapFooter,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("compact_card_period_${circuit.code}")
+                        )
+                    }
+                    Text(
+                        text = nextStr,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = footerSize),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = if (wrapFooter) 2 else 1,
+                        softWrap = wrapFooter,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .align(Alignment.CenterVertically)
+                            .testTag("compact_card_next_${circuit.code}")
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SquareGridCircuitCard(
+    eval: CircuitStatusEvaluation,
+    use24h: Boolean,
+    zoneId: java.time.ZoneId,
+    electricPulse: Float,
+    enableAnimations: Boolean,
+    onClick: () -> Unit,
+    onToggleFavorite: () -> Unit
+) {
+    val statusColors = LocalElectricStatusColors.current
+    val circuit = eval.circuit
+    val fontScale = LocalDensity.current.fontScale
+    val (accent, container, onContainer, icon, shortLabel) = when (eval.state) {
         ScheduledState.SERVICE_SCHEDULED -> CardVisual(
             statusColors.service,
             statusColors.serviceContainer,
@@ -1202,119 +1524,201 @@ private fun CompactCircuitRow(
         )
     }
 
-    val compactInteraction = remember { MutableInteractionSource() }
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = if (circuit.isPrimaryHome) {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLowest
+    val animatedBorderColor by animateColorAsState(
+        targetValue = when {
+            circuit.isPrimaryHome && eval.state == ScheduledState.SERVICE_SCHEDULED && enableAnimations ->
+                statusColors.service.copy(alpha = 0.50f + 0.50f * electricPulse)
+            circuit.isPrimaryHome -> statusColors.favorite
+            circuit.isFavorite && eval.state == ScheduledState.SERVICE_SCHEDULED && enableAnimations ->
+                accent.copy(alpha = 0.35f + 0.45f * electricPulse)
+            circuit.isFavorite -> accent.copy(alpha = 0.48f)
+            eval.state == ScheduledState.UNKNOWN -> MaterialTheme.colorScheme.outlineVariant
+            else -> accent.copy(alpha = 0.28f)
         },
-        border = BorderStroke(
-            width = if (circuit.isPrimaryHome) 1.6.dp else 1.dp,
-            color = if (circuit.isPrimaryHome) statusColors.favorite else MaterialTheme.colorScheme.outlineVariant
+        animationSpec = LuzIslaMotion.effectTween(LocalExpressiveMotionEnabled.current && enableAnimations, 180),
+        label = "grid_card_border"
+    )
+
+    val cardContainer = when {
+        circuit.isPrimaryHome -> MaterialTheme.colorScheme.surfaceContainerLow
+        eval.state == ScheduledState.UNKNOWN -> MaterialTheme.colorScheme.surfaceContainerLow
+        else -> MaterialTheme.colorScheme.surfaceContainerLowest
+    }
+
+    val liteMode = LocalLiteMode.current
+    val cardInteraction = remember { MutableInteractionSource() }
+    val squareModifier = if (fontScale < 1.2f) {
+        Modifier.aspectRatio(1f)
+    } else {
+        Modifier.defaultMinSize(minHeight = 156.dp)
+    }
+
+    Card(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = cardContainer),
+        border = BorderStroke(if (circuit.isPrimaryHome) 1.8.dp else 1.1.dp, animatedBorderColor),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = if (liteMode) 0.dp else if (circuit.isPrimaryHome) 2.dp else 1.dp
         ),
         modifier = Modifier
             .fillMaxWidth()
-            .expressivePressScale(compactInteraction, pressedScale = 0.985f)
-            .clip(MaterialTheme.shapes.medium)
-            .testTag("circuit_compact_${circuit.code}")
+            .then(squareModifier)
+            .expressivePressScale(cardInteraction, pressedScale = 0.975f)
+            .clip(MaterialTheme.shapes.large)
+            .testTag("circuit_grid_${circuit.code}")
             .clickable(
-                interactionSource = compactInteraction,
+                interactionSource = cardInteraction,
                 indication = ripple(),
                 onClick = onClick
             )
     ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                verticalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(11.dp)
             ) {
-                StatusEmblemIconBox(
-                    state = eval.state,
-                    accent = accent,
-                    container = container,
-                    icon = icon,
-                    contentDescription = statusShort,
-                    electricPulse = electricPulse,
-                    enableAnimations = enableAnimations,
-                    boxSize = 34.dp,
-                    iconSize = 18.dp
-                )
-                Spacer(modifier = Modifier.width(10.dp))
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    modifier = Modifier.weight(1f)
+                    verticalAlignment = Alignment.Top,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    if (circuit.isPrimaryHome) {
-                        Icon(
-                            imageVector = Icons.Filled.Home,
-                            contentDescription = "Mi vivienda",
-                            tint = statusColors.favorite,
-                            modifier = Modifier.size(15.dp)
-                        )
-                    }
-                    Text(
-                        text = circuit.displayTitle(),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        softWrap = true
-                    )
-                }
-                IconButton(
-                    onClick = onToggleFavorite,
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(
-                        imageVector = if (circuit.isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                        contentDescription = if (circuit.isFavorite) "Quitar favorito" else "Agregar favorito",
-                        tint = if (circuit.isFavorite) statusColors.favorite else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            val sub = if (eval.currentIntervalStartMillis != null && eval.currentIntervalEndMillis != null) {
-                "$statusShort • ${ScheduleEngine.formatTime(eval.currentIntervalStartMillis, use24h, zoneId)}\u2060–\u2060${ScheduleEngine.formatTime(eval.currentIntervalEndMillis, use24h, zoneId)}"
-            } else {
-                statusShort
-            }
-
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val subFontSize = if (maxWidth >= 310.dp) 11.5.sp else 11.sp
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = sub,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = subFontSize,
-                            lineHeight = (subFontSize.value + 3f).sp
-                        ),
-                        color = accent,
-                        softWrap = true,
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                         modifier = Modifier
-                            .align(Alignment.CenterVertically)
-                            .testTag("compact_card_status_${circuit.code}")
-                    )
-                    if (eval.remainingMillis != null && eval.state != ScheduledState.UNKNOWN) {
+                            .weight(1f)
+                            .padding(end = 36.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            StatusEmblemIconBox(
+                                state = eval.state,
+                                accent = accent,
+                                container = container,
+                                icon = icon,
+                                contentDescription = shortLabel,
+                                electricPulse = electricPulse,
+                                enableAnimations = enableAnimations,
+                                boxSize = 24.dp,
+                                iconSize = 14.dp
+                            )
+                            Text(
+                                text = circuit.code,
+                                style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (circuit.isPrimaryHome) {
+                                Icon(
+                                    imageVector = Icons.Filled.Home,
+                                    contentDescription = "Mi vivienda",
+                                    tint = statusColors.favorite,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
+                        }
+                        val secondaryName = circuit.customName.ifBlank { circuit.comment }
+                        if (secondaryName.isNotBlank()) {
+                            Text(
+                                text = secondaryName,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 10.5.sp,
+                                    lineHeight = 13.sp
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = if (fontScale >= 1.2f) 2 else 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = container,
+                        border = BorderStroke(0.8.dp, accent.copy(alpha = 0.25f)),
+                        modifier = Modifier.testTag("grid_card_status_${circuit.code}")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = onContainer,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = shortLabel,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                                fontWeight = FontWeight.SemiBold,
+                                color = onContainer,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        if (eval.remainingMillis != null && eval.state != ScheduledState.UNKNOWN) {
+                            val prefix = if (eval.state == ScheduledState.SERVICE_SCHEDULED) "Quedan" else "Faltan"
+                            Text(
+                                text = "$prefix ${ScheduleEngine.formatDurationHms(eval.remainingMillis)}",
+                                style = MaterialTheme.typography.titleSmall.copy(fontSize = 12.5.sp).asTabularNumeric(),
+                                fontFamily = JetBrainsMonoFontFamily,
+                                color = accent,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        } else {
+                            Text(
+                                text = "Sin horario",
+                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
+                                color = accent,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1
+                            )
+                        }
+
+                        val timeLine = when {
+                            eval.state == ScheduledState.SERVICE_SCHEDULED && eval.currentIntervalEndMillis != null ->
+                                "Corte: ${ScheduleEngine.formatTime(eval.currentIntervalEndMillis, use24h, zoneId)}"
+                            eval.nextServiceStartMillis != null ->
+                                "Próx.: ${ScheduleEngine.formatTime(eval.nextServiceStartMillis, use24h, zoneId)}"
+                            eval.currentIntervalStartMillis != null && eval.currentIntervalEndMillis != null ->
+                                "${ScheduleEngine.formatTime(eval.currentIntervalStartMillis, use24h, zoneId)}–${ScheduleEngine.formatTime(eval.currentIntervalEndMillis, use24h, zoneId)}"
+                            else -> "Próx.: --"
+                        }
                         Text(
-                            text = ScheduleEngine.formatDurationHms(eval.remainingMillis),
-                            style = MaterialTheme.typography.labelMedium.copy(fontSize = subFontSize).asTabularNumeric(),
-                            fontFamily = JetBrainsMonoFontFamily,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.SemiBold,
+                            text = timeLine,
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.align(Alignment.CenterVertically)
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
+            }
+
+            IconButton(
+                onClick = onToggleFavorite,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(48.dp)
+            ) {
+                Icon(
+                    imageVector = if (circuit.isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                    contentDescription = if (circuit.isFavorite) "Quitar favorito" else "Agregar favorito",
+                    tint = if (circuit.isFavorite) statusColors.favorite else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }

@@ -243,7 +243,7 @@ class GlobalUiUxAccessibilityTest {
                 .performScrollToIndex(0)
         }
 
-        // Toggle compact card view and confirm status/range renders without truncation
+        // Toggle compact card view (all elements visible) -> grid square (2 columns) -> back to wide
         composeRule.onNodeWithTag("home_compact_toggle").performScrollTo().performClick()
         composeRule.waitUntil(3_000) { viewModel.uiState.value.compactMode }
         composeRule.waitForIdle()
@@ -251,9 +251,25 @@ class GlobalUiUxAccessibilityTest {
             .performScrollToNode(hasTestTag("circuit_compact_A888"))
         composeRule.onNodeWithTag("circuit_compact_A888").assertIsDisplayed()
         composeRule.onNodeWithTag("compact_card_status_A888", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("compact_card_period_A888", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("compact_card_next_A888", useUnmergedTree = true).assertIsDisplayed()
+
         composeRule.onNodeWithTag("home_lazy_column").performScrollToIndex(0)
         composeRule.onNodeWithTag("home_compact_toggle").performScrollTo().performClick()
-        composeRule.waitUntil(3_000) { !viewModel.uiState.value.compactMode }
+        composeRule.waitUntil(3_000) {
+            viewModel.uiState.value.viewMode == com.example.domain.model.HomeViewMode.GRID_SQUARE
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_lazy_column")
+            .performScrollToNode(hasTestTag("circuit_grid_A888"))
+        composeRule.onNodeWithTag("circuit_grid_A888").assertIsDisplayed()
+        composeRule.onNodeWithTag("grid_card_status_A888", useUnmergedTree = true).assertIsDisplayed()
+
+        composeRule.onNodeWithTag("home_lazy_column").performScrollToIndex(0)
+        composeRule.onNodeWithTag("home_compact_toggle").performScrollTo().performClick()
+        composeRule.waitUntil(3_000) {
+            viewModel.uiState.value.viewMode == com.example.domain.model.HomeViewMode.WIDE
+        }
         composeRule.waitForIdle()
 
         composeRule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("home_search_input")))

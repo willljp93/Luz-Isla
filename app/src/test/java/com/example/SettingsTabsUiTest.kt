@@ -235,36 +235,18 @@ class SettingsTabsUiTest {
         }
         composeRule.onNodeWithTag("settings_programming_info_default_switch").assertIsOn()
 
-        val widgetThemeTags = listOf(
+        // Widget customization moved exclusively to each widget's own configuration screen
+        composeRule.onNodeWithText("Widgets en pantalla").assertDoesNotExist()
+        listOf(
             "settings_widget_theme_system",
             "settings_widget_theme_light",
-            "settings_widget_theme_dark"
-        )
-        composeRule.onNodeWithTag("settings_detail_list")
-            .performScrollToNode(hasTestTag(widgetThemeTags.first()))
-        val firstThemeBounds = composeRule.onNodeWithTag(widgetThemeTags.first()).fetchSemanticsNode().boundsInRoot
-        widgetThemeTags.drop(1).forEach { tag ->
-            val b = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
-            assertTrue(
-                "Widget theme chip $tag must share vertical alignment with first chip",
-                kotlin.math.abs(b.top - firstThemeBounds.top) <= 3f
-            )
-        }
-
-        val widgetBackdropTags = listOf(
+            "settings_widget_theme_dark",
             "settings_widget_backdrop_solid",
             "settings_widget_backdrop_acrylic",
-            "settings_widget_backdrop_transparent"
-        )
-        composeRule.onNodeWithTag("settings_detail_list")
-            .performScrollToNode(hasTestTag(widgetBackdropTags.first()))
-        val firstBackdropBounds = composeRule.onNodeWithTag(widgetBackdropTags.first()).fetchSemanticsNode().boundsInRoot
-        widgetBackdropTags.drop(1).forEach { tag ->
-            val b = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
-            assertTrue(
-                "Widget backdrop chip $tag must share vertical alignment with first chip",
-                kotlin.math.abs(b.top - firstBackdropBounds.top) <= 3f
-            )
+            "settings_widget_backdrop_transparent",
+            "settings_widget_default_name"
+        ).forEach { removedTag ->
+            composeRule.onNodeWithTag(removedTag).assertDoesNotExist()
         }
 
         composeRule.onNodeWithTag("settings_detail_list")

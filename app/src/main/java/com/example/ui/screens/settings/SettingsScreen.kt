@@ -227,9 +227,6 @@ fun SettingsScreen(
                                         onSetCenterTimelineOnNow = viewModel::setCenterTimelineOnNow,
                                         onSetTimelineHourStepHours = viewModel::setTimelineHourStepHours,
                                         onSetShowProgrammingInfoDefault = viewModel::setShowProgrammingCategoryInfoByDefault,
-                                        onSetWidgetTheme = viewModel::setWidgetTheme,
-                                        onSetWidgetBackdrop = viewModel::setWidgetBackdrop,
-                                        onSetWidgetDefaultContent = viewModel::setWidgetDefaultContent,
                                         onSetDynamicLauncherIcon = viewModel::setDynamicLauncherIconEnabled,
                                         onReplayOnboarding = viewModel::replayOnboarding
                                     )

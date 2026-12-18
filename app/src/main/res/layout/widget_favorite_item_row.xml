@@ -30,12 +30,24 @@
         android:textStyle="bold" />
 
     <TextView
+        android:id="@+id/widget_fav_next"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="8dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="Corte 8:00 PM"
+        android:textColor="#60726B"
+        android:textSize="10sp"
+        android:visibility="gone" />
+
+    <TextView
         android:id="@+id/widget_fav_status"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:ellipsize="end"
         android:maxLines="1"
-        android:text="Quedan 2h 15m"
+        android:text="2h 15m"
         android:textColor="#0B6E4F"
         android:textSize="11sp"
         android:textStyle="bold" />

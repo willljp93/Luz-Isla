@@ -596,4 +596,107 @@ class HomeBannerAndSyncEnhancementsTest {
         composeRule.onNodeWithTag("config_change_summary_sheet").assertIsDisplayed()
         composeRule.onNodeWithText("v4 → v5").assertIsDisplayed()
     }
+
+    @Test
+    fun `startup refresh stays completely silent without banners when config is unchanged and on same-day solar reopen`() = runBlocking {
+        val havana = ZoneId.of("America/Havana")
+        val day1 = LocalDate.of(2026, 12, 17)
+        val day2 = LocalDate.of(2026, 12, 18)
+
+        val baseSnapshot = ScheduleSnapshot(
+            circuits = listOf(
+                Circuit(code = "A101", customName = "Circuito Base", scheduleType = ScheduleType.FIXED, isPrimaryHome = true, isActive = true)
+            ),
+            groups = emptyList(),
+            cycles = emptyList(),
+            fixedRules = listOf(
+                FixedScheduleRule(id = "r1", circuitCode = "A101", startMinuteOfDay = 0, endMinuteOfDay = 360, label = "Madrugada")
+            ),
+            explicitForecasts = emptyList(),
+            manualExceptions = emptyList(),
+            relations = emptyList()
+        )
+        val payloadJson = ConfigCodec.encodeToJson(
+            ConfigCodec.snapshotToPayload(
+                snapshot = baseSnapshot,
+                configVersion = 10,
+                configVersionName = "2026.12.17.10",
+                includePersonalData = false
+            )
+        )
+        val client = OkHttpClient.Builder()
+            .addInterceptor(
+                Interceptor { chain ->
+                    Response.Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(payloadJson.toResponseBody("application/json".toMediaType()))
+                        .build()
+                }
+            )
+            .build()
+
+        var solarCalls = 0
+        var sunriseStr = "06:44:00"
+        val solarFetcher = object : SolarHttpFetcher {
+            override fun fetchJson(url: String): String {
+                solarCalls++
+                return """
+                    {
+                      "results": {
+                        "date": "2026-12-17",
+                        "sunrise": "$sunriseStr",
+                        "sunset": "17:41:00",
+                        "timezone": "America/Havana"
+                      },
+                      "status": "OK"
+                    }
+                """.trimIndent()
+            }
+        }
+
+        val url = "https://example.com/luz_isla_config.json"
+        prefsRepo.setSyncConfig(url, autoSync = true, intervalHours = 6)
+        prefsRepo.setAutoSolarSyncEnabled(true)
+        prefsRepo.setNotifyAppUpdates(false)
+
+        val coordinator = StartupRefreshCoordinator(
+            appContext = context,
+            repository = repository,
+            prefsRepo = prefsRepo,
+            syncClient = client,
+            solarFetcher = solarFetcher,
+            releaseFetcher = offlineFetcher
+        )
+
+        // Day 1 initial startup
+        coordinator.refreshOnStartup(zoneId = havana, today = day1, nowMillis = 1_700_000_000_000L)
+        assertEquals(1, solarCalls)
+        // Even if a stale banner somehow remained before reopen, subsequent unchanged same-day launch clears it cleanly
+        val sameDayReport = coordinator.refreshOnStartup(zoneId = havana, today = day1, nowMillis = 1_700_000_500_000L)
+        assertTrue(sameDayReport.jsonOutcome is SyncOutcome.UpToDate)
+        assertEquals(1, solarCalls)
+        val afterSameDay = prefsRepo.getSnapshot()
+        assertEquals("", afterSameDay.pendingConfigChangeBannerVersion)
+        assertEquals(0L, afterSameDay.pendingSolarBannerEpochMillis)
+        assertNull(HomeViewModel.resolveHighestPriorityBanner(afterSameDay, null, emptySet()))
+
+        // New day (day2) with updated sunrise -> solar refreshes once and config stays silent
+        sunriseStr = "06:45:00"
+        coordinator.refreshOnStartup(zoneId = havana, today = day2, nowMillis = 1_700_090_000_000L)
+        assertEquals(2, solarCalls)
+        val afterDay2 = prefsRepo.getSnapshot()
+        assertEquals("", afterDay2.pendingConfigChangeBannerVersion)
+        assertTrue(afterDay2.pendingSolarBannerEpochMillis > 0L)
+
+        // Reopen again on day2 -> silent, no duplicate solar call or banner
+        coordinator.refreshOnStartup(zoneId = havana, today = day2, nowMillis = 1_700_095_000_000L)
+        assertEquals(2, solarCalls)
+        val afterDay2Repeat = prefsRepo.getSnapshot()
+        assertEquals("", afterDay2Repeat.pendingConfigChangeBannerVersion)
+        assertEquals(0L, afterDay2Repeat.pendingSolarBannerEpochMillis)
+        assertNull(HomeViewModel.resolveHighestPriorityBanner(afterDay2Repeat, null, emptySet()))
+    }
 }

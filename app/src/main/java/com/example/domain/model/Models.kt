@@ -45,6 +45,12 @@ enum class ThemeMode {
     SYSTEM
 }
 
+enum class HomeViewMode {
+    WIDE,
+    COMPACT,
+    GRID_SQUARE
+}
+
 enum class WidgetTheme(val label: String) {
     SYSTEM("Sistema"),
     LIGHT("Claro"),

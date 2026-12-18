@@ -45,7 +45,8 @@ sealed interface SolarSyncOutcome {
         val dateStr: String,
         val sunriseMinutes: Int,
         val sunsetMinutes: Int,
-        val timesChanged: Boolean = true
+        val timesChanged: Boolean = true,
+        val isNewDay: Boolean = true
     ) : SolarSyncOutcome
     data class UsedTodayCache(val dateStr: String, val sunriseMinutes: Int, val sunsetMinutes: Int) : SolarSyncOutcome
     data class SkippedManualMode(val sunriseMinutes: Int, val sunsetMinutes: Int) : SolarSyncOutcome
@@ -133,12 +134,13 @@ class SunriseSunsetService(
                 targetZoneId = zoneId
             ) ?: throw IllegalStateException("Respuesta solar inválida")
 
+            val isNewDay = prefs.solarCachedDate != todayStr
             val timesChanged = prefs.sunriseMinutes != parsed.sunriseMinutes ||
                 prefs.sunsetMinutes != parsed.sunsetMinutes ||
                 prefs.solarCachedDate.isBlank()
 
             prefsRepo.saveSolarSyncSuccess(
-                dateStr = parsed.dateStr,
+                dateStr = todayStr,
                 lat = DEFAULT_LAT,
                 lng = DEFAULT_LNG,
                 zoneId = zoneId.id,
@@ -147,15 +149,16 @@ class SunriseSunsetService(
                 rawJson = parsed.rawJson,
                 syncEpochMillis = System.currentTimeMillis(),
                 enableAutoMode = prefs.autoSolarSyncEnabled,
-                statusMessage = "Sincronizado Nueva Gerona (${parsed.dateStr})"
+                statusMessage = "Sincronizado Nueva Gerona ($todayStr)"
             )
             prefsRepo.clearSourcePendingRetry(UserPreferencesRepository.RETRY_SOURCE_SOLAR)
 
             SolarSyncOutcome.SyncedFromNetwork(
-                dateStr = parsed.dateStr,
+                dateStr = todayStr,
                 sunriseMinutes = parsed.sunriseMinutes,
                 sunsetMinutes = parsed.sunsetMinutes,
-                timesChanged = timesChanged
+                timesChanged = timesChanged,
+                isNewDay = isNewDay
             )
         } catch (e: Exception) {
             val hasStaleCache = prefs.solarCachedRawJson.isNotBlank() && prefs.solarCachedDate.isNotBlank()

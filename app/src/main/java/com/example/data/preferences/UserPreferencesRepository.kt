@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.engine.CalendarWeekStart
 import com.example.domain.model.BottomBarBehavior
+import com.example.domain.model.HomeViewMode
 import com.example.domain.model.ThemeMode
 import com.example.domain.model.WidgetBackdrop
 import com.example.domain.model.WidgetCardStyle
@@ -31,6 +32,7 @@ data class UserPreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = false,
     val compactHomeCards: Boolean = false,
+    val homeViewMode: HomeViewMode = HomeViewMode.WIDE,
     val useSystemTimezone: Boolean = true,
     val manualTimezoneId: String = "America/Havana",
     val use24HourFormat: Boolean = false,
@@ -137,6 +139,7 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val COMPACT_HOME_CARDS = booleanPreferencesKey("compact_home_cards")
+        val HOME_VIEW_MODE = stringPreferencesKey("home_view_mode")
         val USE_SYSTEM_TIMEZONE = booleanPreferencesKey("use_system_timezone")
         val MANUAL_TIMEZONE_ID = stringPreferencesKey("manual_timezone_id")
         val USE_24_HOUR_FORMAT = booleanPreferencesKey("use_24_hour_format")
@@ -313,6 +316,9 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
             }.getOrDefault(ThemeMode.SYSTEM),
             dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
             compactHomeCards = prefs[Keys.COMPACT_HOME_CARDS] ?: false,
+            homeViewMode = runCatching {
+                HomeViewMode.valueOf(prefs[Keys.HOME_VIEW_MODE] ?: "")
+            }.getOrDefault(if (prefs[Keys.COMPACT_HOME_CARDS] == true) HomeViewMode.COMPACT else HomeViewMode.WIDE),
             useSystemTimezone = prefs[Keys.USE_SYSTEM_TIMEZONE] ?: true,
             manualTimezoneId = prefs[Keys.MANUAL_TIMEZONE_ID] ?: "America/Havana",
             use24HourFormat = prefs[Keys.USE_24_HOUR_FORMAT] ?: false,
@@ -440,8 +446,15 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[Keys.DYNAMIC_COLOR] = enabled }
     }
 
+    suspend fun setHomeViewMode(mode: HomeViewMode) {
+        dataStore.edit {
+            it[Keys.HOME_VIEW_MODE] = mode.name
+            it[Keys.COMPACT_HOME_CARDS] = (mode == HomeViewMode.COMPACT)
+        }
+    }
+
     suspend fun setCompactHomeCards(compact: Boolean) {
-        dataStore.edit { it[Keys.COMPACT_HOME_CARDS] = compact }
+        setHomeViewMode(if (compact) HomeViewMode.COMPACT else HomeViewMode.WIDE)
     }
 
     suspend fun setTimezonePreference(useSystem: Boolean, manualTimezoneId: String) {

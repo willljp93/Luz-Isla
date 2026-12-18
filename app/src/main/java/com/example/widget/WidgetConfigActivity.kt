@@ -148,10 +148,11 @@ class WidgetConfigActivity : ComponentActivity() {
                 )
             )
 
+            val defaultConfig = remember { WidgetInstanceConfig() }
             var hasEdited by remember { mutableStateOf(false) }
-            var selectedTheme by remember { mutableStateOf(prefs.widgetTheme) }
-            var selectedBackdrop by remember { mutableStateOf(prefs.widgetBackdrop) }
-            var contentOptions by remember { mutableStateOf(prefs.widgetDefaultContent) }
+            var selectedTheme by remember { mutableStateOf(defaultConfig.theme) }
+            var selectedBackdrop by remember { mutableStateOf(defaultConfig.backdrop) }
+            var contentOptions by remember { mutableStateOf(defaultConfig.content) }
             var selectedCircuitCode by remember { mutableStateOf("") }
             var query by remember { mutableStateOf("") }
             val scope = rememberCoroutineScope()
@@ -264,9 +265,9 @@ class WidgetConfigActivity : ComponentActivity() {
                                 OutlinedButton(
                                     onClick = {
                                         hasEdited = true
-                                        selectedTheme = prefs.widgetTheme
-                                        selectedBackdrop = prefs.widgetBackdrop
-                                        contentOptions = prefs.widgetDefaultContent
+                                        selectedTheme = defaultConfig.theme
+                                        selectedBackdrop = defaultConfig.backdrop
+                                        contentOptions = defaultConfig.content
                                     },
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                     modifier = Modifier
