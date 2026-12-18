@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -166,21 +167,15 @@ fun AllFavoritesSegmentedSwitch(
                     }
                     .testTag(allTestTag)
             ) {
-                Text(
-                    text = "Todos",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = labelSizeSp.sp,
-                        lineHeight = (labelSizeSp + 2f).sp
-                    ),
-                    fontWeight = if (allSelected) FontWeight.Bold else FontWeight.SemiBold,
-                    color = if (allSelected) {
+                Icon(
+                    imageVector = Icons.Filled.Public,
+                    contentDescription = allContentDescription,
+                    tint = if (allSelected) {
                         MaterialTheme.colorScheme.onPrimaryContainer
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Clip
+                    modifier = Modifier.size(iconSize)
                 )
             }
             Box(

@@ -47,15 +47,10 @@ enum class CircuitModalityFilter(
     val label: String,
     val testTag: String
 ) {
-    ALL("Todos", "circuits_filter_all"),
     FAVORITES("Favoritos", "circuits_filter_favorites"),
     FIXED("Fijos", "circuits_filter_fixed"),
     ROTATING("Rotativos", "circuits_filter_rotating"),
-    LINKED("Vinculados", "circuits_filter_linked"),
-    EXCEPTIONS("Con excepciones", "circuits_filter_exceptions"),
-    CUSTOM("Por fecha", "circuits_filter_custom"),
-    NONE("Sin prog.", "circuits_filter_none"),
-    INACTIVE("Inactivos", "circuits_filter_inactive")
+    CUSTOMIZED("Personalizados", "circuits_filter_customized")
 }
 
 enum class CircuitSortMode(
@@ -80,7 +75,7 @@ data class CircuitsAdminUiState(
     val programmingSubTab: ProgrammingSubTab = ProgrammingSubTab.CYCLES,
     val searchQuery: String = "",
     val selectedGroupFilterId: String? = null,
-    val selectedModalityFilter: CircuitModalityFilter = CircuitModalityFilter.ALL,
+    val selectedModalityFilter: CircuitModalityFilter? = null,
     val modalityFilterCounts: Map<CircuitModalityFilter, Int> = emptyMap(),
     val nonEmptyGroups: List<ScheduleGroup> = emptyList(),
     val fixedOnly: Boolean = false,
@@ -122,7 +117,7 @@ class CircuitsViewModel(
     private val programmingSubTab = MutableStateFlow(ProgrammingSubTab.CYCLES)
     private val searchQuery = MutableStateFlow("")
     private val selectedGroupFilterId = MutableStateFlow<String?>(null)
-    private val selectedModalityFilter = MutableStateFlow(CircuitModalityFilter.ALL)
+    private val selectedModalityFilter = MutableStateFlow<CircuitModalityFilter?>(null)
     private val pendingSortMode = MutableStateFlow<CircuitSortMode?>(null)
     private val statusMessage = MutableStateFlow<String?>(null)
 
@@ -217,16 +212,10 @@ class CircuitsViewModel(
         fun matchesModality(c: Circuit, filter: CircuitModalityFilter): Boolean {
             val code = c.code.trim().uppercase()
             return when (filter) {
-                CircuitModalityFilter.ALL -> true
                 CircuitModalityFilter.FAVORITES -> c.isFavorite || c.isPrimaryHome
                 CircuitModalityFilter.FIXED -> c.scheduleType == ScheduleType.FIXED
                 CircuitModalityFilter.ROTATING -> c.scheduleType == ScheduleType.ROTATING
-                CircuitModalityFilter.LINKED ->
-                    code in normRelationCodes || (groupCountByCode[code] ?: 0) > 1
-                CircuitModalityFilter.EXCEPTIONS -> code in normExceptionCodes
-                CircuitModalityFilter.CUSTOM -> c.scheduleType == ScheduleType.CUSTOM
-                CircuitModalityFilter.NONE -> c.scheduleType == ScheduleType.NONE
-                CircuitModalityFilter.INACTIVE -> !c.isActive
+                CircuitModalityFilter.CUSTOMIZED -> code in normRelationCodes || code in normExceptionCodes
             }
         }
 
@@ -234,18 +223,18 @@ class CircuitsViewModel(
             groupScopedCircuits.count { c -> matchesModality(c, filter) }
         }
         val effectiveModalityFilter = if (
-            controls.selectedModalityFilter != CircuitModalityFilter.ALL &&
+            controls.selectedModalityFilter != null &&
             (modalityFilterCounts[controls.selectedModalityFilter] ?: 0) == 0
         ) {
-            selectedModalityFilter.value = CircuitModalityFilter.ALL
-            CircuitModalityFilter.ALL
+            selectedModalityFilter.value = null
+            null
         } else {
             controls.selectedModalityFilter
         }
 
         val filteredCircuits = groupScopedCircuits
             .filter { c ->
-                val matchesMod = matchesModality(c, effectiveModalityFilter)
+                val matchesMod = effectiveModalityFilter == null || matchesModality(c, effectiveModalityFilter)
                 val matchesQuery = controls.searchQuery.isBlank() ||
                     c.code.contains(controls.searchQuery, ignoreCase = true) ||
                     c.customName.contains(controls.searchQuery, ignoreCase = true) ||
@@ -255,7 +244,7 @@ class CircuitsViewModel(
             .sortedWith(comparator)
 
         val favoritesCount = modalityFilterCounts[CircuitModalityFilter.FAVORITES] ?: 0
-        val inactiveCount = modalityFilterCounts[CircuitModalityFilter.INACTIVE] ?: 0
+        val inactiveCount = snapshot.circuits.count { !it.isActive }
         val fixedCount = modalityFilterCounts[CircuitModalityFilter.FIXED] ?: 0
 
         val sortedCycles = snapshot.cycles.sortedWith(
@@ -299,7 +288,7 @@ class CircuitsViewModel(
             nonEmptyGroups = nonEmptyGroups,
             fixedOnly = effectiveModalityFilter == CircuitModalityFilter.FIXED,
             favoritesOnly = effectiveModalityFilter == CircuitModalityFilter.FAVORITES,
-            showInactive = effectiveModalityFilter != CircuitModalityFilter.INACTIVE,
+            showInactive = true,
             onlyCurrentProgramming = onlyCurrent,
             sortMode = activeSortMode,
             favoritesCount = favoritesCount,
@@ -344,11 +333,7 @@ class CircuitsViewModel(
     }
 
     fun selectModalityFilter(filter: CircuitModalityFilter) {
-        selectedModalityFilter.value = when {
-            filter == CircuitModalityFilter.ALL -> CircuitModalityFilter.ALL
-            selectedModalityFilter.value == filter -> CircuitModalityFilter.ALL
-            else -> filter
-        }
+        selectedModalityFilter.value = if (selectedModalityFilter.value == filter) null else filter
     }
 
     fun filterByGroup(groupId: String?) {
@@ -362,7 +347,7 @@ class CircuitsViewModel(
     fun resetFilters() {
         searchQuery.value = ""
         selectedGroupFilterId.value = null
-        selectedModalityFilter.value = CircuitModalityFilter.ALL
+        selectedModalityFilter.value = null
     }
 
     fun toggleFixedOnly() {
@@ -373,14 +358,14 @@ class CircuitsViewModel(
         selectedModalityFilter.value = if (enabled) {
             CircuitModalityFilter.FAVORITES
         } else if (selectedModalityFilter.value == CircuitModalityFilter.FAVORITES) {
-            CircuitModalityFilter.ALL
+            null
         } else {
             selectedModalityFilter.value
         }
     }
 
     fun toggleShowInactive() {
-        selectModalityFilter(CircuitModalityFilter.INACTIVE)
+        // Inactive filter is removed from modality chips
     }
 
     fun setOnlyCurrentProgramming(enabled: Boolean): Job = viewModelScope.launch {
@@ -858,7 +843,7 @@ class CircuitsViewModel(
 
     private data class SelectionFilterState(
         val groupId: String?,
-        val modalityFilter: CircuitModalityFilter,
+        val modalityFilter: CircuitModalityFilter?,
         val pendingSortMode: CircuitSortMode?
     )
 
@@ -867,7 +852,7 @@ class CircuitsViewModel(
         val programmingSubTab: ProgrammingSubTab,
         val searchQuery: String,
         val selectedGroupFilterId: String?,
-        val selectedModalityFilter: CircuitModalityFilter,
+        val selectedModalityFilter: CircuitModalityFilter?,
         val pendingSortMode: CircuitSortMode?
     )
 

@@ -31,7 +31,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.EventNote
 import androidx.compose.material.icons.automirrored.filled.Sort
@@ -93,6 +95,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -156,7 +159,6 @@ fun CircuitsScreen(
     var infoVisibilityOverrides by remember(state.showProgrammingInfoByDefault) {
         mutableStateOf<Map<ProgrammingSubTab, Boolean>>(emptyMap())
     }
-    var groupMenuExpanded by remember { mutableStateOf(false) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
 
     val bottomOverlayPadding = LocalBottomOverlayPadding.current
@@ -456,30 +458,23 @@ fun CircuitsScreen(
                                     )
                                     SingleLineScrollableRow(
                                         spacing = 6.dp,
-                                        selectedKey = state.selectedModalityFilter.name
+                                        selectedKey = state.selectedModalityFilter?.name ?: ""
                                     ) {
                                         CircuitModalityFilter.entries.forEach { filter ->
                                             val count = state.modalityFilterCounts[filter] ?: 0
                                             val isSelected = state.selectedModalityFilter == filter
-                                            if (filter == CircuitModalityFilter.ALL || count > 0 || isSelected) {
+                                            if (count > 0) {
                                                 val pillIcon = when (filter) {
-                                                    CircuitModalityFilter.ALL -> Icons.Filled.Bolt
                                                     CircuitModalityFilter.FAVORITES -> Icons.Filled.Star
                                                     CircuitModalityFilter.FIXED -> Icons.Filled.LockClock
                                                     CircuitModalityFilter.ROTATING -> Icons.Filled.Autorenew
-                                                    CircuitModalityFilter.LINKED -> Icons.Filled.Link
-                                                    CircuitModalityFilter.EXCEPTIONS -> Icons.AutoMirrored.Filled.EventNote
-                                                    CircuitModalityFilter.CUSTOM -> Icons.Filled.CalendarMonth
-                                                    CircuitModalityFilter.NONE -> Icons.Filled.EventBusy
-                                                    CircuitModalityFilter.INACTIVE -> Icons.Filled.VisibilityOff
+                                                    CircuitModalityFilter.CUSTOMIZED -> Icons.Filled.Tune
                                                 }
                                                 val pillAccent = when (filter) {
                                                     CircuitModalityFilter.FAVORITES -> statusColors.favoriteStar
                                                     CircuitModalityFilter.FIXED -> MaterialTheme.colorScheme.tertiary
                                                     CircuitModalityFilter.ROTATING -> MaterialTheme.colorScheme.primary
-                                                    CircuitModalityFilter.LINKED -> MaterialTheme.colorScheme.secondary
-                                                    CircuitModalityFilter.EXCEPTIONS -> MaterialTheme.colorScheme.error
-                                                    else -> null
+                                                    CircuitModalityFilter.CUSTOMIZED -> MaterialTheme.colorScheme.secondary
                                                 }
                                                 UnifiedCompactPill(
                                                     selected = isSelected,
@@ -515,163 +510,6 @@ fun CircuitsScreen(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            if (state.nonEmptyGroups.isNotEmpty() || state.selectedGroupFilterId != null) {
-                                                val selectedGrp = state.nonEmptyGroups.firstOrNull { it.id == state.selectedGroupFilterId }
-                                                val groupInteraction = remember { MutableInteractionSource() }
-                                                Box(
-                                                    contentAlignment = Alignment.Center,
-                                                    modifier = Modifier
-                                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                                        .expressivePressScale(groupInteraction, pressedScale = 0.95f)
-                                                        .clip(RoundedCornerShape(10.dp))
-                                                        .clickable(
-                                                            interactionSource = groupInteraction,
-                                                            indication = ripple()
-                                                        ) { groupMenuExpanded = true }
-                                                        .testTag("circuits_group_button")
-                                                ) {
-                                                    val isAllGroups = selectedGrp == null
-                                                    val largeFontScale = LocalDensity.current.fontScale >= 1.25f
-                                                    Surface(
-                                                        shape = RoundedCornerShape(10.dp),
-                                                        color = if (isAllGroups) {
-                                                            MaterialTheme.colorScheme.surfaceContainer
-                                                        } else {
-                                                            MaterialTheme.colorScheme.primaryContainer
-                                                        },
-                                                        border = BorderStroke(
-                                                            1.dp,
-                                                            if (isAllGroups) {
-                                                                MaterialTheme.colorScheme.outlineVariant
-                                                            } else {
-                                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                                                            }
-                                                        ),
-                                                        modifier = Modifier.defaultMinSize(minHeight = 32.dp)
-                                                    ) {
-                                                        Row(
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = Icons.Filled.GroupWork,
-                                                                contentDescription = null,
-                                                                tint = if (isAllGroups) {
-                                                                    MaterialTheme.colorScheme.primary
-                                                                } else {
-                                                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                                                },
-                                                                modifier = Modifier.size(15.dp)
-                                                            )
-                                                            Text(
-                                                                text = selectedGrp?.let { "Grupo: ${it.name}" } ?: "Grupo: Todos",
-                                                                style = MaterialTheme.typography.labelMedium,
-                                                                fontWeight = FontWeight.SemiBold,
-                                                                color = if (isAllGroups) {
-                                                                    MaterialTheme.colorScheme.onSurface
-                                                                } else {
-                                                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                                                },
-                                                                maxLines = if (largeFontScale) 2 else 1,
-                                                                softWrap = largeFontScale,
-                                                                overflow = TextOverflow.Ellipsis,
-                                                                modifier = Modifier.widthIn(max = 128.dp)
-                                                            )
-                                                            Icon(
-                                                                imageVector = Icons.Filled.ArrowDropDown,
-                                                                contentDescription = "Filtrar por grupo",
-                                                                tint = if (isAllGroups) {
-                                                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                                                } else {
-                                                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                                                },
-                                                                modifier = Modifier.size(18.dp)
-                                                            )
-                                                        }
-                                                    }
-                                                    DropdownMenu(
-                                                        expanded = groupMenuExpanded,
-                                                        onDismissRequest = { groupMenuExpanded = false },
-                                                        shape = ExpressiveMenuTokens.MenuShape,
-                                                        containerColor = ExpressiveMenuTokens.containerColor(),
-                                                        tonalElevation = ExpressiveMenuTokens.TonalElevation,
-                                                        shadowElevation = ExpressiveMenuTokens.ShadowElevation,
-                                                        border = ExpressiveMenuTokens.border()
-                                                    ) {
-                                                        DropdownMenuItem(
-                                                            leadingIcon = {
-                                                                Icon(
-                                                                    imageVector = Icons.Filled.Groups,
-                                                                    contentDescription = null,
-                                                                    tint = if (isAllGroups) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                                    modifier = Modifier.size(18.dp)
-                                                                )
-                                                            },
-                                                            text = {
-                                                                Text(
-                                                                    text = "Todos los grupos",
-                                                                    fontWeight = if (isAllGroups) FontWeight.Bold else FontWeight.Normal
-                                                                )
-                                                            },
-                                                            trailingIcon = if (isAllGroups) {
-                                                                {
-                                                                    Icon(
-                                                                        imageVector = Icons.Filled.Check,
-                                                                        contentDescription = null,
-                                                                        tint = MaterialTheme.colorScheme.primary,
-                                                                        modifier = Modifier.size(16.dp)
-                                                                    )
-                                                                }
-                                                            } else null,
-                                                            onClick = {
-                                                                viewModel.filterByGroup(null)
-                                                                groupMenuExpanded = false
-                                                            },
-                                                            modifier = Modifier
-                                                                .defaultMinSize(minHeight = 48.dp)
-                                                                .testTag("circuits_group_option_all")
-                                                        )
-                                                        state.nonEmptyGroups.forEach { grp ->
-                                                            val grpCount = state.groupMemberCounts[grp.id] ?: 0
-                                                            val isSelected = state.selectedGroupFilterId == grp.id
-                                                            DropdownMenuItem(
-                                                                leadingIcon = {
-                                                                    Icon(
-                                                                        imageVector = Icons.Filled.GroupWork,
-                                                                        contentDescription = null,
-                                                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                                        modifier = Modifier.size(18.dp)
-                                                                    )
-                                                                },
-                                                                text = {
-                                                                    Text(
-                                                                        text = "${grp.name} ($grpCount)",
-                                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                                                    )
-                                                                },
-                                                                trailingIcon = if (isSelected) {
-                                                                    {
-                                                                        Icon(
-                                                                            imageVector = Icons.Filled.Check,
-                                                                            contentDescription = null,
-                                                                            tint = MaterialTheme.colorScheme.primary,
-                                                                            modifier = Modifier.size(16.dp)
-                                                                        )
-                                                                    }
-                                                                } else null,
-                                                                onClick = {
-                                                                    viewModel.filterByGroup(grp.id)
-                                                                    groupMenuExpanded = false
-                                                                },
-                                                                modifier = Modifier
-                                                                    .defaultMinSize(minHeight = 48.dp)
-                                                                    .testTag("circuits_group_option_${grp.id}")
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            }
                                             val sortInteraction = remember { MutableInteractionSource() }
                                             Box(
                                                 contentAlignment = Alignment.Center,
@@ -1829,6 +1667,34 @@ private fun ProgrammingCategoryInfoCard(
 }
 
 @Composable
+private fun AdminCompactActionButton(
+    icon: ImageVector,
+    contentDescription: String,
+    tint: Color,
+    onClick: () -> Unit,
+    enabled: Boolean = true
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .size(34.dp)
+            .clip(CircleShape)
+            .clickable(
+                enabled = enabled,
+                onClick = onClick
+            )
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (enabled) tint else tint.copy(alpha = 0.38f),
+            modifier = Modifier.size(16.dp)
+        )
+    }
+}
+
+@Composable
 private fun ResponsiveCircuitAdminCard(
     circuit: Circuit,
     groupName: String?,
@@ -1868,233 +1734,225 @@ private fun ResponsiveCircuitAdminCard(
             .fillMaxWidth()
             .testTag("circuits_admin_card_${circuit.code}")
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 4.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
+        ) {
+            IconButton(
+                onClick = onToggleFavorite,
+                modifier = Modifier.size(48.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .width(4.dp)
-                        .fillMaxHeight()
-                        .background(
-                            if (circuit.isPrimaryHome) favoriteColor else effectiveAccent.copy(alpha = 0.85f)
-                        )
+                Icon(
+                    imageVector = if (circuit.isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                    contentDescription = if (circuit.isFavorite) "Quitar ${circuit.code} de favoritos" else "Marcar ${circuit.code} como favorito",
+                    tint = if (circuit.isFavorite) favoriteColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    modifier = Modifier.size(20.dp)
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 12.dp, end = 8.dp, top = 11.dp, bottom = 11.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (circuit.isPrimaryHome || !circuit.isActive) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        if (circuit.isPrimaryHome || !circuit.isActive) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                if (circuit.isPrimaryHome) {
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = favoriteColor.copy(alpha = 0.16f)
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.Home,
-                                                contentDescription = null,
-                                                tint = onFavoriteColor,
-                                                modifier = Modifier.size(12.dp)
-                                            )
-                                            Text(
-                                                text = "Mi vivienda",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = onFavoriteColor
-                                            )
-                                        }
-                                    }
-                                }
-                                if (!circuit.isActive) {
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = MaterialTheme.colorScheme.surfaceContainerHighest
-                                    ) {
-                                        Text(
-                                            text = "Inactivo",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
+                        if (circuit.isPrimaryHome) {
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = effectiveAccent.copy(alpha = 0.12f),
-                                border = BorderStroke(0.8.dp, effectiveAccent.copy(alpha = 0.28f))
-                            ) {
-                                Text(
-                                    text = circuit.code,
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontSize = 13.sp,
-                                        letterSpacing = 0.2.sp
-                                    ),
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (circuit.isActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-                            if (circuit.customName.isNotBlank()) {
-                                Text(
-                                    text = circuit.customName,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (circuit.isActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-
-                        if (circuit.comment.isNotBlank()) {
-                            Text(
-                                text = circuit.comment,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = effectiveAccent.copy(alpha = 0.10f)
+                                color = favoriteColor.copy(alpha = 0.16f)
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                 ) {
                                     Icon(
-                                        imageVector = typeIcon,
+                                        imageVector = Icons.Filled.Home,
                                         contentDescription = null,
-                                        tint = effectiveAccent,
-                                        modifier = Modifier.size(13.dp)
+                                        tint = onFavoriteColor,
+                                        modifier = Modifier.size(12.dp)
                                     )
                                     Text(
-                                        text = typeLabel,
+                                        text = "Mi vivienda",
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = effectiveAccent,
-                                        maxLines = 1
+                                        fontWeight = FontWeight.Bold,
+                                        color = onFavoriteColor
                                     )
-                                }
-                            }
-                            if (groupName != null) {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.GroupWork,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(12.dp)
-                                        )
-                                        Text(
-                                            text = groupName,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
                                 }
                             }
                         }
+                        if (!circuit.isActive) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest
+                            ) {
+                                Text(
+                                    text = "Inactivo",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                     }
+                }
 
-                    IconButton(
-                        onClick = onToggleFavorite,
-                        modifier = Modifier.size(48.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = effectiveAccent.copy(alpha = 0.12f),
+                        border = BorderStroke(0.8.dp, effectiveAccent.copy(alpha = 0.28f))
                     ) {
-                        Icon(
-                            imageVector = if (circuit.isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                            contentDescription = if (circuit.isFavorite) "Quitar ${circuit.code} de favoritos" else "Marcar ${circuit.code} como favorito",
-                            tint = if (circuit.isFavorite) favoriteColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
+                        Text(
+                            text = circuit.code,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontSize = 13.sp,
+                                letterSpacing = 0.2.sp
+                            ),
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            color = if (circuit.isActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
+                    }
+                    if (circuit.customName.isNotBlank()) {
+                        Text(
+                            text = circuit.customName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (circuit.isActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                    }
+                }
+
+                if (circuit.comment.isNotBlank()) {
+                    Text(
+                        text = circuit.comment,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = effectiveAccent.copy(alpha = 0.10f)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        ) {
+                            Icon(
+                                imageVector = typeIcon,
+                                contentDescription = null,
+                                tint = effectiveAccent,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = typeLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = effectiveAccent,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                    if (groupName != null) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.GroupWork,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = groupName,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.75f))
-                    .padding(horizontal = 6.dp, vertical = 1.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                itemVerticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(
-                    onClick = onMoveUp,
-                    enabled = allowManualReorder,
-                    modifier = Modifier.size(48.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Icon(Icons.Filled.ArrowUpward, contentDescription = "Subir orden de ${circuit.code}", modifier = Modifier.size(17.dp))
-                }
-                IconButton(
-                    onClick = onMoveDown,
-                    enabled = allowManualReorder,
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(Icons.Filled.ArrowDownward, contentDescription = "Bajar orden de ${circuit.code}", modifier = Modifier.size(17.dp))
-                }
-                IconButton(onClick = onToggleActive, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        if (circuit.isActive) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                        contentDescription = if (circuit.isActive) "Desactivar ${circuit.code}" else "Reactivar ${circuit.code}",
-                        modifier = Modifier.size(17.dp)
+                    AdminCompactActionButton(
+                        icon = Icons.Filled.ArrowUpward,
+                        contentDescription = "Subir orden de ${circuit.code}",
+                        tint = MaterialTheme.colorScheme.primary,
+                        onClick = onMoveUp,
+                        enabled = allowManualReorder
+                    )
+                    AdminCompactActionButton(
+                        icon = Icons.Filled.ArrowDownward,
+                        contentDescription = "Bajar orden de ${circuit.code}",
+                        tint = MaterialTheme.colorScheme.primary,
+                        onClick = onMoveDown,
+                        enabled = allowManualReorder
                     )
                 }
-                IconButton(onClick = onEdit, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Filled.Edit, contentDescription = "Editar ${circuit.code}", modifier = Modifier.size(17.dp))
-                }
-                IconButton(onClick = onDelete, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        Icons.Filled.Delete,
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    AdminCompactActionButton(
+                        icon = if (circuit.isActive) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+                        contentDescription = if (circuit.isActive) "Desactivar ${circuit.code}" else "Reactivar ${circuit.code}",
+                        tint = if (circuit.isActive) Color(0xFF22C55E) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        onClick = onToggleActive
+                    )
+                    AdminCompactActionButton(
+                        icon = Icons.Filled.Edit,
+                        contentDescription = "Editar ${circuit.code}",
+                        tint = MaterialTheme.colorScheme.primary,
+                        onClick = onEdit
+                    )
+                    AdminCompactActionButton(
+                        icon = Icons.Filled.Delete,
                         contentDescription = "Eliminar ${circuit.code}",
                         tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(17.dp)
+                        onClick = onDelete
                     )
                 }
             }

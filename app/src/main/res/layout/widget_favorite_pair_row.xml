@@ -22,7 +22,7 @@
             android:id="@+id/widget_fav_left_dot"
             android:layout_width="8dp"
             android:layout_height="8dp"
-            android:layout_marginEnd="6dp"
+            android:layout_marginEnd="5dp"
             android:contentDescription="@null"
             android:src="@drawable/widget_dot_service" />
 
@@ -31,12 +31,14 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:ellipsize="end"
+            android:breakStrategy="simple"
+            android:ellipsize="none"
+            android:hyphenationFrequency="none"
             android:maxLines="1"
-            android:paddingEnd="6dp"
+            android:paddingEnd="5dp"
             android:text="A210"
             android:textColor="#0F1F1A"
-            android:textSize="11.5sp"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <TextView
@@ -44,11 +46,11 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:ellipsize="none"
-            android:gravity="end"
+            android:gravity="end|center_vertical"
             android:singleLine="true"
             android:text="2h 15m"
             android:textColor="#0B6E4F"
-            android:textSize="11sp"
+            android:textSize="10.5sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -65,7 +67,7 @@
             android:id="@+id/widget_fav_right_dot"
             android:layout_width="8dp"
             android:layout_height="8dp"
-            android:layout_marginEnd="6dp"
+            android:layout_marginEnd="5dp"
             android:contentDescription="@null"
             android:src="@drawable/widget_dot_outage" />
 
@@ -74,12 +76,14 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:ellipsize="end"
+            android:breakStrategy="simple"
+            android:ellipsize="none"
+            android:hyphenationFrequency="none"
             android:maxLines="1"
-            android:paddingEnd="6dp"
+            android:paddingEnd="5dp"
             android:text="A060"
             android:textColor="#0F1F1A"
-            android:textSize="11.5sp"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <TextView
@@ -87,11 +91,11 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:ellipsize="none"
-            android:gravity="end"
+            android:gravity="end|center_vertical"
             android:singleLine="true"
             android:text="11m"
             android:textColor="#C63D2F"
-            android:textSize="11sp"
+            android:textSize="10.5sp"
             android:textStyle="bold" />
     </LinearLayout>
 

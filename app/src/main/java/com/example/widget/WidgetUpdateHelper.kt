@@ -135,6 +135,29 @@ object WidgetUpdateHelper {
         return maxOf(measured, estimated)
     }
 
+    internal fun fitTextSizeSp(
+        text: String,
+        preferredSp: Float,
+        minSp: Float,
+        availableWidthDp: Float,
+        fontScale: Float,
+        allowMultiLine: Boolean = false
+    ): Float {
+        if (text.isBlank() || availableWidthDp <= 0f) return preferredSp
+        val target = if (allowMultiLine) {
+            text.split(Regex("\\s+")).filter { it.isNotEmpty() }.maxByOrNull { it.length } ?: text
+        } else {
+            text
+        }
+        val low = minSp.coerceAtMost(preferredSp)
+        var size = preferredSp
+        val budget = availableWidthDp * 0.96f
+        while (size > low && measureTextWidthDp(target, size, fontScale) > budget) {
+            size = (size - 0.5f).coerceAtLeast(low)
+        }
+        return size
+    }
+
     fun resolveCircuitHeaderLines(
         code: String,
         customName: String,
@@ -180,7 +203,9 @@ object WidgetUpdateHelper {
         val safeBudget = availableWidthDp * 0.96f
         return candidates.firstOrNull { candidate ->
             measureTextWidthDp(candidate, textSizeSp, fontScale) <= safeBudget
-        }
+        } ?: candidates.lastOrNull { candidate ->
+            measureTextWidthDp(candidate, 8.5f, fontScale) <= safeBudget
+        } ?: "$startPrimary – $endPrimary"
     }
 
     internal fun resolveNextChangeLine(
@@ -194,36 +219,21 @@ object WidgetUpdateHelper {
         compactOnly: Boolean
     ): String? {
         if (targetMillis == null) {
-            val fallback = if (compactOnly) "Próx: Sin datos" else "Próximo cambio: Sin datos"
-            return if (measureTextWidthDp(fallback, textSizeSp, fontScale) <= availableWidthDp) fallback else null
+            val fallback = if (compactOnly) "Próx.: --" else "Próx.: Sin datos"
+            return if (measureTextWidthDp(fallback, 8.5f, fontScale) <= availableWidthDp) fallback else "Próx.: --"
         }
         val timePrimary = ScheduleEngine.formatTime(targetMillis, use24h, zoneId)
         val time24 = ScheduleEngine.formatTime24h(targetMillis, zoneId)
-        val candidates = if (isService) {
-            buildList {
-                if (!compactOnly) {
-                    add("Próxima interrupción: $timePrimary")
-                    add("Próx. corte: $timePrimary")
-                }
-                add("Corte: $timePrimary")
-                add("Corte $timePrimary")
-                if (!use24h) add("Corte $time24")
-            }
-        } else {
-            buildList {
-                if (!compactOnly) {
-                    add("Próximo servicio: $timePrimary")
-                    add("Próx. servicio: $timePrimary")
-                }
-                add("Próx: $timePrimary")
-                add("Luz $timePrimary")
-                if (!use24h) add("Luz $time24")
-            }
+        val candidates = buildList {
+            add("Próx.: $timePrimary")
+            if (!use24h) add("Próx.: $time24")
         }
         val safeBudget = availableWidthDp * 0.96f
         return candidates.firstOrNull { candidate ->
             measureTextWidthDp(candidate, textSizeSp, fontScale) <= safeBudget
-        }
+        } ?: candidates.lastOrNull { candidate ->
+            measureTextWidthDp(candidate, 8.5f, fontScale) <= safeBudget
+        } ?: "Próx.: $time24"
     }
 
     fun resolveSurfaceStyle(
@@ -597,11 +607,7 @@ object WidgetUpdateHelper {
         views.setInt(R.id.widget_root, "setBackgroundResource", palette.cardBgRes)
         views.setImageViewResource(R.id.widget_refresh_button, palette.refreshIconRes)
 
-        val allowRefreshButton = content.showUpdateTimeAndRefresh && when (layoutMode) {
-            WidgetLayoutMode.MICRO_1X1 -> false
-            WidgetLayoutMode.NARROW_TALL -> effW >= 92
-            else -> true
-        }
+        val allowRefreshButton = content.showUpdateTimeAndRefresh
         views.setViewVisibility(
             R.id.widget_refresh_button,
             if (allowRefreshButton) View.VISIBLE else View.GONE
@@ -614,22 +620,22 @@ object WidgetUpdateHelper {
         views.setTextColor(R.id.widget_updated_at, palette.mutedColor)
 
         val padHDp = when (layoutMode) {
-            WidgetLayoutMode.MICRO_1X1 -> 5
+            WidgetLayoutMode.MICRO_1X1 -> 4
             WidgetLayoutMode.WIDE_MICRO -> 8
             WidgetLayoutMode.NARROW_TALL -> if (effW < 115) 7 else 9
             WidgetLayoutMode.WIDE_SHORT -> 10
             WidgetLayoutMode.COMPACT -> 10
             WidgetLayoutMode.LARGE_TALL,
-            WidgetLayoutMode.LARGE_WIDE -> if (effW >= 280) 15 else 13
+            WidgetLayoutMode.LARGE_WIDE -> if (effW >= 280) 14 else 12
         }
         val padVDp = when (layoutMode) {
-            WidgetLayoutMode.MICRO_1X1 -> 5
+            WidgetLayoutMode.MICRO_1X1 -> 4
             WidgetLayoutMode.WIDE_MICRO -> if (effH < 64) 6 else 7
             WidgetLayoutMode.NARROW_TALL -> 9
             WidgetLayoutMode.WIDE_SHORT -> if (effH < 84) 7 else 9
             WidgetLayoutMode.COMPACT -> if (effH < 105) 9 else 11
             WidgetLayoutMode.LARGE_TALL,
-            WidgetLayoutMode.LARGE_WIDE -> if (effH >= 200) 15 else 13
+            WidgetLayoutMode.LARGE_WIDE -> if (effH >= 200) 14 else 12
         }
         views.setViewPadding(
             R.id.widget_root,
@@ -646,7 +652,7 @@ object WidgetUpdateHelper {
             fontScale = fontScale
         )
 
-        val usesDotOnly = layoutMode == WidgetLayoutMode.MICRO_1X1
+        var usesDotOnly = layoutMode == WidgetLayoutMode.MICRO_1X1
 
         val circuit = circuitCode?.let { code ->
             snapshot.circuits.firstOrNull { it.code.equals(code, ignoreCase = true) }
@@ -655,13 +661,66 @@ object WidgetUpdateHelper {
         var hasSplitName = false
         var hasSubtitle = false
 
+        var titleTextForFit = ""
+        var nameTextForFit = ""
+        var subtitleTextForFit = ""
+        var badgeTextForFit = "SIN CONFIGURAR"
+        var remainingTextForFit = ""
+        var periodTextForFit = ""
+        var nextTextForFit = ""
+        var updatedTextForFit = ""
+        var headerAvailDp = (effW - (padHDp * 2)).toFloat()
+        var innerAvailDp = (effW - (padHDp * 2)).toFloat()
+        var remainingAvailDp = innerAvailDp
+        var badgeAvailDp = innerAvailDp
+        var periodAvailDp = innerAvailDp
+        var nextAvailDp = innerAvailDp
+        var updatedAvailDp = innerAvailDp
+
+        val shortTime = ScheduleEngine.formatTime(now.toEpochMilli(), use24h, zoneId)
+        val compactTime = ScheduleEngine.formatTime24h(now.toEpochMilli(), zoneId)
+        val updatedLabel = when {
+            layoutMode == WidgetLayoutMode.MICRO_1X1 -> compactTime
+            effW < 185 -> compactTime
+            effW >= 270 -> "Act. $shortTime"
+            else -> shortTime
+        }
+        val showUpdatedAt = content.showUpdateTimeAndRefresh
+        if (showUpdatedAt) {
+            views.setViewVisibility(R.id.widget_updated_at, View.VISIBLE)
+            views.setTextViewText(R.id.widget_updated_at, updatedLabel)
+            updatedTextForFit = updatedLabel
+        } else {
+            views.setViewVisibility(R.id.widget_updated_at, View.GONE)
+        }
+
+        val refreshReserveDp = if (allowRefreshButton) {
+            when (layoutMode) {
+                WidgetLayoutMode.MICRO_1X1 -> 17f
+                WidgetLayoutMode.WIDE_MICRO,
+                WidgetLayoutMode.NARROW_TALL -> 23f
+                WidgetLayoutMode.WIDE_SHORT,
+                WidgetLayoutMode.COMPACT -> 26f
+                else -> 30f
+            }
+        } else 0f
+        val updatedReserveDp = if (showUpdatedAt) {
+            measureTextWidthDp(updatedLabel, typography.updatedSp, fontScale) + 6f
+        } else 0f
+        updatedAvailDp = if (layoutMode == WidgetLayoutMode.MICRO_1X1) {
+            (effW - padHDp * 2 - refreshReserveDp - 24f).coerceAtLeast(18f)
+        } else {
+            (effW - padHDp * 2 - refreshReserveDp - 44f).coerceAtLeast(28f)
+        }
+
         if (circuit == null) {
-            views.setTextViewText(R.id.widget_circuit_title, if (layoutMode == WidgetLayoutMode.MICRO_1X1) "--" else "Sin circuitos")
+            titleTextForFit = if (layoutMode == WidgetLayoutMode.MICRO_1X1) "--" else "Sin circuitos"
+            views.setTextViewText(R.id.widget_circuit_title, titleTextForFit)
             views.setViewVisibility(R.id.widget_circuit_name, View.GONE)
             views.setViewVisibility(R.id.widget_circuit_subtitle, View.GONE)
             bindStatusViews(
                 views = views,
-                layoutMode = layoutMode,
+                usesDotOnly = usesDotOnly,
                 showBadge = content.showStatusBadge,
                 state = ScheduledState.UNKNOWN,
                 palette = palette,
@@ -673,33 +732,31 @@ object WidgetUpdateHelper {
             )
             views.setTextColor(R.id.widget_remaining, palette.unknownAccent)
             views.setTextViewText(R.id.widget_remaining, "--")
+            remainingTextForFit = "--"
             views.setViewVisibility(R.id.widget_period_line, View.GONE)
             views.setViewVisibility(
                 R.id.widget_next_change,
                 if (content.showNextChange && layoutMode != WidgetLayoutMode.MICRO_1X1) View.VISIBLE else View.GONE
             )
-            views.setTextViewText(R.id.widget_next_change, "Toca para abrir Luz Isla")
-            views.setViewVisibility(
-                R.id.widget_updated_at,
-                if (content.showUpdateTimeAndRefresh && !usesDotOnly && layoutMode != WidgetLayoutMode.WIDE_MICRO) View.VISIBLE else View.GONE
-            )
-            views.setTextViewText(R.id.widget_updated_at, "Sin conexión requerida")
+            nextTextForFit = "Toca para abrir Luz Isla"
+            views.setTextViewText(R.id.widget_next_change, nextTextForFit)
         } else {
             val innerWidthDp = (effW - (padHDp * 2)).coerceAtLeast(42)
-            val topClusterReserveDp = if ((layoutMode == WidgetLayoutMode.WIDE_SHORT || layoutMode == WidgetLayoutMode.LARGE_WIDE) && content.showUpdateTimeAndRefresh) {
-                72
-            } else if (layoutMode == WidgetLayoutMode.WIDE_MICRO && content.showUpdateTimeAndRefresh) {
-                48
+            innerAvailDp = innerWidthDp.toFloat()
+            val topClusterReserveDp = if (layoutMode == WidgetLayoutMode.NARROW_TALL) {
+                0f
             } else {
-                0
+                refreshReserveDp + updatedReserveDp
             }
             val headerWidthDp = when (layoutMode) {
-                WidgetLayoutMode.MICRO_1X1 -> (innerWidthDp - 12).coerceAtLeast(34)
-                else -> (innerWidthDp - topClusterReserveDp).coerceAtLeast(52)
+                WidgetLayoutMode.MICRO_1X1 -> (innerWidthDp - refreshReserveDp - updatedReserveDp - 2f).coerceAtLeast(20f).roundToInt()
+                else -> (innerWidthDp - topClusterReserveDp).coerceAtLeast(44f).roundToInt()
             }
+            headerAvailDp = if (layoutMode == WidgetLayoutMode.NARROW_TALL) innerWidthDp.toFloat() else headerWidthDp.toFloat()
 
             if (layoutMode == WidgetLayoutMode.MICRO_1X1) {
-                views.setTextViewText(R.id.widget_circuit_title, circuit.code)
+                titleTextForFit = circuit.code
+                views.setTextViewText(R.id.widget_circuit_title, titleTextForFit)
                 views.setViewVisibility(R.id.widget_circuit_name, View.GONE)
                 views.setViewVisibility(R.id.widget_circuit_subtitle, View.GONE)
             } else {
@@ -707,18 +764,20 @@ object WidgetUpdateHelper {
                     resolveCircuitHeaderLines(
                         code = circuit.code,
                         customName = circuit.customName,
-                        availableWidthDp = headerWidthDp,
+                        availableWidthDp = headerAvailDp.roundToInt(),
                         titleTextSizeSp = typography.titleSp,
                         fontScale = fontScale
                     )
                 } else {
                     circuit.code to null
                 }
-                views.setTextViewText(R.id.widget_circuit_title, titleLine)
+                titleTextForFit = titleLine
+                views.setTextViewText(R.id.widget_circuit_title, titleTextForFit)
                 if (splitNameLine != null) {
                     hasSplitName = true
+                    nameTextForFit = splitNameLine
                     views.setViewVisibility(R.id.widget_circuit_name, View.VISIBLE)
-                    views.setTextViewText(R.id.widget_circuit_name, splitNameLine)
+                    views.setTextViewText(R.id.widget_circuit_name, nameTextForFit)
                 } else {
                     views.setViewVisibility(R.id.widget_circuit_name, View.GONE)
                 }
@@ -734,42 +793,91 @@ object WidgetUpdateHelper {
                 }
                 if (showSubtitle) {
                     hasSubtitle = true
+                    subtitleTextForFit = circuit.comment
                     views.setViewVisibility(R.id.widget_circuit_subtitle, View.VISIBLE)
-                    views.setTextViewText(R.id.widget_circuit_subtitle, circuit.comment)
+                    views.setTextViewText(R.id.widget_circuit_subtitle, subtitleTextForFit)
                 } else {
                     views.setViewVisibility(R.id.widget_circuit_subtitle, View.GONE)
                 }
             }
 
             val eval = ScheduleEngine.evaluateCircuit(circuit, snapshot, now, zoneId)
-            val badgeReserveDp = if (!content.showStatusBadge) {
-                0f
-            } else {
-                measureTextWidthDp("CON SERVICIO", typography.badgeSp, fontScale) + 20f
+            val badgeLabel = when (eval.state) {
+                ScheduledState.SERVICE_SCHEDULED -> "CON SERVICIO"
+                ScheduledState.OUTAGE_SCHEDULED -> "SIN SERVICIO"
+                ScheduledState.UNKNOWN -> "SIN INFO"
             }
+            badgeTextForFit = badgeLabel
+            val minBadgeSp = 8f
+            val badgePadDp = 16f
+            val fullRemCandidate = eval.remainingMillis?.let { remMillis ->
+                when (eval.state) {
+                    ScheduledState.SERVICE_SCHEDULED -> "Quedan ${ScheduleEngine.formatDurationHms(remMillis)}"
+                    ScheduledState.OUTAGE_SCHEDULED -> "Faltan ${ScheduleEngine.formatDurationHms(remMillis)}"
+                    ScheduledState.UNKNOWN -> "Sin info"
+                }
+            }
+            val shortRemCandidate = eval.remainingMillis?.let { formatAbbreviatedDuration(it) }
+            val fallbackRemLabel = when (eval.state) {
+                ScheduledState.SERVICE_SCHEDULED -> "En servicio"
+                ScheduledState.OUTAGE_SCHEDULED -> "Afectado"
+                ScheduledState.UNKNOWN -> "Sin info"
+            }
+            val shortRemText = shortRemCandidate ?: fallbackRemLabel
+
+            // Decide dynamically whether badge + remaining fit side-by-side; otherwise fall back to dot-only
+            if (!usesDotOnly && content.showStatusBadge) {
+                val minBadgeWidthDp = measureTextWidthDp(badgeLabel, minBadgeSp, fontScale) + badgePadDp
+                if (layoutMode == WidgetLayoutMode.NARROW_TALL) {
+                    if (minBadgeWidthDp > innerWidthDp * 0.96f) {
+                        usesDotOnly = true
+                    }
+                } else if (content.showRemainingTime) {
+                    val minRemWidthDp = measureTextWidthDp(shortRemText, 10f, fontScale) + 6f
+                    val rowBudgetDp = if (layoutMode == WidgetLayoutMode.WIDE_SHORT) innerWidthDp * 0.62f else innerWidthDp.toFloat()
+                    if (minBadgeWidthDp + minRemWidthDp > rowBudgetDp) {
+                        usesDotOnly = true
+                    }
+                }
+            }
+
+            val badgeReserveDp = when {
+                !content.showStatusBadge -> 0f
+                usesDotOnly -> 14f
+                else -> measureTextWidthDp(badgeLabel, typography.badgeSp, fontScale) + badgePadDp
+            }
+            badgeAvailDp = when {
+                usesDotOnly -> 12f
+                layoutMode == WidgetLayoutMode.NARROW_TALL -> innerWidthDp - badgePadDp
+                layoutMode == WidgetLayoutMode.WIDE_SHORT -> (innerWidthDp * 0.44f - badgePadDp).coerceAtLeast(52f)
+                else -> (innerWidthDp - (if (content.showRemainingTime) measureTextWidthDp(shortRemText, 12f, fontScale) + 8f else 0f) - badgePadDp).coerceAtLeast(52f)
+            }
+            remainingAvailDp = when (layoutMode) {
+                WidgetLayoutMode.MICRO_1X1 -> (innerWidthDp - 14f).coerceAtLeast(24f)
+                WidgetLayoutMode.NARROW_TALL -> innerWidthDp.toFloat()
+                WidgetLayoutMode.WIDE_SHORT -> (innerWidthDp * 0.56f - badgeReserveDp - 6f).coerceAtLeast(36f)
+                else -> (innerWidthDp - badgeReserveDp - 8f).coerceAtLeast(42f)
+            }
+
             val remainingBudgetDp = when (layoutMode) {
                 WidgetLayoutMode.MICRO_1X1,
                 WidgetLayoutMode.WIDE_MICRO -> 0f // Always abbreviated ("11m", "2h 15m")
                 WidgetLayoutMode.NARROW_TALL -> if (effW < 140) (innerWidthDp - 4f) else 0f
-                WidgetLayoutMode.WIDE_SHORT -> 0f // Side-by-side strip prefers clean "2h 15m"
+                WidgetLayoutMode.WIDE_SHORT -> 0f
                 WidgetLayoutMode.COMPACT -> (innerWidthDp - badgeReserveDp - 10f).coerceAtLeast(44f)
                 WidgetLayoutMode.LARGE_TALL,
                 WidgetLayoutMode.LARGE_WIDE -> (innerWidthDp - badgeReserveDp - 14f).coerceAtLeast(70f)
             }
-            val formattedRemaining = eval.remainingMillis?.let { remMillis ->
-                val full = when (eval.state) {
-                    ScheduledState.SERVICE_SCHEDULED -> "Quedan ${ScheduleEngine.formatDurationHms(remMillis)}"
-                    ScheduledState.OUTAGE_SCHEDULED -> "Faltan ${ScheduleEngine.formatDurationHms(remMillis)}"
-                    ScheduledState.UNKNOWN -> "Sin horario"
-                }
-                val abbreviated = formatAbbreviatedDuration(remMillis)
+            val formattedRemaining = if (fullRemCandidate != null) {
                 if (remainingBudgetDp <= 0f ||
-                    measureTextWidthDp(full, typography.remainingSp, fontScale) > remainingBudgetDp
+                    measureTextWidthDp(fullRemCandidate, typography.remainingSp, fontScale) > remainingBudgetDp
                 ) {
-                    abbreviated
+                    shortRemCandidate
                 } else {
-                    full
+                    fullRemCandidate
                 }
+            } else {
+                null
             }
 
             val (accentColor, remainingText) = when (eval.state) {
@@ -777,10 +885,11 @@ object WidgetUpdateHelper {
                 ScheduledState.OUTAGE_SCHEDULED -> palette.outageAccent to (formattedRemaining ?: "Afectado")
                 ScheduledState.UNKNOWN -> palette.unknownAccent to "Sin info"
             }
+            remainingTextForFit = remainingText
 
             bindStatusViews(
                 views = views,
-                layoutMode = layoutMode,
+                usesDotOnly = usesDotOnly,
                 showBadge = content.showStatusBadge,
                 state = eval.state,
                 palette = palette,
@@ -796,10 +905,11 @@ object WidgetUpdateHelper {
 
             val detailAvailableWidthDp = when (layoutMode) {
                 WidgetLayoutMode.WIDE_MICRO -> innerWidthDp
-                WidgetLayoutMode.WIDE_SHORT -> (innerWidthDp * 0.44f).roundToInt().coerceAtLeast(64)
+                WidgetLayoutMode.WIDE_SHORT -> (innerWidthDp * 0.42f).roundToInt().coerceAtLeast(64)
                 WidgetLayoutMode.LARGE_WIDE -> (innerWidthDp * 0.48f).roundToInt().coerceAtLeast(90)
                 else -> innerWidthDp
             }
+            nextAvailDp = detailAvailableWidthDp.toFloat()
 
             val allowNextChange = content.showNextChange && when (layoutMode) {
                 WidgetLayoutMode.MICRO_1X1 -> false
@@ -829,6 +939,7 @@ object WidgetUpdateHelper {
                 null
             }
             if (nextLine != null) {
+                nextTextForFit = nextLine
                 views.setViewVisibility(R.id.widget_next_change, View.VISIBLE)
                 views.setTextViewText(R.id.widget_next_change, nextLine)
             } else {
@@ -849,6 +960,7 @@ object WidgetUpdateHelper {
                 WidgetLayoutMode.LARGE_WIDE -> (innerWidthDp * 0.48f).roundToInt().coerceAtLeast(85)
                 else -> innerWidthDp
             }
+            periodAvailDp = periodWidthDp.toFloat()
             val periodLine = if (allowPeriodInLayout &&
                 eval.currentIntervalStartMillis != null &&
                 eval.currentIntervalEndMillis != null
@@ -861,48 +973,98 @@ object WidgetUpdateHelper {
                     availableWidthDp = periodWidthDp,
                     textSizeSp = typography.periodSp,
                     fontScale = fontScale,
-                    preferPrefix = (layoutMode == WidgetLayoutMode.LARGE_TALL || layoutMode == WidgetLayoutMode.LARGE_WIDE) && effW >= 245
+                    preferPrefix = (layoutMode == WidgetLayoutMode.LARGE_TALL || layoutMode == WidgetLayoutMode.LARGE_WIDE) && effW >= 265
                 )
             } else {
                 null
             }
             if (periodLine != null) {
+                periodTextForFit = periodLine
                 views.setViewVisibility(R.id.widget_period_line, View.VISIBLE)
                 views.setTextViewText(R.id.widget_period_line, periodLine)
             } else {
                 views.setViewVisibility(R.id.widget_period_line, View.GONE)
             }
-
-            val showUpdatedAt = content.showUpdateTimeAndRefresh && when (layoutMode) {
-                WidgetLayoutMode.MICRO_1X1 -> false
-                WidgetLayoutMode.WIDE_MICRO -> effW >= 120
-                WidgetLayoutMode.NARROW_TALL -> effH >= 115
-                WidgetLayoutMode.WIDE_SHORT -> effH >= 58
-                WidgetLayoutMode.COMPACT -> effH >= 92
-                WidgetLayoutMode.LARGE_TALL,
-                WidgetLayoutMode.LARGE_WIDE -> true
-            }
-            if (showUpdatedAt) {
-                views.setViewVisibility(R.id.widget_updated_at, View.VISIBLE)
-                val shortTime = ScheduleEngine.formatTime(now.toEpochMilli(), use24h, zoneId)
-                val compactTime = ScheduleEngine.formatTime24h(now.toEpochMilli(), zoneId)
-                val updatedLabel = when {
-                    layoutMode == WidgetLayoutMode.WIDE_MICRO -> if (effW >= 145) "Act. $compactTime" else compactTime
-                    effW < 150 -> "Act. $compactTime"
-                    else -> "Act. $shortTime"
-                }
-                views.setTextViewText(R.id.widget_updated_at, updatedLabel)
-            } else {
-                views.setViewVisibility(R.id.widget_updated_at, View.GONE)
-            }
         }
+
+        val linePenalty = if ((hasSplitName || hasSubtitle) && effH < 120) 0.94f else 1f
+        val fittedTitleSp = fitTextSizeSp(
+            text = titleTextForFit,
+            preferredSp = typography.titleSp * linePenalty,
+            minSp = if (layoutMode == WidgetLayoutMode.MICRO_1X1) 7.5f else 9.5f,
+            availableWidthDp = headerAvailDp,
+            fontScale = fontScale,
+            allowMultiLine = layoutMode != WidgetLayoutMode.MICRO_1X1
+        )
+        val fittedNameSp = fitTextSizeSp(
+            text = nameTextForFit,
+            preferredSp = typography.nameSp * linePenalty,
+            minSp = 9f,
+            availableWidthDp = if (layoutMode == WidgetLayoutMode.WIDE_MICRO) innerAvailDp else headerAvailDp,
+            fontScale = fontScale,
+            allowMultiLine = true
+        )
+        val fittedSubtitleSp = fitTextSizeSp(
+            text = subtitleTextForFit,
+            preferredSp = typography.subtitleSp * linePenalty,
+            minSp = 8.5f,
+            availableWidthDp = innerAvailDp,
+            fontScale = fontScale,
+            allowMultiLine = true
+        )
+        val fittedBadgeSp = fitTextSizeSp(
+            text = badgeTextForFit,
+            preferredSp = typography.badgeSp * linePenalty,
+            minSp = 7.5f,
+            availableWidthDp = badgeAvailDp,
+            fontScale = fontScale,
+            allowMultiLine = false
+        )
+        val fittedRemainingSp = fitTextSizeSp(
+            text = remainingTextForFit,
+            preferredSp = typography.remainingSp * linePenalty,
+            minSp = if (layoutMode == WidgetLayoutMode.MICRO_1X1) 10f else 11f,
+            availableWidthDp = remainingAvailDp,
+            fontScale = fontScale,
+            allowMultiLine = false
+        )
+        val fittedPeriodSp = fitTextSizeSp(
+            text = periodTextForFit,
+            preferredSp = typography.periodSp * linePenalty,
+            minSp = 8f,
+            availableWidthDp = periodAvailDp,
+            fontScale = fontScale,
+            allowMultiLine = false
+        )
+        val fittedNextSp = fitTextSizeSp(
+            text = nextTextForFit,
+            preferredSp = typography.nextSp * linePenalty,
+            minSp = 8f,
+            availableWidthDp = nextAvailDp,
+            fontScale = fontScale,
+            allowMultiLine = false
+        )
+        val fittedUpdatedSp = fitTextSizeSp(
+            text = updatedTextForFit,
+            preferredSp = typography.updatedSp,
+            minSp = if (layoutMode == WidgetLayoutMode.MICRO_1X1) 6.5f else 7.5f,
+            availableWidthDp = updatedAvailDp,
+            fontScale = fontScale,
+            allowMultiLine = false
+        )
 
         applyResponsiveSizes(
             views = views,
-            typography = typography,
-            fontScale = fontScale,
-            hasExtraHeaderLines = hasSplitName || hasSubtitle,
-            heightDp = effH
+            typography = WidgetTypographySpec(
+                titleSp = fittedTitleSp,
+                nameSp = fittedNameSp,
+                subtitleSp = fittedSubtitleSp,
+                badgeSp = fittedBadgeSp,
+                remainingSp = fittedRemainingSp,
+                periodSp = fittedPeriodSp,
+                nextSp = fittedNextSp,
+                updatedSp = fittedUpdatedSp
+            )
         )
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
@@ -959,7 +1121,7 @@ object WidgetUpdateHelper {
 
     private fun bindStatusViews(
         views: RemoteViews,
-        layoutMode: WidgetLayoutMode,
+        usesDotOnly: Boolean,
         showBadge: Boolean,
         state: ScheduledState,
         palette: WidgetSurfacePalette,
@@ -996,7 +1158,7 @@ object WidgetUpdateHelper {
             )
         }
 
-        if (layoutMode == WidgetLayoutMode.MICRO_1X1) {
+        if (usesDotOnly) {
             views.setViewVisibility(R.id.widget_status_dot, if (showBadge) View.VISIBLE else View.GONE)
             views.setImageViewResource(R.id.widget_status_dot, dotRes)
             views.setViewVisibility(R.id.widget_status_badge, View.GONE)
@@ -1068,16 +1230,16 @@ object WidgetUpdateHelper {
         }
         return when (layoutMode) {
             WidgetLayoutMode.MICRO_1X1 -> {
-                val boost = ((widthDp - 50) / 40f).coerceIn(0f, 1.5f)
+                val boost = ((widthDp - 54) / 36f).coerceIn(0f, 1.5f)
                 WidgetTypographySpec(
-                    titleSp = (12.5f + boost) * systemScaleCompensation,
-                    nameSp = 11f * systemScaleCompensation,
-                    subtitleSp = 9.5f * systemScaleCompensation,
-                    badgeSp = 9f * systemScaleCompensation,
-                    remainingSp = (15f + boost * 1.5f) * systemScaleCompensation,
-                    periodSp = 10f * systemScaleCompensation,
-                    nextSp = 10f * systemScaleCompensation,
-                    updatedSp = 8.5f * systemScaleCompensation
+                    titleSp = (10f + boost) * systemScaleCompensation,
+                    nameSp = 9.5f * systemScaleCompensation,
+                    subtitleSp = 8.5f * systemScaleCompensation,
+                    badgeSp = 8.5f * systemScaleCompensation,
+                    remainingSp = (13.5f + boost * 1.5f) * systemScaleCompensation,
+                    periodSp = 9f * systemScaleCompensation,
+                    nextSp = 9f * systemScaleCompensation,
+                    updatedSp = (7f + boost * 0.5f) * systemScaleCompensation
                 )
             }
             WidgetLayoutMode.WIDE_MICRO -> {
@@ -1136,18 +1298,18 @@ object WidgetUpdateHelper {
             }
             WidgetLayoutMode.LARGE_TALL,
             WidgetLayoutMode.LARGE_WIDE -> {
-                val wBoost = ((widthDp - 200) / 60f).coerceIn(0f, 2.8f)
-                val hBoost = ((heightDp - 125) / 60f).coerceIn(0f, 2.8f)
-                val scaleBoost = (wBoost + hBoost) * 0.55f
+                val wBoost = ((widthDp - 200) / 60f).coerceIn(0f, 2.0f)
+                val hBoost = ((heightDp - 125) / 60f).coerceIn(0f, 2.0f)
+                val scaleBoost = (wBoost + hBoost) * 0.5f
                 WidgetTypographySpec(
-                    titleSp = (18f + scaleBoost * 1.5f) * systemScaleCompensation,
-                    nameSp = (15.5f + scaleBoost * 1.1f) * systemScaleCompensation,
-                    subtitleSp = (12f + scaleBoost * 0.7f) * systemScaleCompensation,
-                    badgeSp = (11.5f + scaleBoost * 0.7f) * systemScaleCompensation,
-                    remainingSp = (22f + scaleBoost * 2.5f) * systemScaleCompensation,
-                    periodSp = (12.5f + scaleBoost * 0.9f) * systemScaleCompensation,
-                    nextSp = (12.5f + scaleBoost * 0.9f) * systemScaleCompensation,
-                    updatedSp = (9.5f + scaleBoost * 0.5f) * systemScaleCompensation
+                    titleSp = (18f + scaleBoost * 1.4f).coerceAtMost(21f) * systemScaleCompensation,
+                    nameSp = (15f + scaleBoost * 1.1f).coerceAtMost(17.5f) * systemScaleCompensation,
+                    subtitleSp = (12f + scaleBoost * 0.6f).coerceAtMost(13.5f) * systemScaleCompensation,
+                    badgeSp = (11f + scaleBoost * 0.6f).coerceAtMost(12.5f) * systemScaleCompensation,
+                    remainingSp = (21.5f + scaleBoost * 2.0f).coerceAtMost(26f) * systemScaleCompensation,
+                    periodSp = (12f + scaleBoost * 0.7f).coerceAtMost(13.5f) * systemScaleCompensation,
+                    nextSp = (12f + scaleBoost * 0.7f).coerceAtMost(13.5f) * systemScaleCompensation,
+                    updatedSp = (9.5f + scaleBoost * 0.4f).coerceAtMost(10.5f) * systemScaleCompensation
                 )
             }
         }
@@ -1155,22 +1317,16 @@ object WidgetUpdateHelper {
 
     private fun applyResponsiveSizes(
         views: RemoteViews,
-        typography: WidgetTypographySpec,
-        fontScale: Float,
-        hasExtraHeaderLines: Boolean,
-        heightDp: Int
+        typography: WidgetTypographySpec
     ) {
-        val linePenalty = if (hasExtraHeaderLines && heightDp < 120) 0.94f else 1f
-        val sysComp = if (fontScale > 1.15f) 1f else 1f
-
-        views.setTextViewTextSize(R.id.widget_circuit_title, TypedValue.COMPLEX_UNIT_SP, typography.titleSp * linePenalty)
-        views.setTextViewTextSize(R.id.widget_circuit_name, TypedValue.COMPLEX_UNIT_SP, typography.nameSp * linePenalty)
-        views.setTextViewTextSize(R.id.widget_circuit_subtitle, TypedValue.COMPLEX_UNIT_SP, typography.subtitleSp * linePenalty)
-        views.setTextViewTextSize(R.id.widget_status_badge, TypedValue.COMPLEX_UNIT_SP, typography.badgeSp * linePenalty)
-        views.setTextViewTextSize(R.id.widget_remaining, TypedValue.COMPLEX_UNIT_SP, typography.remainingSp * linePenalty)
-        views.setTextViewTextSize(R.id.widget_period_line, TypedValue.COMPLEX_UNIT_SP, typography.periodSp * linePenalty)
-        views.setTextViewTextSize(R.id.widget_next_change, TypedValue.COMPLEX_UNIT_SP, typography.nextSp * linePenalty)
-        views.setTextViewTextSize(R.id.widget_updated_at, TypedValue.COMPLEX_UNIT_SP, typography.updatedSp * sysComp)
+        views.setTextViewTextSize(R.id.widget_circuit_title, TypedValue.COMPLEX_UNIT_SP, typography.titleSp)
+        views.setTextViewTextSize(R.id.widget_circuit_name, TypedValue.COMPLEX_UNIT_SP, typography.nameSp)
+        views.setTextViewTextSize(R.id.widget_circuit_subtitle, TypedValue.COMPLEX_UNIT_SP, typography.subtitleSp)
+        views.setTextViewTextSize(R.id.widget_status_badge, TypedValue.COMPLEX_UNIT_SP, typography.badgeSp)
+        views.setTextViewTextSize(R.id.widget_remaining, TypedValue.COMPLEX_UNIT_SP, typography.remainingSp)
+        views.setTextViewTextSize(R.id.widget_period_line, TypedValue.COMPLEX_UNIT_SP, typography.periodSp)
+        views.setTextViewTextSize(R.id.widget_next_change, TypedValue.COMPLEX_UNIT_SP, typography.nextSp)
+        views.setTextViewTextSize(R.id.widget_updated_at, TypedValue.COMPLEX_UNIT_SP, typography.updatedSp)
     }
 
     internal fun dpToPx(context: Context, dp: Int): Int {

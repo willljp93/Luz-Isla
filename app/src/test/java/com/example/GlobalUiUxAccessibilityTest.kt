@@ -64,6 +64,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -198,6 +199,7 @@ class GlobalUiUxAccessibilityTest {
         composeRule.onNodeWithTag("home_status_banner_close").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home_status_banner").assertDoesNotExist()
+        composeRule.onNodeWithTag("home_lazy_column").performScrollToIndex(0)
 
         configs.forEach { (w, theme, scale) ->
             composeRule.runOnIdle {
@@ -207,8 +209,10 @@ class GlobalUiUxAccessibilityTest {
             }
             composeRule.waitUntil(3_000) { !viewModel.uiState.value.isLoading }
             composeRule.waitForIdle()
+            composeRule.onNodeWithTag("home_lazy_column").performScrollToIndex(0)
             composeRule.onNodeWithText("Luz Isla").assertIsDisplayed()
-            composeRule.onNodeWithText("GMT-", substring = true).assertDoesNotExist()
+            composeRule.onNodeWithTag("home_hero_timezone_chip").assertIsDisplayed()
+            composeRule.onNodeWithText("GMT", substring = true).assertIsDisplayed()
             if (viewModel.uiState.value.governingCycleLabel != null) {
                 composeRule.onNodeWithTag("home_hero_cycle_badge").assertIsDisplayed()
             }
@@ -217,7 +221,8 @@ class GlobalUiUxAccessibilityTest {
             composeRule.onNodeWithTag("home_compact_toggle").assertIsDisplayed()
             composeRule.onNodeWithContentDescription("Vista actual: Tarjetas amplias. Tocar para cambiar")
                 .assertIsDisplayed()
-            composeRule.onNodeWithText("Todos").assertIsDisplayed()
+            composeRule.onNodeWithTag("home_filter_all").assertIsDisplayed()
+            composeRule.onNodeWithContentDescription("Todos", substring = true).assertIsDisplayed()
 
             val toggleBounds = composeRule.onNodeWithTag("home_compact_toggle")
                 .fetchSemanticsNode().boundsInRoot
@@ -643,35 +648,24 @@ class GlobalUiUxAccessibilityTest {
 
         composeRule.onNodeWithText("Edición").assertIsDisplayed()
         composeRule.onNodeWithText("Programación").assertIsDisplayed()
-        composeRule.onNodeWithTag("circuits_filter_all").assertIsDisplayed()
-        composeRule.onNodeWithTag("circuits_filter_favorites").assertIsDisplayed()
-        val totalCircuits = viewModel.uiState.value.allCircuits.size
-        composeRule.onNodeWithText("Todos ($totalCircuits)").assertIsDisplayed()
-        if ((viewModel.uiState.value.modalityFilterCounts[com.example.ui.screens.circuits.CircuitModalityFilter.CUSTOM] ?: 0) == 0) {
-            composeRule.onNodeWithTag("circuits_filter_custom").assertDoesNotExist()
-        }
-        composeRule.onNodeWithTag("circuits_filter_favorites").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("circuits_filter_all").performClick()
-        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("circuits_filter_all").assertDoesNotExist()
+        composeRule.onNodeWithTag("circuits_filter_custom").assertDoesNotExist()
+        composeRule.onNodeWithTag("circuits_group_button").assertDoesNotExist()
 
-        // Grupo selector beside Orden hides empty groups and filters cleanly
-        if (viewModel.uiState.value.nonEmptyGroups.isNotEmpty()) {
-            val grpBounds = composeRule.onNodeWithTag("circuits_group_button")
-                .assertIsDisplayed()
-                .fetchSemanticsNode().boundsInRoot
-            val sortBounds = composeRule.onNodeWithTag("circuits_sort_button")
-                .assertIsDisplayed()
-                .fetchSemanticsNode().boundsInRoot
-            assertTrue(
-                "Grupo and Orden buttons should align beside each other cleanly",
-                grpBounds.right <= sortBounds.left + 2f
-            )
-            composeRule.onNodeWithTag("circuits_group_button").performClick()
+        val favCount = viewModel.uiState.value.modalityFilterCounts[com.example.ui.screens.circuits.CircuitModalityFilter.FAVORITES] ?: 0
+        if (favCount > 0) {
+            composeRule.onNodeWithTag("circuits_filter_favorites").assertIsDisplayed().performClick()
             composeRule.waitForIdle()
-            composeRule.onNodeWithTag("circuits_group_option_all").assertIsDisplayed().performClick()
+            assertEquals(com.example.ui.screens.circuits.CircuitModalityFilter.FAVORITES, viewModel.uiState.value.selectedModalityFilter)
+            composeRule.onNodeWithTag("circuits_filter_favorites").performClick()
             composeRule.waitForIdle()
+            assertNull(viewModel.uiState.value.selectedModalityFilter)
         }
+
+        val sortBounds = composeRule.onNodeWithTag("circuits_sort_button")
+            .assertIsDisplayed()
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue("circuits_sort_button height should be >= 48dp", sortBounds.height >= 47f)
 
         // Default sort mode is Official Code (CODE)
         assertEquals(com.example.ui.screens.circuits.CircuitSortMode.CODE, viewModel.uiState.value.sortMode)

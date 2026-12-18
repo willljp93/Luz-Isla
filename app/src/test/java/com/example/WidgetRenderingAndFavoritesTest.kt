@@ -232,7 +232,7 @@ class WidgetRenderingAndFavoritesTest {
     }
 
     @Test
-    fun `1x1 micro widget shows only dot, code, and abbreviated duration without clutter`() {
+    fun `1x1 micro widget shows top-right time and refresh button with bottom dot and abbreviated duration`() {
         val snapshot = sampleSnapshot()
         val options = Bundle().apply {
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 64)
@@ -260,7 +260,8 @@ class WidgetRenderingAndFavoritesTest {
         assertEquals(View.GONE, inflated.findViewById<View>(R.id.widget_status_badge).visibility)
         assertEquals(View.GONE, inflated.findViewById<View>(R.id.widget_period_line).visibility)
         assertEquals(View.GONE, inflated.findViewById<View>(R.id.widget_next_change).visibility)
-        assertEquals(View.GONE, inflated.findViewById<View>(R.id.widget_refresh_button).visibility)
+        assertEquals(View.VISIBLE, inflated.findViewById<View>(R.id.widget_updated_at).visibility)
+        assertEquals(View.VISIBLE, inflated.findViewById<View>(R.id.widget_refresh_button).visibility)
     }
 
     @Test
@@ -299,7 +300,10 @@ class WidgetRenderingAndFavoritesTest {
         val nextTv = largeInflated.findViewById<TextView>(R.id.widget_next_change)
         assertEquals(View.VISIBLE, nextTv.visibility)
         assertFalse(nextTv.text.toString().endsWith("…"))
-        assertTrue(nextTv.text.toString().contains("m", ignoreCase = true) || nextTv.text.toString().contains(":"))
+        assertTrue(
+            "Next change must use consistent Próx.: label (got ${nextTv.text})",
+            nextTv.text.toString().startsWith("Próx.: ")
+        )
     }
 
     @Test
@@ -339,12 +343,19 @@ class WidgetRenderingAndFavoritesTest {
         assertEquals(View.GONE, inflated.findViewById<View>(R.id.widget_favorites_empty).visibility)
 
         val firstRow = listContainer.getChildAt(0)
-        val firstLabelTv = firstRow.findViewById<TextView>(R.id.widget_fav_label)
-        assertTrue(firstLabelTv.text.toString().contains("A210"))
+        val firstCodeTv = firstRow.findViewById<TextView>(R.id.widget_fav_code)
+        val firstNameTv = firstRow.findViewById<TextView>(R.id.widget_fav_name)
+        val firstStatusTv = firstRow.findViewById<TextView>(R.id.widget_fav_status)
+        assertNotNull("Large favorites row must use merged-cell layout with widget_fav_code", firstCodeTv)
+        assertNotNull("Large favorites row must use merged-cell layout with widget_fav_name", firstNameTv)
+        assertTrue(firstCodeTv.text.toString().contains("A210"))
+        assertEquals("Micro 70 Residencial Norte", firstNameTv.text.toString())
+        assertEquals(View.VISIBLE, firstStatusTv.visibility)
         assertEquals(View.GONE, firstRow.findViewById<View>(R.id.widget_fav_next).visibility)
-        assertTrue("Tall favorites rows must expand vertical padding", firstRow.paddingTop >= 6)
+        assertEquals(View.VISIBLE, inflated.findViewById<View>(R.id.widget_updated_at).visibility)
+        assertEquals(View.VISIBLE, inflated.findViewById<View>(R.id.widget_refresh_button).visibility)
         val density = context.resources.displayMetrics.density
-        assertTrue("Tall favorites labels should scale typography up", firstLabelTv.textSize / density >= 13f)
+        assertTrue("Tall favorites code should scale typography up", firstCodeTv.textSize / density >= 12.5f)
     }
 
     @Test
@@ -681,6 +692,8 @@ class WidgetRenderingAndFavoritesTest {
         val compactFavInflated = favMap.getValue(compactFavSize).apply(context, FrameLayout(context))
         val listContainer = compactFavInflated.findViewById<LinearLayout>(R.id.widget_favorites_list)
         assertEquals(3, listContainer.childCount)
+        assertEquals(View.VISIBLE, compactFavInflated.findViewById<View>(R.id.widget_updated_at).visibility)
+        assertEquals(View.VISIBLE, compactFavInflated.findViewById<View>(R.id.widget_refresh_button).visibility)
         for (i in 0 until 3) {
             val row = listContainer.getChildAt(i)
             val labelTv = row.findViewById<TextView>(R.id.widget_fav_label)
@@ -689,5 +702,43 @@ class WidgetRenderingAndFavoritesTest {
             assertEquals(View.VISIBLE, statusTv.visibility)
             assertFalse(statusTv.text.toString().endsWith("…"))
         }
+    }
+
+    @Test
+    fun `fitTextSizeSp prevents mid-word splits and resolveNextChangeLine uses unified Prox label`() {
+        val shrunk = WidgetUpdateHelper.fitTextSizeSp(
+            text = "Los Paneles",
+            preferredSp = 16f,
+            minSp = 8f,
+            availableWidthDp = 42f,
+            fontScale = 1f,
+            allowMultiLine = true
+        )
+        assertTrue("fitTextSizeSp should shrink font so longest word fits without mid-word split ($shrunk)", shrunk < 16f)
+
+        val nextService = WidgetUpdateHelper.resolveNextChangeLine(
+            isService = true,
+            targetMillis = now.plusSeconds(3600).toEpochMilli(),
+            use24h = false,
+            zoneId = zoneId,
+            availableWidthDp = 120,
+            textSizeSp = 12f,
+            fontScale = 1f,
+            compactOnly = true
+        )
+        val nextOutage = WidgetUpdateHelper.resolveNextChangeLine(
+            isService = false,
+            targetMillis = now.plusSeconds(3600).toEpochMilli(),
+            use24h = false,
+            zoneId = zoneId,
+            availableWidthDp = 240,
+            textSizeSp = 12f,
+            fontScale = 1f,
+            compactOnly = false
+        )
+        assertNotNull(nextService)
+        assertNotNull(nextOutage)
+        assertTrue("Service next change must start with Próx.: (got $nextService)", nextService!!.startsWith("Próx.: "))
+        assertTrue("Outage next change must start with Próx.: (got $nextOutage)", nextOutage!!.startsWith("Próx.: "))
     }
 }

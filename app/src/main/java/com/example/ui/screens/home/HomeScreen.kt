@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.PowerOff
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
@@ -334,15 +335,15 @@ fun HomeScreen(
                             }
                         }
 
-                        FlowRow(
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                            itemVerticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.weight(1f, fill = false)
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.CalendarToday,
@@ -355,8 +356,8 @@ fun HomeScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = Color.White.copy(alpha = 0.94f),
                                     fontWeight = FontWeight.Medium,
-                                    maxLines = 2,
-                                    softWrap = true,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.testTag("home_hero_date")
                                 )
@@ -371,32 +372,64 @@ fun HomeScreen(
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Autorenew,
-                                            contentDescription = null,
-                                            tint = Color(0xFF86EFAC),
-                                            modifier = Modifier.size(13.dp)
-                                        )
                                         Text(
-                                            text = cycleLabel,
+                                            text = "↻",
                                             style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = Color.White,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
                                         )
+                                        val svc = state.governingCycleSvcDuration
+                                        val out = state.governingCycleOutageDuration
+                                        if (svc != null && out != null) {
+                                            Text(
+                                                text = svc,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Color.White
+                                            )
+                                            Text(
+                                                text = "●",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFF86EFAC)
+                                            )
+                                            Text(
+                                                text = "/",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = Color.White.copy(alpha = 0.7f)
+                                            )
+                                            Text(
+                                                text = out,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Color.White
+                                            )
+                                            Text(
+                                                text = "●",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFFFCA5A5)
+                                            )
+                                        } else {
+                                            Text(
+                                                text = cycleLabel,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Color.White
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
 
-                        FlowRow(
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             DayNightChip(
                                 nowMillis = state.nowMillis,
@@ -405,8 +438,39 @@ fun HomeScreen(
                                 sunriseMinutes = state.sunriseMinutes,
                                 sunsetMinutes = state.sunsetMinutes,
                                 use24h = state.use24h,
-                                themeMode = state.themeMode
+                                themeMode = state.themeMode,
+                                modifier = Modifier.weight(1f, fill = false)
                             )
+
+                            val gmtOffset = ScheduleEngine.formatGmtOffset(
+                                state.zoneId,
+                                java.time.Instant.ofEpochMilli(state.nowMillis)
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color.White.copy(alpha = 0.16f),
+                                border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.24f)),
+                                modifier = Modifier.testTag("home_hero_timezone_chip")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Public,
+                                        contentDescription = null,
+                                        tint = Color.White.copy(alpha = 0.88f),
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = gmtOffset,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Color.White
+                                    )
+                                }
+                            }
                         }
 
                         Row(
@@ -534,7 +598,7 @@ fun HomeScreen(
                                 favoritesTestTag = "home_filter_favorites",
                                 allContentDescription = "Todos (${state.totalActiveCount})",
                                 favoritesContentDescription = "Mis favoritos (${state.totalFavoritesCount})",
-                                segmentWidth = 46.dp,
+                                segmentWidth = 38.dp,
                                 visualHeight = controlHeight,
                                 cornerRadius = controlRadius,
                                 modifier = Modifier.testTag("home_filter_segmented_switch")

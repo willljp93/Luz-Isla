@@ -6,7 +6,7 @@
     android:background="@drawable/widget_card_bg_full_transparent"
     android:gravity="center_vertical"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:padding="13dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -25,7 +25,9 @@
                 android:id="@+id/widget_circuit_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:ellipsize="end"
+                android:breakStrategy="simple"
+                android:ellipsize="none"
+                android:hyphenationFrequency="none"
                 android:maxLines="2"
                 android:shadowColor="#CC000000"
                 android:shadowDx="0"
@@ -33,14 +35,16 @@
                 android:shadowRadius="4.0"
                 android:text="A210 – Camilo"
                 android:textColor="#FFFFFF"
-                android:textSize="19sp"
+                android:textSize="18.5sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/widget_circuit_name"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:ellipsize="end"
+                android:breakStrategy="simple"
+                android:ellipsize="none"
+                android:hyphenationFrequency="none"
                 android:maxLines="2"
                 android:shadowColor="#CC000000"
                 android:shadowDx="0"
@@ -48,7 +52,7 @@
                 android:shadowRadius="3.5"
                 android:text="Camilo"
                 android:textColor="#FFFFFF"
-                android:textSize="16sp"
+                android:textSize="15.5sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
 
@@ -57,7 +61,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:ellipsize="end"
+                android:breakStrategy="simple"
+                android:ellipsize="none"
+                android:hyphenationFrequency="none"
                 android:maxLines="2"
                 android:shadowColor="#CC000000"
                 android:shadowDx="0"
@@ -65,7 +71,7 @@
                 android:shadowRadius="3.5"
                 android:text="Reparto / zona"
                 android:textColor="#E2E8F0"
-                android:textSize="12.5sp"
+                android:textSize="12sp"
                 android:visibility="gone" />
         </LinearLayout>
 
@@ -80,20 +86,21 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="4dp"
-                android:ellipsize="end"
+                android:ellipsize="none"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:shadowColor="#CC000000"
                 android:shadowDx="0"
                 android:shadowDy="1.0"
                 android:shadowRadius="3.5"
-                android:text="Act. 12:00 PM"
+                android:text="12:00 PM"
                 android:textColor="#E2E8F0"
-                android:textSize="10sp" />
+                android:textSize="9.5sp" />
 
             <ImageButton
                 android:id="@+id/widget_refresh_button"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
                 android:background="@android:color/transparent"
                 android:contentDescription="Actualizar widget"
                 android:padding="3dp"
@@ -123,7 +130,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/widget_pill_service_transparent"
-            android:ellipsize="end"
+            android:ellipsize="none"
             android:maxLines="1"
             android:paddingLeft="11dp"
             android:paddingTop="4dp"
@@ -135,7 +142,7 @@
             android:shadowRadius="2.5"
             android:text="CON SERVICIO"
             android:textColor="#FFFFFF"
-            android:textSize="12sp"
+            android:textSize="11.5sp"
             android:textStyle="bold" />
 
         <TextView
@@ -144,7 +151,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="10dp"
             android:layout_weight="1"
-            android:ellipsize="end"
+            android:ellipsize="none"
             android:gravity="start|center_vertical"
             android:maxLines="1"
             android:shadowColor="#CC000000"
@@ -153,7 +160,7 @@
             android:shadowRadius="4.5"
             android:text="Quedan 02:15:30"
             android:textColor="#6EE7B7"
-            android:textSize="24sp"
+            android:textSize="22sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -169,31 +176,31 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:ellipsize="end"
+            android:ellipsize="none"
             android:maxLines="1"
             android:paddingEnd="8dp"
             android:shadowColor="#CC000000"
             android:shadowDx="0"
             android:shadowDy="1.2"
             android:shadowRadius="3.5"
-            android:text="Período: 08:00 AM – 08:00 PM"
+            android:text="08:00 AM – 08:00 PM"
             android:textColor="#F1F5F9"
-            android:textSize="13sp" />
+            android:textSize="12.5sp" />
 
         <TextView
             android:id="@+id/widget_next_change"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
+            android:ellipsize="none"
             android:gravity="end"
             android:maxLines="1"
             android:shadowColor="#CC000000"
             android:shadowDx="0"
             android:shadowDy="1.2"
             android:shadowRadius="3.5"
-            android:text="Próxima interrupción: 08:00 PM"
+            android:text="Próx.: 08:00 PM"
             android:textColor="#F1F5F9"
-            android:textSize="13sp" />
+            android:textSize="12.5sp" />
     </LinearLayout>
 
 </LinearLayout>

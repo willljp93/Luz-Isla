@@ -8,42 +8,91 @@
     android:orientation="vertical"
     android:padding="10dp">
 
-    <!-- Bloque 1: ID/código + nombre -->
-    <TextView
-        android:id="@+id/widget_circuit_title"
+    <!-- Cabecera: título a la izquierda; hora de actualización + botón actualizar arriba a la derecha -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="2"
-        android:text="A210 – Camilo"
-        android:textColor="#0F1F1A"
-        android:textSize="15sp"
-        android:textStyle="bold" />
+        android:gravity="top"
+        android:orientation="horizontal">
 
-    <TextView
-        android:id="@+id/widget_circuit_name"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="2"
-        android:text="Camilo"
-        android:textColor="#0F1F1A"
-        android:textSize="13.5sp"
-        android:textStyle="bold"
-        android:visibility="gone" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:paddingEnd="6dp">
 
-    <!-- Bloque 2: Descripción (solo si el usuario la activa) -->
-    <TextView
-        android:id="@+id/widget_circuit_subtitle"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="1dp"
-        android:ellipsize="end"
-        android:maxLines="2"
-        android:text="Reparto / zona"
-        android:textColor="#60726B"
-        android:textSize="11sp"
-        android:visibility="gone" />
+            <TextView
+                android:id="@+id/widget_circuit_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:breakStrategy="simple"
+                android:ellipsize="none"
+                android:hyphenationFrequency="none"
+                android:maxLines="2"
+                android:text="A210 – Camilo"
+                android:textColor="#0F1F1A"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_circuit_name"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:breakStrategy="simple"
+                android:ellipsize="none"
+                android:hyphenationFrequency="none"
+                android:maxLines="2"
+                android:text="Camilo"
+                android:textColor="#0F1F1A"
+                android:textSize="13.5sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/widget_circuit_subtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:breakStrategy="simple"
+                android:ellipsize="none"
+                android:hyphenationFrequency="none"
+                android:maxLines="2"
+                android:text="Reparto / zona"
+                android:textColor="#60726B"
+                android:textSize="11sp"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/widget_updated_at"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="3dp"
+                android:ellipsize="none"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="12:00"
+                android:textColor="#60726B"
+                android:textSize="9sp" />
+
+            <ImageButton
+                android:id="@+id/widget_refresh_button"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:background="@android:color/transparent"
+                android:contentDescription="Actualizar widget"
+                android:padding="2dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_widget_refresh_light" />
+        </LinearLayout>
+    </LinearLayout>
 
     <!-- Bloque 3: Etiqueta CON SERVICIO / SIN SERVICIO + tiempo al lado -->
     <LinearLayout
@@ -67,7 +116,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/widget_pill_service"
-            android:ellipsize="end"
+            android:ellipsize="none"
             android:maxLines="1"
             android:paddingLeft="8dp"
             android:paddingTop="3dp"
@@ -84,7 +133,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:layout_weight="1"
-            android:ellipsize="end"
+            android:ellipsize="none"
             android:gravity="end|center_vertical"
             android:maxLines="1"
             android:text="2h 15m"
@@ -93,13 +142,13 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Bloque 4: Rango horario actual / próximo servicio -->
+    <!-- Bloque 4: Rango horario actual / próximo cambio -->
     <TextView
         android:id="@+id/widget_period_line"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="5dp"
-        android:ellipsize="end"
+        android:ellipsize="none"
         android:maxLines="1"
         android:text="08:00 AM – 08:00 PM"
         android:textColor="#31443D"
@@ -111,40 +160,10 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="3dp"
-        android:ellipsize="end"
+        android:ellipsize="none"
         android:maxLines="1"
-        android:text="Corte: 08:00 PM"
+        android:text="Próx.: 08:00 PM"
         android:textColor="#31443D"
         android:textSize="11.5sp" />
-
-    <!-- Bloque 5: Hora de actualización chiquitica pegada al botón actualizar -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="3dp"
-        android:gravity="end|center_vertical"
-        android:orientation="horizontal">
-
-        <TextView
-            android:id="@+id/widget_updated_at"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="4dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="Act. 12:00 PM"
-            android:textColor="#60726B"
-            android:textSize="9sp" />
-
-        <ImageButton
-            android:id="@+id/widget_refresh_button"
-            android:layout_width="22dp"
-            android:layout_height="22dp"
-            android:background="@android:color/transparent"
-            android:contentDescription="Actualizar widget"
-            android:padding="2dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_widget_refresh_light" />
-    </LinearLayout>
 
 </LinearLayout>

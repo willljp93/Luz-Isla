@@ -78,22 +78,22 @@ internal object FavoritesWidgetRenderer {
 
         return if (favoriteCount <= comfortableCapacity && effHeightDp >= 84) {
             val safeCount = favoriteCount.coerceAtLeast(1)
-            val targetRowDp = (availableListDp / safeCount).coerceIn(22, 54)
-            val extraRowDp = (targetRowDp - 22).coerceIn(0, 32)
-            val heightBoostSp = (extraRowDp / 10f).coerceIn(0f, 3f)
-            val combinedBoost = maxOf(widthBoostSp, heightBoostSp * 0.9f)
-            val rowPad = (2 + (extraRowDp * 0.30f).roundToInt()).coerceIn(2, 11)
-            val labelSp = (12f + combinedBoost).coerceAtMost(16f)
-            val estLineDp = labelSp * 1.30f
-            val clampedPad = ((targetRowDp - estLineDp) * 0.45f).roundToInt().coerceIn(1, rowPad)
+            val targetRowDp = (availableListDp / safeCount).coerceIn(22, 50)
+            val extraRowDp = (targetRowDp - 22).coerceIn(0, 28)
+            val heightBoostSp = (extraRowDp / 10f).coerceIn(0f, 2.5f)
+            val combinedBoost = maxOf(widthBoostSp, heightBoostSp * 0.85f).coerceAtMost(2.8f)
+            val rowPad = (2 + (extraRowDp * 0.22f).roundToInt()).coerceIn(2, 6)
+            val labelSp = (12f + combinedBoost).coerceAtMost(15.5f)
+            val estLineDp = labelSp * 1.25f
+            val clampedPad = ((targetRowDp - estLineDp) * 0.38f).roundToInt().coerceIn(2, rowPad)
             FavoritesLayoutMetrics(
                 maxRows = comfortableCapacity.coerceAtMost(MAX_DISPLAYED_FAVORITES),
                 labelTextSizeSp = labelSp,
-                statusTextSizeSp = (11.5f + combinedBoost).coerceAtMost(15.5f),
+                statusTextSizeSp = (11.5f + combinedBoost).coerceAtMost(15f),
                 rowPadVerticalDp = clampedPad,
                 dotSizeDp = if (combinedBoost >= 1.5f) 10 else 9,
                 compactMode = false,
-                allowTwoLineLabels = targetRowDp >= 44 && effWidthDp < 245
+                allowTwoLineLabels = targetRowDp >= 38
             )
         } else {
             val tightRowDp = 18
@@ -245,6 +245,11 @@ internal object FavoritesWidgetRenderer {
         } else {
             R.layout.widget_favorite_item_row
         }
+        val mergedRowLayoutId = if (shadowed) {
+            R.layout.widget_favorite_merged_row_transparent
+        } else {
+            R.layout.widget_favorite_merged_row
+        }
         val pairRowLayoutId = if (shadowed) {
             R.layout.widget_favorite_pair_row_transparent
         } else {
@@ -253,15 +258,16 @@ internal object FavoritesWidgetRenderer {
         val views = RemoteViews(context.packageName, rootLayoutId)
 
         val padHDp = when {
-            effW < 120 -> 7
-            effW >= 260 -> 13
-            else -> 10
+            effW < 120 -> 6
+            effW >= 260 -> 12
+            else -> 9
         }
         val padVDp = when {
             effH < 84 -> 6
-            effH >= 170 -> 12
-            else -> 9
+            effH >= 170 -> 11
+            else -> 8
         }
+        val innerWidthDp = (effW - (padHDp * 2)).coerceAtLeast(44)
         views.setViewPadding(
             R.id.widget_root,
             WidgetUpdateHelper.dpToPx(context, padHDp),
@@ -274,32 +280,63 @@ internal object FavoritesWidgetRenderer {
         views.setImageViewResource(R.id.widget_refresh_button, palette.refreshIconRes)
         views.setViewVisibility(
             R.id.widget_refresh_button,
-            if (content.showFavoritesHeaderTime && effW >= 105) View.VISIBLE else View.GONE
+            if (content.showFavoritesHeaderTime) View.VISIBLE else View.GONE
         )
         views.setTextColor(R.id.widget_favorites_header, palette.titleColor)
         views.setTextColor(R.id.widget_updated_at, palette.mutedColor)
         views.setTextColor(R.id.widget_favorites_empty, palette.mutedColor)
 
         val favorites = collectFavoriteCircuits(snapshot)
-        val headerText = when {
-            effW < 105 -> "★ (${favorites.size})"
-            favorites.isNotEmpty() && effW >= 150 -> "★ Favoritos (${favorites.size})"
-            else -> "★ Favoritos"
-        }
-        val headerBoost = ((effW - 180) / 90f).coerceIn(0f, 2.5f)
-        views.setTextViewText(R.id.widget_favorites_header, headerText)
-        views.setTextViewTextSize(
-            R.id.widget_favorites_header,
-            TypedValue.COMPLEX_UNIT_SP,
-            ((if (effW < 135) 11f else 12.5f) + headerBoost) * fontCompensation
-        )
+        val headerBoost = ((effW - 180) / 90f).coerceIn(0f, 2.0f)
+        val preferredHeaderSp = ((if (effW < 135) 10.5f else 12.5f) + headerBoost) * fontCompensation
+        val preferredUpdatedSp = (if (effW < 135) 7.5f else 9f + headerBoost * 0.35f).coerceAtMost(10.5f) * fontCompensation
 
-        if (!content.showFavoritesHeaderTime || effW < 145) {
+        val updatedText = if (effW < 185) {
+            ScheduleEngine.formatTime24h(now.toEpochMilli(), zoneId)
+        } else {
+            ScheduleEngine.formatTime(now.toEpochMilli(), use24h, zoneId)
+        }
+        val refreshReserveDp = if (content.showFavoritesHeaderTime) 24f else 0f
+        val updatedReserveDp = if (content.showFavoritesHeaderTime) {
+            WidgetUpdateHelper.measureTextWidthDp(updatedText, preferredUpdatedSp, fontScale) + 5f
+        } else 0f
+        val headerAvailDp = (innerWidthDp - refreshReserveDp - updatedReserveDp - 4f).coerceAtLeast(28f)
+
+        val headerCandidates = buildList {
+            if (favorites.isNotEmpty()) add("★ Favoritos (${favorites.size})")
+            add("★ Favoritos")
+            if (favorites.isNotEmpty()) add("★ (${favorites.size})")
+            add("★")
+        }
+        val headerText = headerCandidates.firstOrNull {
+            WidgetUpdateHelper.measureTextWidthDp(it, preferredHeaderSp, fontScale) <= headerAvailDp
+        } ?: headerCandidates.last()
+        val fittedHeaderSp = WidgetUpdateHelper.fitTextSizeSp(
+            text = headerText,
+            preferredSp = preferredHeaderSp,
+            minSp = 8.5f,
+            availableWidthDp = headerAvailDp,
+            fontScale = fontScale,
+            allowMultiLine = false
+        )
+        views.setTextViewText(R.id.widget_favorites_header, headerText)
+        views.setTextViewTextSize(R.id.widget_favorites_header, TypedValue.COMPLEX_UNIT_SP, fittedHeaderSp)
+
+        if (!content.showFavoritesHeaderTime) {
             views.setViewVisibility(R.id.widget_updated_at, View.GONE)
         } else {
             views.setViewVisibility(R.id.widget_updated_at, View.VISIBLE)
-            views.setTextViewText(R.id.widget_updated_at, ScheduleEngine.formatTime(now.toEpochMilli(), use24h, zoneId))
-            views.setTextViewTextSize(R.id.widget_updated_at, TypedValue.COMPLEX_UNIT_SP, (9.5f + headerBoost * 0.4f) * fontCompensation)
+            views.setTextViewText(R.id.widget_updated_at, updatedText)
+            val updatedAvailDp = (innerWidthDp - refreshReserveDp - 24f).coerceAtLeast(22f)
+            val fittedUpdatedSp = WidgetUpdateHelper.fitTextSizeSp(
+                text = updatedText,
+                preferredSp = preferredUpdatedSp,
+                minSp = 7f,
+                availableWidthDp = updatedAvailDp,
+                fontScale = fontScale,
+                allowMultiLine = false
+            )
+            views.setTextViewTextSize(R.id.widget_updated_at, TypedValue.COMPLEX_UNIT_SP, fittedUpdatedSp)
         }
 
         val openAppPi = PendingIntent.getActivity(
@@ -350,8 +387,9 @@ internal object FavoritesWidgetRenderer {
             } else {
                 favorites.size.coerceAtMost(pairCapacity)
             }
-            val labelTextSp = (metrics.labelTextSizeSp - 0.5f).coerceAtLeast(10.5f) * fontCompensation
-            val statusTextSp = (metrics.statusTextSizeSp - 0.5f).coerceAtLeast(10f) * fontCompensation
+            val labelTextSp = (metrics.labelTextSizeSp - 0.5f).coerceAtLeast(10f) * fontCompensation
+            val statusTextSp = (metrics.statusTextSizeSp - 0.5f).coerceAtLeast(9.5f) * fontCompensation
+            val cellWidthDp = (innerWidthDp / 2f - 6f).coerceAtLeast(48f)
 
             favorites.take(visibleCount).chunked(2).forEachIndexed { rowIdx, pair ->
                 val pairRow = RemoteViews(context.packageName, pairRowLayoutId)
@@ -372,6 +410,8 @@ internal object FavoritesWidgetRenderer {
                     content = content,
                     labelTextSp = labelTextSp,
                     statusTextSp = statusTextSp,
+                    cellWidthDp = cellWidthDp,
+                    fontScale = fontScale,
                     containerId = R.id.widget_fav_left_container,
                     dotId = R.id.widget_fav_left_dot,
                     labelId = R.id.widget_fav_left_label,
@@ -395,6 +435,8 @@ internal object FavoritesWidgetRenderer {
                         content = content,
                         labelTextSp = labelTextSp,
                         statusTextSp = statusTextSp,
+                        cellWidthDp = cellWidthDp,
+                        fontScale = fontScale,
                         containerId = R.id.widget_fav_right_container,
                         dotId = R.id.widget_fav_right_dot,
                         labelId = R.id.widget_fav_right_label,
@@ -430,26 +472,13 @@ internal object FavoritesWidgetRenderer {
             favorites.size.coerceAtMost(metrics.maxRows)
         }
 
-        // Only expand countdown or show next hint when width is genuinely generous so labels & durations never clip
+        // Use Excel-style merged-cell rows when height allows comfortable stacked code+name with vertically centered remaining time
         val usePrefixCountdown = effW >= 265
-        val showNextHint = effW >= 315 && content.showFavoriteRemaining
-        val statusReserveDp = if (content.showFavoriteRemaining) {
-            when {
-                showNextHint -> 160
-                usePrefixCountdown -> 112
-                else -> 64
-            }
-        } else {
-            20
-        }
-        val availableRowLabelDp = (effW - (padHDp * 2) - statusReserveDp).coerceAtLeast(48)
+        val showNextHint = effW >= 300 && content.showFavoriteRemaining
+        val useMergedRows = metrics.allowTwoLineLabels && content.showFavoriteNames
 
         favorites.take(visibleCount).forEachIndexed { index, circuit ->
             val eval = ScheduleEngine.evaluateCircuit(circuit, snapshot, now, zoneId)
-            val row = RemoteViews(context.packageName, itemRowLayoutId)
-            val rowPadPx = WidgetUpdateHelper.dpToPx(context, metrics.rowPadVerticalDp)
-            row.setViewPadding(R.id.widget_favorite_row_root, 0, rowPadPx, 0, rowPadPx)
-
             val (dotRes, statusColor, statusLabel) = when (eval.state) {
                 ScheduledState.SERVICE_SCHEDULED -> Triple(
                     R.drawable.widget_dot_service,
@@ -474,57 +503,157 @@ internal object FavoritesWidgetRenderer {
                 )
             }
 
-            row.setImageViewResource(R.id.widget_fav_dot, dotRes)
-            val baseTitle = if (content.showFavoriteNames && effW >= 115) circuit.displayTitle() else circuit.code
             val prefix = if (circuit.isPrimaryHome && favorites.size > 1 && effW >= 135) "⌂ " else ""
-            val candidate = "$prefix$baseTitle"
-            val labelTextSp = metrics.labelTextSizeSp * fontCompensation
-            val useTwoLines = metrics.allowTwoLineLabels &&
-                content.showFavoriteNames &&
-                circuit.customName.isNotBlank() &&
-                WidgetUpdateHelper.measureTextWidthDp(candidate, labelTextSp, fontScale) > availableRowLabelDp
-            val formattedLabel = if (useTwoLines) {
-                "$prefix${circuit.code}\n${circuit.customName}"
-            } else {
-                candidate
-            }
-
-            row.setInt(R.id.widget_fav_label, "setMaxLines", if (useTwoLines) 2 else 1)
-            row.setTextViewText(R.id.widget_fav_label, formattedLabel)
-            row.setTextColor(R.id.widget_fav_label, palette.titleColor)
-            row.setTextViewTextSize(R.id.widget_fav_label, TypedValue.COMPLEX_UNIT_SP, labelTextSp)
-
-            if (showNextHint && eval.state != ScheduledState.UNKNOWN) {
-                val nextText = when {
-                    eval.state == ScheduledState.SERVICE_SCHEDULED && eval.currentIntervalEndMillis != null ->
-                        "Corte ${ScheduleEngine.formatTime(eval.currentIntervalEndMillis, use24h, zoneId)}"
-                    eval.nextServiceStartMillis != null ->
-                        "Próx. ${ScheduleEngine.formatTime(eval.nextServiceStartMillis, use24h, zoneId)}"
-                    else -> null
-                }
-                if (nextText != null) {
-                    row.setViewVisibility(R.id.widget_fav_next, View.VISIBLE)
-                    row.setTextViewText(R.id.widget_fav_next, nextText)
-                    row.setTextColor(R.id.widget_fav_next, palette.mutedColor)
-                    row.setTextViewTextSize(
-                        R.id.widget_fav_next,
-                        TypedValue.COMPLEX_UNIT_SP,
-                        (metrics.statusTextSizeSp - 1.5f).coerceAtLeast(10f) * fontCompensation
-                    )
+            val rowPadPx = WidgetUpdateHelper.dpToPx(context, metrics.rowPadVerticalDp)
+            val nextText = if (showNextHint && eval.state != ScheduledState.UNKNOWN) {
+                val targetMs = if (eval.state == ScheduledState.SERVICE_SCHEDULED) {
+                    eval.currentIntervalEndMillis
                 } else {
-                    row.setViewVisibility(R.id.widget_fav_next, View.GONE)
+                    eval.nextServiceStartMillis
+                }
+                targetMs?.let { "Próx.: ${ScheduleEngine.formatTime(it, use24h, zoneId)}" }
+            } else null
+
+            val prefStatusSp = metrics.statusTextSizeSp * fontCompensation
+            val statusWidthDp = if (content.showFavoriteRemaining) {
+                val nextWidth = if (nextText != null) {
+                    WidgetUpdateHelper.measureTextWidthDp(nextText, (metrics.statusTextSizeSp - 2f).coerceAtLeast(9f) * fontCompensation, fontScale)
+                } else 0f
+                maxOf(
+                    WidgetUpdateHelper.measureTextWidthDp(statusLabel, prefStatusSp, fontScale),
+                    nextWidth
+                ) + 8f
+            } else 0f
+            val rowLabelAvailDp = (innerWidthDp - 16f - statusWidthDp - 6f).coerceAtLeast(36f)
+
+            val row = if (useMergedRows) {
+                RemoteViews(context.packageName, mergedRowLayoutId).also { merged ->
+                    merged.setViewPadding(R.id.widget_favorite_row_root, 0, rowPadPx, 0, rowPadPx)
+                    merged.setImageViewResource(R.id.widget_fav_dot, dotRes)
+
+                    val codeText = "$prefix${circuit.code}"
+                    val prefCodeSp = metrics.labelTextSizeSp * fontCompensation
+                    val fittedCodeSp = WidgetUpdateHelper.fitTextSizeSp(
+                        text = codeText,
+                        preferredSp = prefCodeSp,
+                        minSp = 9.5f,
+                        availableWidthDp = rowLabelAvailDp,
+                        fontScale = fontScale,
+                        allowMultiLine = false
+                    )
+                    merged.setTextViewText(R.id.widget_fav_code, codeText)
+                    merged.setTextColor(R.id.widget_fav_code, palette.titleColor)
+                    merged.setTextViewTextSize(R.id.widget_fav_code, TypedValue.COMPLEX_UNIT_SP, fittedCodeSp)
+
+                    if (circuit.customName.isNotBlank()) {
+                        merged.setViewVisibility(R.id.widget_fav_name, View.VISIBLE)
+                        merged.setTextViewText(R.id.widget_fav_name, circuit.customName)
+                        merged.setTextColor(R.id.widget_fav_name, palette.secondaryColor)
+                        val fittedNameSp = WidgetUpdateHelper.fitTextSizeSp(
+                            text = circuit.customName,
+                            preferredSp = (prefCodeSp - 1.5f).coerceAtLeast(9.5f),
+                            minSp = 8.5f,
+                            availableWidthDp = rowLabelAvailDp,
+                            fontScale = fontScale,
+                            allowMultiLine = true
+                        )
+                        merged.setTextViewTextSize(R.id.widget_fav_name, TypedValue.COMPLEX_UNIT_SP, fittedNameSp)
+                    } else {
+                        merged.setViewVisibility(R.id.widget_fav_name, View.GONE)
+                    }
+
+                    if (nextText != null) {
+                        merged.setViewVisibility(R.id.widget_fav_next, View.VISIBLE)
+                        merged.setTextViewText(R.id.widget_fav_next, nextText)
+                        merged.setTextColor(R.id.widget_fav_next, palette.mutedColor)
+                        merged.setTextViewTextSize(
+                            R.id.widget_fav_next,
+                            TypedValue.COMPLEX_UNIT_SP,
+                            (metrics.statusTextSizeSp - 2.5f).coerceAtLeast(8.5f) * fontCompensation
+                        )
+                    } else {
+                        merged.setViewVisibility(R.id.widget_fav_next, View.GONE)
+                    }
+
+                    if (content.showFavoriteRemaining) {
+                        merged.setViewVisibility(R.id.widget_fav_status, View.VISIBLE)
+                        merged.setTextViewText(R.id.widget_fav_status, statusLabel)
+                        merged.setTextColor(R.id.widget_fav_status, statusColor)
+                        val fittedStatusSp = WidgetUpdateHelper.fitTextSizeSp(
+                            text = statusLabel,
+                            preferredSp = prefStatusSp,
+                            minSp = 9.5f,
+                            availableWidthDp = (innerWidthDp * 0.42f).coerceAtLeast(44f),
+                            fontScale = fontScale,
+                            allowMultiLine = false
+                        )
+                        merged.setTextViewTextSize(R.id.widget_fav_status, TypedValue.COMPLEX_UNIT_SP, fittedStatusSp)
+                    } else {
+                        merged.setViewVisibility(R.id.widget_fav_status, View.GONE)
+                    }
                 }
             } else {
-                row.setViewVisibility(R.id.widget_fav_next, View.GONE)
-            }
+                RemoteViews(context.packageName, itemRowLayoutId).also { single ->
+                    single.setViewPadding(R.id.widget_favorite_row_root, 0, rowPadPx, 0, rowPadPx)
+                    single.setImageViewResource(R.id.widget_fav_dot, dotRes)
 
-            if (content.showFavoriteRemaining) {
-                row.setViewVisibility(R.id.widget_fav_status, View.VISIBLE)
-                row.setTextViewText(R.id.widget_fav_status, statusLabel)
-                row.setTextColor(R.id.widget_fav_status, statusColor)
-                row.setTextViewTextSize(R.id.widget_fav_status, TypedValue.COMPLEX_UNIT_SP, metrics.statusTextSizeSp * fontCompensation)
-            } else {
-                row.setViewVisibility(R.id.widget_fav_status, View.GONE)
+                    val prefLabelSp = metrics.labelTextSizeSp * fontCompensation
+                    val fullCandidate = if (content.showFavoriteNames && circuit.customName.isNotBlank()) {
+                        "$prefix${circuit.code} – ${circuit.customName}"
+                    } else {
+                        "$prefix${circuit.code}"
+                    }
+                    val chosenLabel = if (content.showFavoriteNames &&
+                        circuit.customName.isNotBlank() &&
+                        WidgetUpdateHelper.measureTextWidthDp(fullCandidate, 9f, fontScale) <= rowLabelAvailDp
+                    ) {
+                        fullCandidate
+                    } else {
+                        "$prefix${circuit.code}"
+                    }
+                    val fittedLabelSp = WidgetUpdateHelper.fitTextSizeSp(
+                        text = chosenLabel,
+                        preferredSp = prefLabelSp,
+                        minSp = 8.5f,
+                        availableWidthDp = rowLabelAvailDp,
+                        fontScale = fontScale,
+                        allowMultiLine = false
+                    )
+                    single.setInt(R.id.widget_fav_label, "setMaxLines", 1)
+                    single.setTextViewText(R.id.widget_fav_label, chosenLabel)
+                    single.setTextColor(R.id.widget_fav_label, palette.titleColor)
+                    single.setTextViewTextSize(R.id.widget_fav_label, TypedValue.COMPLEX_UNIT_SP, fittedLabelSp)
+
+                    if (nextText != null) {
+                        single.setViewVisibility(R.id.widget_fav_next, View.VISIBLE)
+                        single.setTextViewText(R.id.widget_fav_next, nextText)
+                        single.setTextColor(R.id.widget_fav_next, palette.mutedColor)
+                        single.setTextViewTextSize(
+                            R.id.widget_fav_next,
+                            TypedValue.COMPLEX_UNIT_SP,
+                            (metrics.statusTextSizeSp - 2f).coerceAtLeast(8.5f) * fontCompensation
+                        )
+                    } else {
+                        single.setViewVisibility(R.id.widget_fav_next, View.GONE)
+                    }
+
+                    if (content.showFavoriteRemaining) {
+                        single.setViewVisibility(R.id.widget_fav_status, View.VISIBLE)
+                        single.setTextViewText(R.id.widget_fav_status, statusLabel)
+                        single.setTextColor(R.id.widget_fav_status, statusColor)
+                        val fittedStatusSp = WidgetUpdateHelper.fitTextSizeSp(
+                            text = statusLabel,
+                            preferredSp = prefStatusSp,
+                            minSp = 9f,
+                            availableWidthDp = (innerWidthDp * 0.44f).coerceAtLeast(40f),
+                            fontScale = fontScale,
+                            allowMultiLine = false
+                        )
+                        single.setTextViewTextSize(R.id.widget_fav_status, TypedValue.COMPLEX_UNIT_SP, fittedStatusSp)
+                    } else {
+                        single.setViewVisibility(R.id.widget_fav_status, View.GONE)
+                    }
+                }
             }
 
             val circuitPi = PendingIntent.getActivity(
@@ -573,6 +702,8 @@ internal object FavoritesWidgetRenderer {
         content: WidgetContentOptions,
         labelTextSp: Float,
         statusTextSp: Float,
+        cellWidthDp: Float,
+        fontScale: Float,
         containerId: Int,
         dotId: Int,
         labelId: Int,
@@ -597,20 +728,48 @@ internal object FavoritesWidgetRenderer {
             )
         }
         row.setImageViewResource(dotId, dotRes)
+        val statusWidthDp = if (content.showFavoriteRemaining) {
+            WidgetUpdateHelper.measureTextWidthDp(statusLabel, statusTextSp, fontScale) + 6f
+        } else 0f
+        val availLabelDp = (cellWidthDp - 14f - 10f - statusWidthDp).coerceAtLeast(24f)
         val prefix = if (circuit.isPrimaryHome && favoritesSize > 1) "⌂ " else ""
-        val label = if (content.showFavoriteNames && circuit.customName.isNotBlank()) {
+        val withName = if (content.showFavoriteNames && circuit.customName.isNotBlank()) {
             "$prefix${circuit.code} · ${circuit.customName}"
         } else {
             "$prefix${circuit.code}"
         }
+        val label = if (content.showFavoriteNames &&
+            circuit.customName.isNotBlank() &&
+            WidgetUpdateHelper.measureTextWidthDp(withName, 9f, fontScale) <= availLabelDp
+        ) {
+            withName
+        } else {
+            "$prefix${circuit.code}"
+        }
+        val fittedLabelSp = WidgetUpdateHelper.fitTextSizeSp(
+            text = label,
+            preferredSp = labelTextSp,
+            minSp = 8.5f,
+            availableWidthDp = availLabelDp,
+            fontScale = fontScale,
+            allowMultiLine = false
+        )
         row.setTextViewText(labelId, label)
         row.setTextColor(labelId, palette.titleColor)
-        row.setTextViewTextSize(labelId, TypedValue.COMPLEX_UNIT_SP, labelTextSp)
+        row.setTextViewTextSize(labelId, TypedValue.COMPLEX_UNIT_SP, fittedLabelSp)
         if (content.showFavoriteRemaining) {
             row.setViewVisibility(statusId, View.VISIBLE)
             row.setTextViewText(statusId, statusLabel)
             row.setTextColor(statusId, statusColor)
-            row.setTextViewTextSize(statusId, TypedValue.COMPLEX_UNIT_SP, statusTextSp)
+            val fittedStatusSp = WidgetUpdateHelper.fitTextSizeSp(
+                text = statusLabel,
+                preferredSp = statusTextSp,
+                minSp = 8.5f,
+                availableWidthDp = (cellWidthDp * 0.48f).coerceAtLeast(28f),
+                fontScale = fontScale,
+                allowMultiLine = false
+            )
+            row.setTextViewTextSize(statusId, TypedValue.COMPLEX_UNIT_SP, fittedStatusSp)
         } else {
             row.setViewVisibility(statusId, View.GONE)
         }

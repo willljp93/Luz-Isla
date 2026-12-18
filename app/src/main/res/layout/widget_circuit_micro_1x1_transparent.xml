@@ -4,13 +4,68 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_card_bg_full_transparent"
-    android:gravity="center"
+    android:gravity="center_vertical"
     android:orientation="vertical"
-    android:padding="6dp">
+    android:padding="4dp">
 
+    <!-- Fila superior: código a la izquierda, HH:mm + botón actualizar a la derecha -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/widget_circuit_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="none"
+            android:gravity="start|center_vertical"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:paddingEnd="2dp"
+            android:shadowColor="#CC000000"
+            android:shadowDx="0"
+            android:shadowDy="1.2"
+            android:shadowRadius="4.0"
+            android:text="A210"
+            android:textColor="#FFFFFF"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_updated_at"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="1dp"
+            android:ellipsize="none"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:shadowColor="#CC000000"
+            android:shadowDx="0"
+            android:shadowDy="1.0"
+            android:shadowRadius="3.5"
+            android:text="12:00"
+            android:textColor="#E2E8F0"
+            android:textSize="7.5sp" />
+
+        <ImageButton
+            android:id="@+id/widget_refresh_button"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:background="@android:color/transparent"
+            android:contentDescription="Actualizar widget"
+            android:padding="1dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_widget_refresh_transparent" />
+    </LinearLayout>
+
+    <!-- Fila inferior: puntico de estado + tiempo abreviado -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
         android:gravity="center"
         android:orientation="horizontal">
 
@@ -23,38 +78,22 @@
             android:src="@drawable/widget_dot_service" />
 
         <TextView
-            android:id="@+id/widget_circuit_title"
+            android:id="@+id/widget_remaining"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
+            android:ellipsize="none"
             android:gravity="center"
+            android:includeFontPadding="false"
             android:maxLines="1"
             android:shadowColor="#CC000000"
             android:shadowDx="0"
             android:shadowDy="1.2"
             android:shadowRadius="4.0"
-            android:text="A210"
-            android:textColor="#FFFFFF"
-            android:textSize="13sp"
+            android:text="11m"
+            android:textColor="#6EE7B7"
+            android:textSize="14sp"
             android:textStyle="bold" />
     </LinearLayout>
-
-    <TextView
-        android:id="@+id/widget_remaining"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:ellipsize="end"
-        android:gravity="center"
-        android:maxLines="1"
-        android:shadowColor="#CC000000"
-        android:shadowDx="0"
-        android:shadowDy="1.2"
-        android:shadowRadius="4.0"
-        android:text="11m"
-        android:textColor="#6EE7B7"
-        android:textSize="16sp"
-        android:textStyle="bold" />
 
     <TextView
         android:id="@+id/widget_circuit_name"
@@ -84,20 +123,6 @@
         android:id="@+id/widget_next_change"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:visibility="gone" />
-
-    <TextView
-        android:id="@+id/widget_updated_at"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:visibility="gone" />
-
-    <ImageButton
-        android:id="@+id/widget_refresh_button"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:background="@android:color/transparent"
-        android:contentDescription="Actualizar widget"
         android:visibility="gone" />
 
 </LinearLayout>

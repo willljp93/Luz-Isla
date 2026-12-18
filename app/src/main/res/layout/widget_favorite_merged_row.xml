@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_favorite_row_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:baselineAligned="false"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingTop="3dp"
+    android:paddingBottom="3dp">
+
+    <ImageView
+        android:id="@+id/widget_fav_dot"
+        android:layout_width="9dp"
+        android:layout_height="9dp"
+        android:layout_gravity="center_vertical"
+        android:layout_marginEnd="7dp"
+        android:contentDescription="@null"
+        android:src="@drawable/widget_dot_service" />
+
+    <!-- Celda izquierda apilada: código arriba, nombre debajo -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_vertical"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="vertical"
+        android:paddingEnd="8dp">
+
+        <TextView
+            android:id="@+id/widget_fav_code"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="none"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="A210"
+            android:textColor="#0F1F1A"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_fav_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
+            android:breakStrategy="simple"
+            android:ellipsize="none"
+            android:hyphenationFrequency="none"
+            android:includeFontPadding="false"
+            android:maxLines="2"
+            android:text="Camilo"
+            android:textColor="#31443D"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <!-- Celda derecha combinada: tiempo restante centrado verticalmente abarcando ambas líneas -->
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:layout_gravity="center_vertical"
+        android:gravity="end|center_vertical"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/widget_fav_status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="none"
+            android:gravity="end|center_vertical"
+            android:includeFontPadding="false"
+            android:singleLine="true"
+            android:text="2h 15m"
+            android:textColor="#0B6E4F"
+            android:textSize="13.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_fav_next"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
+            android:ellipsize="none"
+            android:gravity="end"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="Próx.: 8:00 PM"
+            android:textColor="#60726B"
+            android:textSize="9.5sp"
+            android:visibility="gone" />
+    </LinearLayout>
+
+</LinearLayout>

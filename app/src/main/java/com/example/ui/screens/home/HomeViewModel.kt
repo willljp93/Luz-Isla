@@ -112,6 +112,8 @@ data class HomeUiState(
     val primaryHomeState: ScheduledState? = null,
     val primaryHomeEvaluation: CircuitStatusEvaluation? = null,
     val governingCycleLabel: String? = null,
+    val governingCycleSvcDuration: String? = null,
+    val governingCycleOutageDuration: String? = null,
     val snapshot: ScheduleSnapshot = ScheduleSnapshot(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList()),
     val evaluations: List<CircuitStatusEvaluation> = emptyList(),
     val totalActiveCount: Int = 0,
@@ -286,11 +288,11 @@ class HomeViewModel(
             .asSequence()
             .filter { it.isActive && it.referenceEpochMillis <= nowMillis }
             .maxWithOrNull(compareBy<RotationCycle> { it.referenceEpochMillis }.thenBy { it.id })
-        val governingCycleLabel = governingCycle?.let { cycle ->
-            val svc = formatCycleDurationBrief(cycle.serviceDurationMinutes)
-            val out = formatCycleDurationBrief(cycle.effectiveOutageMinutes)
-            "Ciclo: $svc con servicio / $out sin servicio"
-        }
+        val governingCycleSvc = governingCycle?.let { formatCycleDurationBrief(it.serviceDurationMinutes) }
+        val governingCycleOut = governingCycle?.let { formatCycleDurationBrief(it.effectiveOutageMinutes) }
+        val governingCycleLabel = if (governingCycleSvc != null && governingCycleOut != null) {
+            "↻ $governingCycleSvc ● / $governingCycleOut ●"
+        } else null
 
         HomeUiState(
             isLoading = false,
@@ -312,6 +314,8 @@ class HomeViewModel(
             primaryHomeState = primaryState,
             primaryHomeEvaluation = primaryHomeEval,
             governingCycleLabel = governingCycleLabel,
+            governingCycleSvcDuration = governingCycleSvc,
+            governingCycleOutageDuration = governingCycleOut,
             snapshot = snapshot,
             evaluations = filtered,
             totalActiveCount = activeEvaluations.size,
