@@ -156,11 +156,9 @@ class WidgetRenderingAndFavoritesTest {
                 if (w < 105 && h < 95) {
                     assertEquals(View.VISIBLE, statusDot.visibility)
                     assertEquals(View.GONE, statusBadge.visibility)
-                } else if (w < 185) {
-                    assertEquals(View.VISIBLE, statusDot.visibility)
-                    assertEquals("Con luz", statusBadge.text.toString())
                 } else {
                     assertEquals(View.GONE, statusDot.visibility)
+                    assertEquals(View.VISIBLE, statusBadge.visibility)
                     assertEquals("CON SERVICIO", statusBadge.text.toString())
                 }
             }
@@ -225,9 +223,11 @@ class WidgetRenderingAndFavoritesTest {
         assertEquals("Micro 70 Residencial Norte", nameTv.text.toString())
         assertEquals(View.VISIBLE, descTv.visibility)
         assertEquals("Zona hospital y reparto universitario", descTv.text.toString())
-        assertEquals(View.VISIBLE, statusDot.visibility)
-        assertEquals("Con luz", statusBadge.text.toString())
-        assertEquals(View.GONE, periodTv.visibility)
+        assertEquals(View.GONE, statusDot.visibility)
+        assertEquals(View.VISIBLE, statusBadge.visibility)
+        assertEquals("CON SERVICIO", statusBadge.text.toString())
+        assertEquals(View.VISIBLE, periodTv.visibility)
+        assertFalse(periodTv.text.toString().endsWith("…"))
         assertEquals("3h", remainingTv.text.toString())
     }
 
@@ -541,7 +541,7 @@ class WidgetRenderingAndFavoritesTest {
         val inflated = rv.apply(context, FrameLayout(context))
         val remainingText = inflated.findViewById<TextView>(R.id.widget_remaining).text.toString()
         assertEquals("11m", remainingText)
-        assertEquals("Sin luz", inflated.findViewById<TextView>(R.id.widget_status_badge).text.toString())
+        assertEquals("SIN SERVICIO", inflated.findViewById<TextView>(R.id.widget_status_badge).text.toString())
     }
 
     @Test
@@ -624,5 +624,70 @@ class WidgetRenderingAndFavoritesTest {
         assertEquals(3, favList.childCount)
         assertNotNull(favList.getChildAt(0).findViewById<View>(R.id.widget_favorite_pair_root))
         assertNotNull(favList.getChildAt(0).findViewById<TextView>(R.id.widget_fav_right_label))
+    }
+
+    @Test
+    fun `responsive size map covers 1x1 to full width and compact 2x2 favorites shows all 3 rows on single line`() {
+        val snapshot = sampleSnapshot()
+        val opts = Bundle().apply {
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 160)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 280)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 120)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 180)
+        }
+
+        val circuitMap = WidgetUpdateHelper.buildCircuitResponsiveSizeMap(
+            context = context,
+            appWidgetId = 301,
+            options = opts,
+            surface = ResolvedWidgetSurface.DARK,
+            circuitCode = "A210",
+            snapshot = snapshot,
+            now = now,
+            zoneId = zoneId,
+            use24h = false,
+            providerClass = PrimaryFavoriteWidgetProvider::class.java
+        )
+        assertTrue(circuitMap.size >= WidgetUpdateHelper.CIRCUIT_RESPONSIVE_BREAKPOINTS.size)
+        val microSize = android.util.SizeF(56f, 52f)
+        val wideFullSize = android.util.SizeF(320f, 72f)
+        val largeFullSize = android.util.SizeF(330f, 235f)
+        assertTrue(circuitMap.containsKey(microSize))
+        assertTrue(circuitMap.containsKey(wideFullSize))
+        assertTrue(circuitMap.containsKey(largeFullSize))
+
+        val microInflated = circuitMap.getValue(microSize).apply(context, FrameLayout(context))
+        assertEquals(View.VISIBLE, microInflated.findViewById<View>(R.id.widget_status_dot).visibility)
+        assertEquals("A210", microInflated.findViewById<TextView>(R.id.widget_circuit_title).text.toString())
+        assertEquals("3h", microInflated.findViewById<TextView>(R.id.widget_remaining).text.toString())
+
+        val wideInflated = circuitMap.getValue(wideFullSize).apply(context, FrameLayout(context))
+        assertEquals("CON SERVICIO", wideInflated.findViewById<TextView>(R.id.widget_status_badge).text.toString())
+        assertEquals(View.VISIBLE, wideInflated.findViewById<View>(R.id.widget_updated_at).visibility)
+        assertEquals(View.VISIBLE, wideInflated.findViewById<View>(R.id.widget_refresh_button).visibility)
+
+        val favMap = FavoritesWidgetRenderer.buildResponsiveSizeMap(
+            context = context,
+            appWidgetId = 302,
+            options = opts,
+            palette = WidgetUpdateHelper.surfacePalette(ResolvedWidgetSurface.LIGHT),
+            snapshot = snapshot,
+            now = now,
+            zoneId = zoneId,
+            use24h = false
+        )
+        val compactFavSize = android.util.SizeF(155f, 120f)
+        assertTrue(favMap.containsKey(compactFavSize))
+        val compactFavInflated = favMap.getValue(compactFavSize).apply(context, FrameLayout(context))
+        val listContainer = compactFavInflated.findViewById<LinearLayout>(R.id.widget_favorites_list)
+        assertEquals(3, listContainer.childCount)
+        for (i in 0 until 3) {
+            val row = listContainer.getChildAt(i)
+            val labelTv = row.findViewById<TextView>(R.id.widget_fav_label)
+            val statusTv = row.findViewById<TextView>(R.id.widget_fav_status)
+            assertFalse("Compact 2x2 row $i must stay single-line", labelTv.text.toString().contains('\n'))
+            assertEquals(View.VISIBLE, statusTv.visibility)
+            assertFalse(statusTv.text.toString().endsWith("…"))
+        }
     }
 }

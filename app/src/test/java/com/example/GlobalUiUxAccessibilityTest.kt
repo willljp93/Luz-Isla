@@ -208,9 +208,16 @@ class GlobalUiUxAccessibilityTest {
             composeRule.waitUntil(3_000) { !viewModel.uiState.value.isLoading }
             composeRule.waitForIdle()
             composeRule.onNodeWithText("Luz Isla").assertIsDisplayed()
+            composeRule.onNodeWithText("GMT-", substring = true).assertDoesNotExist()
+            if (viewModel.uiState.value.governingCycleLabel != null) {
+                composeRule.onNodeWithTag("home_hero_cycle_badge").assertIsDisplayed()
+            }
             composeRule.onNodeWithTag("home_lazy_column")
                 .performScrollToNode(hasTestTag("home_compact_toggle"))
             composeRule.onNodeWithTag("home_compact_toggle").assertIsDisplayed()
+            composeRule.onNodeWithContentDescription("Vista actual: Tarjetas amplias. Tocar para cambiar")
+                .assertIsDisplayed()
+            composeRule.onNodeWithText("Todos").assertIsDisplayed()
 
             val toggleBounds = composeRule.onNodeWithTag("home_compact_toggle")
                 .fetchSemanticsNode().boundsInRoot
@@ -247,6 +254,8 @@ class GlobalUiUxAccessibilityTest {
         composeRule.onNodeWithTag("home_compact_toggle").performScrollTo().performClick()
         composeRule.waitUntil(3_000) { viewModel.uiState.value.compactMode }
         composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Vista actual: Lista compacta. Tocar para cambiar")
+            .assertIsDisplayed()
         composeRule.onNodeWithTag("home_lazy_column")
             .performScrollToNode(hasTestTag("circuit_compact_A888"))
         composeRule.onNodeWithTag("circuit_compact_A888").assertIsDisplayed()
@@ -260,6 +269,8 @@ class GlobalUiUxAccessibilityTest {
             viewModel.uiState.value.viewMode == com.example.domain.model.HomeViewMode.GRID_SQUARE
         }
         composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Vista actual: Cuadrícula. Tocar para cambiar")
+            .assertIsDisplayed()
         composeRule.onNodeWithTag("home_lazy_column")
             .performScrollToNode(hasTestTag("circuit_grid_A888"))
         composeRule.onNodeWithTag("circuit_grid_A888").assertIsDisplayed()
@@ -634,10 +645,33 @@ class GlobalUiUxAccessibilityTest {
         composeRule.onNodeWithText("Programación").assertIsDisplayed()
         composeRule.onNodeWithTag("circuits_filter_all").assertIsDisplayed()
         composeRule.onNodeWithTag("circuits_filter_favorites").assertIsDisplayed()
+        val totalCircuits = viewModel.uiState.value.allCircuits.size
+        composeRule.onNodeWithText("Todos ($totalCircuits)").assertIsDisplayed()
+        if ((viewModel.uiState.value.modalityFilterCounts[com.example.ui.screens.circuits.CircuitModalityFilter.CUSTOM] ?: 0) == 0) {
+            composeRule.onNodeWithTag("circuits_filter_custom").assertDoesNotExist()
+        }
         composeRule.onNodeWithTag("circuits_filter_favorites").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("circuits_filter_all").performClick()
         composeRule.waitForIdle()
+
+        // Grupo selector beside Orden hides empty groups and filters cleanly
+        if (viewModel.uiState.value.nonEmptyGroups.isNotEmpty()) {
+            val grpBounds = composeRule.onNodeWithTag("circuits_group_button")
+                .assertIsDisplayed()
+                .fetchSemanticsNode().boundsInRoot
+            val sortBounds = composeRule.onNodeWithTag("circuits_sort_button")
+                .assertIsDisplayed()
+                .fetchSemanticsNode().boundsInRoot
+            assertTrue(
+                "Grupo and Orden buttons should align beside each other cleanly",
+                grpBounds.right <= sortBounds.left + 2f
+            )
+            composeRule.onNodeWithTag("circuits_group_button").performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("circuits_group_option_all").assertIsDisplayed().performClick()
+            composeRule.waitForIdle()
+        }
 
         // Default sort mode is Official Code (CODE)
         assertEquals(com.example.ui.screens.circuits.CircuitSortMode.CODE, viewModel.uiState.value.sortMode)

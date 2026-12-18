@@ -8,35 +8,18 @@
     android:orientation="vertical"
     android:padding="9dp">
 
-    <LinearLayout
+    <!-- Bloque 1: ID/código y nombre -->
+    <TextView
+        android:id="@+id/widget_circuit_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <TextView
-            android:id="@+id/widget_circuit_title"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:gravity="center_horizontal"
-            android:maxLines="2"
-            android:text="A210"
-            android:textColor="#0F1F1A"
-            android:textSize="15sp"
-            android:textStyle="bold" />
-
-        <ImageButton
-            android:id="@+id/widget_refresh_button"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:background="@android:color/transparent"
-            android:contentDescription="Actualizar widget"
-            android:padding="3dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_widget_refresh_light" />
-    </LinearLayout>
+        android:ellipsize="end"
+        android:gravity="center_horizontal"
+        android:maxLines="2"
+        android:text="A210"
+        android:textColor="#0F1F1A"
+        android:textSize="15sp"
+        android:textStyle="bold" />
 
     <TextView
         android:id="@+id/widget_circuit_name"
@@ -52,11 +35,12 @@
         android:textStyle="bold"
         android:visibility="gone" />
 
+    <!-- Bloque 2: Descripción si está activa -->
     <TextView
         android:id="@+id/widget_circuit_subtitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="1dp"
+        android:layout_marginTop="2dp"
         android:ellipsize="end"
         android:gravity="center_horizontal"
         android:maxLines="2"
@@ -65,6 +49,7 @@
         android:textSize="10.5sp"
         android:visibility="gone" />
 
+    <!-- Bloque 3: Etiqueta CON SERVICIO / SIN SERVICIO -->
     <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -75,22 +60,27 @@
 
         <ImageView
             android:id="@+id/widget_status_dot"
-            android:layout_width="9dp"
-            android:layout_height="9dp"
-            android:layout_marginEnd="5dp"
+            android:layout_width="8dp"
+            android:layout_height="8dp"
+            android:layout_marginEnd="4dp"
             android:contentDescription="@null"
-            android:src="@drawable/widget_dot_service" />
+            android:src="@drawable/widget_dot_service"
+            android:visibility="gone" />
 
         <TextView
             android:id="@+id/widget_status_badge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@android:color/transparent"
+            android:background="@drawable/widget_pill_service"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="Con luz"
-            android:textColor="#0B6E4F"
-            android:textSize="12sp"
+            android:paddingLeft="7dp"
+            android:paddingTop="3dp"
+            android:paddingRight="7dp"
+            android:paddingBottom="3dp"
+            android:text="CON SERVICIO"
+            android:textColor="#FFFFFF"
+            android:textSize="9.5sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -98,44 +88,70 @@
         android:id="@+id/widget_remaining"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="5dp"
         android:ellipsize="end"
         android:gravity="center_horizontal"
         android:maxLines="1"
         android:text="2h 15m"
         android:textColor="#0B6E4F"
-        android:textSize="19sp"
+        android:textSize="20sp"
         android:textStyle="bold" />
 
+    <!-- Bloque 4: Rango horario / próximo servicio -->
     <TextView
         android:id="@+id/widget_period_line"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="5dp"
+        android:ellipsize="end"
+        android:gravity="center_horizontal"
+        android:maxLines="1"
+        android:text="08:00–20:00"
+        android:textColor="#31443D"
+        android:textSize="10.5sp"
         android:visibility="gone" />
 
     <TextView
         android:id="@+id/widget_next_change"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:ellipsize="end"
-        android:gravity="center_horizontal"
-        android:maxLines="1"
-        android:text="Corte 8:00"
-        android:textColor="#31443D"
-        android:textSize="11sp"
-        android:visibility="gone" />
-
-    <TextView
-        android:id="@+id/widget_updated_at"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
         android:layout_marginTop="3dp"
         android:ellipsize="end"
         android:gravity="center_horizontal"
         android:maxLines="1"
-        android:text="Act. 12:00"
-        android:textColor="#60726B"
-        android:textSize="9.5sp" />
+        android:text="Corte 8:00 PM"
+        android:textColor="#31443D"
+        android:textSize="11sp"
+        android:visibility="gone" />
+
+    <!-- Bloque 5: Act. chiquitica junto al botón de actualizar -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/widget_updated_at"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="4dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Act. 12:00"
+            android:textColor="#60726B"
+            android:textSize="9sp" />
+
+        <ImageButton
+            android:id="@+id/widget_refresh_button"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:background="@android:color/transparent"
+            android:contentDescription="Actualizar widget"
+            android:padding="2dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_widget_refresh_light" />
+    </LinearLayout>
 
 </LinearLayout>

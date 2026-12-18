@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,6 +48,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.GroupWork
 import androidx.compose.material.icons.filled.Groups
@@ -102,6 +104,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.util.UUID
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.domain.engine.ScheduleEngine
@@ -113,7 +116,6 @@ import com.example.domain.model.RotationCycle
 import com.example.domain.model.ScheduleGroup
 import com.example.domain.model.ScheduleType
 import com.example.ui.components.AdaptiveScreenHeader
-import com.example.ui.components.AllFavoritesSegmentedSwitch
 import com.example.ui.components.CompactSearchBar
 import com.example.ui.components.ExpressiveDialogActionsRow
 import com.example.ui.components.ExpressiveDialogShell
@@ -123,6 +125,7 @@ import com.example.ui.components.ScreenLoadingCard
 import com.example.ui.components.SingleLineScrollableRow
 import com.example.ui.components.StateNoticeCard
 import com.example.ui.components.UnifiedCompactPill
+import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalBottomOverlayPadding
 import com.example.ui.theme.LocalElectricStatusColors
 import com.example.ui.theme.LocalExpressiveMotionEnabled
@@ -153,7 +156,7 @@ fun CircuitsScreen(
     var infoVisibilityOverrides by remember(state.showProgrammingInfoByDefault) {
         mutableStateOf<Map<ProgrammingSubTab, Boolean>>(emptyMap())
     }
-    var lastTappedFilterScrollKey by remember { mutableStateOf<String?>(null) }
+    var groupMenuExpanded by remember { mutableStateOf(false) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
 
     val bottomOverlayPadding = LocalBottomOverlayPadding.current
@@ -451,93 +454,53 @@ fun CircuitsScreen(
                                             .fillMaxWidth()
                                             .testTag("circuits_search_input")
                                     )
-                                    val activeFilterScrollKey = if (lastTappedFilterScrollKey == "INACTIVE") {
-                                        "INACTIVE"
-                                    } else {
-                                        when {
-                                            state.fixedOnly -> "FIXED"
-                                            state.selectedGroupFilterId != null -> "GROUP_${state.selectedGroupFilterId}"
-                                            state.favoritesOnly -> "FAV"
-                                            else -> "ALL"
-                                        }
-                                    }
                                     SingleLineScrollableRow(
                                         spacing = 6.dp,
-                                        selectedKey = activeFilterScrollKey
+                                        selectedKey = state.selectedModalityFilter.name
                                     ) {
-                                        AllFavoritesSegmentedSwitch(
-                                            allSelected = !state.favoritesOnly,
-                                            favoritesSelected = state.favoritesOnly,
-                                            onSelectAll = {
-                                                lastTappedFilterScrollKey = null
-                                                viewModel.setFavoritesOnly(false)
-                                            },
-                                            onSelectFavorites = {
-                                                lastTappedFilterScrollKey = null
-                                                viewModel.setFavoritesOnly(true)
-                                            },
-                                            allTestTag = "circuits_filter_all",
-                                            favoritesTestTag = "circuits_filter_favorites",
-                                            allContentDescription = "Todos",
-                                            favoritesContentDescription = "Favoritos",
-                                            segmentWidth = 32.dp,
-                                            visualHeight = 32.dp,
-                                            allModifier = Modifier.scrollableItemKey("ALL"),
-                                            favoritesModifier = Modifier.scrollableItemKey("FAV")
-                                        )
-                                        if (state.fixedOnly || state.fixedCount > 0) {
-                                            UnifiedCompactPill(
-                                                selected = state.fixedOnly,
-                                                icon = Icons.Filled.LockClock,
-                                                label = "Fijos",
-                                                onClick = {
-                                                    lastTappedFilterScrollKey = null
-                                                    viewModel.toggleFixedOnly()
-                                                },
-                                                modifier = Modifier
-                                                    .scrollableItemKey("FIXED")
-                                                    .testTag("circuits_filter_fixed")
-                                            )
-                                        }
-                                        state.groups.forEach { grp ->
-                                            val memberCount = state.groupMemberCounts[grp.id] ?: 0
-                                            val isSelected = !state.fixedOnly && state.selectedGroupFilterId == grp.id
-                                            if (isSelected || memberCount > 0) {
+                                        CircuitModalityFilter.entries.forEach { filter ->
+                                            val count = state.modalityFilterCounts[filter] ?: 0
+                                            val isSelected = state.selectedModalityFilter == filter
+                                            if (filter == CircuitModalityFilter.ALL || count > 0 || isSelected) {
+                                                val pillIcon = when (filter) {
+                                                    CircuitModalityFilter.ALL -> Icons.Filled.Bolt
+                                                    CircuitModalityFilter.FAVORITES -> Icons.Filled.Star
+                                                    CircuitModalityFilter.FIXED -> Icons.Filled.LockClock
+                                                    CircuitModalityFilter.ROTATING -> Icons.Filled.Autorenew
+                                                    CircuitModalityFilter.LINKED -> Icons.Filled.Link
+                                                    CircuitModalityFilter.EXCEPTIONS -> Icons.AutoMirrored.Filled.EventNote
+                                                    CircuitModalityFilter.CUSTOM -> Icons.Filled.CalendarMonth
+                                                    CircuitModalityFilter.NONE -> Icons.Filled.EventBusy
+                                                    CircuitModalityFilter.INACTIVE -> Icons.Filled.VisibilityOff
+                                                }
+                                                val pillAccent = when (filter) {
+                                                    CircuitModalityFilter.FAVORITES -> statusColors.favoriteStar
+                                                    CircuitModalityFilter.FIXED -> MaterialTheme.colorScheme.tertiary
+                                                    CircuitModalityFilter.ROTATING -> MaterialTheme.colorScheme.primary
+                                                    CircuitModalityFilter.LINKED -> MaterialTheme.colorScheme.secondary
+                                                    CircuitModalityFilter.EXCEPTIONS -> MaterialTheme.colorScheme.error
+                                                    else -> null
+                                                }
                                                 UnifiedCompactPill(
                                                     selected = isSelected,
-                                                    icon = Icons.Filled.GroupWork,
-                                                    label = grp.name,
-                                                    onClick = {
-                                                        lastTappedFilterScrollKey = null
-                                                        viewModel.filterByGroup(grp.id)
-                                                    },
+                                                    icon = pillIcon,
+                                                    label = "${filter.label} ($count)",
+                                                    selectedAccentColor = pillAccent,
+                                                    onClick = { viewModel.selectModalityFilter(filter) },
                                                     modifier = Modifier
-                                                        .scrollableItemKey("GROUP_${grp.id}")
-                                                        .testTag("circuits_filter_group_${grp.id}")
+                                                        .scrollableItemKey(filter.name)
+                                                        .testTag(filter.testTag)
                                                 )
                                             }
-                                        }
-                                        if (state.inactiveCount > 0) {
-                                            UnifiedCompactPill(
-                                                selected = state.showInactive,
-                                                icon = if (state.showInactive) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                                                label = "Inactivos",
-                                                onClick = {
-                                                    lastTappedFilterScrollKey = "INACTIVE"
-                                                    viewModel.toggleShowInactive()
-                                                },
-                                                modifier = Modifier
-                                                    .scrollableItemKey("INACTIVE")
-                                                    .testTag("circuits_filter_inactive")
-                                            )
                                         }
                                     }
                                     HorizontalDivider(
                                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                                     )
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
+                                    FlowRow(
                                         horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        itemVerticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
@@ -546,144 +509,304 @@ fun CircuitsScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .padding(start = 4.dp)
+                                            modifier = Modifier.padding(start = 4.dp, end = 6.dp)
                                         )
-                                        val sortInteraction = remember { MutableInteractionSource() }
-                                        Box(
-                                            contentAlignment = Alignment.Center,
-                                            modifier = Modifier
-                                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                                .expressivePressScale(sortInteraction, pressedScale = 0.95f)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .clickable(
-                                                    interactionSource = sortInteraction,
-                                                    indication = ripple()
-                                                ) { sortMenuExpanded = true }
-                                                .testTag("circuits_sort_button")
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            val isDefaultSort = state.sortMode == CircuitSortMode.CODE
-                                            val largeFontScale = LocalDensity.current.fontScale >= 1.25f
-                                            Surface(
-                                                shape = RoundedCornerShape(10.dp),
-                                                color = if (isDefaultSort) {
-                                                    MaterialTheme.colorScheme.surfaceContainer
-                                                } else {
-                                                    MaterialTheme.colorScheme.primaryContainer
-                                                },
-                                                border = BorderStroke(
-                                                    1.dp,
-                                                    if (isDefaultSort) {
-                                                        MaterialTheme.colorScheme.outlineVariant
-                                                    } else {
-                                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                                                    }
-                                                ),
-                                                modifier = Modifier.defaultMinSize(minHeight = 32.dp)
-                                            ) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            if (state.nonEmptyGroups.isNotEmpty() || state.selectedGroupFilterId != null) {
+                                                val selectedGrp = state.nonEmptyGroups.firstOrNull { it.id == state.selectedGroupFilterId }
+                                                val groupInteraction = remember { MutableInteractionSource() }
+                                                Box(
+                                                    contentAlignment = Alignment.Center,
                                                     modifier = Modifier
-                                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                                        .expressivePressScale(groupInteraction, pressedScale = 0.95f)
+                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .clickable(
+                                                            interactionSource = groupInteraction,
+                                                            indication = ripple()
+                                                        ) { groupMenuExpanded = true }
+                                                        .testTag("circuits_group_button")
                                                 ) {
-                                                    Icon(
-                                                        imageVector = Icons.AutoMirrored.Filled.Sort,
-                                                        contentDescription = null,
-                                                        tint = if (isDefaultSort) {
-                                                            MaterialTheme.colorScheme.primary
+                                                    val isAllGroups = selectedGrp == null
+                                                    val largeFontScale = LocalDensity.current.fontScale >= 1.25f
+                                                    Surface(
+                                                        shape = RoundedCornerShape(10.dp),
+                                                        color = if (isAllGroups) {
+                                                            MaterialTheme.colorScheme.surfaceContainer
                                                         } else {
-                                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                                            MaterialTheme.colorScheme.primaryContainer
                                                         },
-                                                        modifier = Modifier.size(16.dp)
-                                                    )
-                                                    Text(
-                                                        text = "Orden: ${state.sortMode.shortLabel}",
-                                                        style = MaterialTheme.typography.labelMedium,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        color = if (isDefaultSort) {
-                                                            MaterialTheme.colorScheme.onSurface
-                                                        } else {
-                                                            MaterialTheme.colorScheme.onPrimaryContainer
-                                                        },
-                                                        maxLines = if (largeFontScale) 2 else 1,
-                                                        softWrap = largeFontScale,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    Icon(
-                                                        imageVector = Icons.Filled.ArrowDropDown,
-                                                        contentDescription = "Cambiar orden",
-                                                        tint = if (isDefaultSort) {
-                                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                                        } else {
-                                                            MaterialTheme.colorScheme.onPrimaryContainer
-                                                        },
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                }
-                                            }
-                                            DropdownMenu(
-                                                expanded = sortMenuExpanded,
-                                                onDismissRequest = { sortMenuExpanded = false },
-                                                shape = ExpressiveMenuTokens.MenuShape,
-                                                containerColor = ExpressiveMenuTokens.containerColor(),
-                                                tonalElevation = ExpressiveMenuTokens.TonalElevation,
-                                                shadowElevation = ExpressiveMenuTokens.ShadowElevation,
-                                                border = ExpressiveMenuTokens.border()
-                                            ) {
-                                                CircuitSortMode.entries.forEach { mode ->
-                                                    val isSelected = state.sortMode == mode
-                                                    val modeIcon = when (mode) {
-                                                        CircuitSortMode.CODE -> Icons.Filled.Bolt
-                                                        CircuitSortMode.MANUAL -> Icons.Filled.Tune
-                                                        CircuitSortMode.NAME -> Icons.Filled.SortByAlpha
-                                                        CircuitSortMode.MODALITY -> Icons.Filled.Autorenew
-                                                    }
-                                                    DropdownMenuItem(
-                                                        leadingIcon = {
+                                                        border = BorderStroke(
+                                                            1.dp,
+                                                            if (isAllGroups) {
+                                                                MaterialTheme.colorScheme.outlineVariant
+                                                            } else {
+                                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                                                            }
+                                                        ),
+                                                        modifier = Modifier.defaultMinSize(minHeight = 32.dp)
+                                                    ) {
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                                        ) {
                                                             Icon(
-                                                                imageVector = modeIcon,
+                                                                imageVector = Icons.Filled.GroupWork,
                                                                 contentDescription = null,
-                                                                tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                tint = if (isAllGroups) {
+                                                                    MaterialTheme.colorScheme.primary
+                                                                } else {
+                                                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                                                },
+                                                                modifier = Modifier.size(15.dp)
+                                                            )
+                                                            Text(
+                                                                text = selectedGrp?.let { "Grupo: ${it.name}" } ?: "Grupo: Todos",
+                                                                style = MaterialTheme.typography.labelMedium,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                color = if (isAllGroups) {
+                                                                    MaterialTheme.colorScheme.onSurface
+                                                                } else {
+                                                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                                                },
+                                                                maxLines = if (largeFontScale) 2 else 1,
+                                                                softWrap = largeFontScale,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                                modifier = Modifier.widthIn(max = 128.dp)
+                                                            )
+                                                            Icon(
+                                                                imageVector = Icons.Filled.ArrowDropDown,
+                                                                contentDescription = "Filtrar por grupo",
+                                                                tint = if (isAllGroups) {
+                                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                                } else {
+                                                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                                                },
                                                                 modifier = Modifier.size(18.dp)
                                                             )
-                                                        },
-                                                        text = {
-                                                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                                                Text(
-                                                                    text = mode.menuLabel,
-                                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                                        }
+                                                    }
+                                                    DropdownMenu(
+                                                        expanded = groupMenuExpanded,
+                                                        onDismissRequest = { groupMenuExpanded = false },
+                                                        shape = ExpressiveMenuTokens.MenuShape,
+                                                        containerColor = ExpressiveMenuTokens.containerColor(),
+                                                        tonalElevation = ExpressiveMenuTokens.TonalElevation,
+                                                        shadowElevation = ExpressiveMenuTokens.ShadowElevation,
+                                                        border = ExpressiveMenuTokens.border()
+                                                    ) {
+                                                        DropdownMenuItem(
+                                                            leadingIcon = {
+                                                                Icon(
+                                                                    imageVector = Icons.Filled.Groups,
+                                                                    contentDescription = null,
+                                                                    tint = if (isAllGroups) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                    modifier = Modifier.size(18.dp)
                                                                 )
-                                                                if (mode.isDefault) {
-                                                                    Text(
-                                                                        text = "Predeterminado",
-                                                                        style = MaterialTheme.typography.labelSmall,
-                                                                        color = MaterialTheme.colorScheme.primary
+                                                            },
+                                                            text = {
+                                                                Text(
+                                                                    text = "Todos los grupos",
+                                                                    fontWeight = if (isAllGroups) FontWeight.Bold else FontWeight.Normal
+                                                                )
+                                                            },
+                                                            trailingIcon = if (isAllGroups) {
+                                                                {
+                                                                    Icon(
+                                                                        imageVector = Icons.Filled.Check,
+                                                                        contentDescription = null,
+                                                                        tint = MaterialTheme.colorScheme.primary,
+                                                                        modifier = Modifier.size(16.dp)
                                                                     )
                                                                 }
-                                                            }
-                                                        },
-                                                        trailingIcon = if (isSelected) {
-                                                            {
-                                                                Icon(
-                                                                    imageVector = Icons.Filled.Check,
-                                                                    contentDescription = null,
-                                                                    tint = MaterialTheme.colorScheme.primary,
-                                                                    modifier = Modifier.size(16.dp)
-                                                                )
-                                                            }
+                                                            } else null,
+                                                            onClick = {
+                                                                viewModel.filterByGroup(null)
+                                                                groupMenuExpanded = false
+                                                            },
+                                                            modifier = Modifier
+                                                                .defaultMinSize(minHeight = 48.dp)
+                                                                .testTag("circuits_group_option_all")
+                                                        )
+                                                        state.nonEmptyGroups.forEach { grp ->
+                                                            val grpCount = state.groupMemberCounts[grp.id] ?: 0
+                                                            val isSelected = state.selectedGroupFilterId == grp.id
+                                                            DropdownMenuItem(
+                                                                leadingIcon = {
+                                                                    Icon(
+                                                                        imageVector = Icons.Filled.GroupWork,
+                                                                        contentDescription = null,
+                                                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                        modifier = Modifier.size(18.dp)
+                                                                    )
+                                                                },
+                                                                text = {
+                                                                    Text(
+                                                                        text = "${grp.name} ($grpCount)",
+                                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                                                    )
+                                                                },
+                                                                trailingIcon = if (isSelected) {
+                                                                    {
+                                                                        Icon(
+                                                                            imageVector = Icons.Filled.Check,
+                                                                            contentDescription = null,
+                                                                            tint = MaterialTheme.colorScheme.primary,
+                                                                            modifier = Modifier.size(16.dp)
+                                                                        )
+                                                                    }
+                                                                } else null,
+                                                                onClick = {
+                                                                    viewModel.filterByGroup(grp.id)
+                                                                    groupMenuExpanded = false
+                                                                },
+                                                                modifier = Modifier
+                                                                    .defaultMinSize(minHeight = 48.dp)
+                                                                    .testTag("circuits_group_option_${grp.id}")
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            val sortInteraction = remember { MutableInteractionSource() }
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier
+                                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                                    .expressivePressScale(sortInteraction, pressedScale = 0.95f)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .clickable(
+                                                        interactionSource = sortInteraction,
+                                                        indication = ripple()
+                                                    ) { sortMenuExpanded = true }
+                                                    .testTag("circuits_sort_button")
+                                            ) {
+                                                val isDefaultSort = state.sortMode == CircuitSortMode.CODE
+                                                val largeFontScale = LocalDensity.current.fontScale >= 1.25f
+                                                Surface(
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    color = if (isDefaultSort) {
+                                                        MaterialTheme.colorScheme.surfaceContainer
+                                                    } else {
+                                                        MaterialTheme.colorScheme.primaryContainer
+                                                    },
+                                                    border = BorderStroke(
+                                                        1.dp,
+                                                        if (isDefaultSort) {
+                                                            MaterialTheme.colorScheme.outlineVariant
                                                         } else {
-                                                            null
-                                                        },
-                                                        onClick = {
-                                                            viewModel.setSortMode(mode)
-                                                            sortMenuExpanded = false
-                                                        },
+                                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                                                        }
+                                                    ),
+                                                    modifier = Modifier.defaultMinSize(minHeight = 32.dp)
+                                                ) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                                                         modifier = Modifier
-                                                            .defaultMinSize(minHeight = 48.dp)
-                                                            .testTag("circuits_sort_option_${mode.name.lowercase()}")
-                                                    )
+                                                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.AutoMirrored.Filled.Sort,
+                                                            contentDescription = null,
+                                                            tint = if (isDefaultSort) {
+                                                                MaterialTheme.colorScheme.primary
+                                                            } else {
+                                                                MaterialTheme.colorScheme.onPrimaryContainer
+                                                            },
+                                                            modifier = Modifier.size(16.dp)
+                                                        )
+                                                        Text(
+                                                            text = "Orden: ${state.sortMode.shortLabel}",
+                                                            style = MaterialTheme.typography.labelMedium,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = if (isDefaultSort) {
+                                                                MaterialTheme.colorScheme.onSurface
+                                                            } else {
+                                                                MaterialTheme.colorScheme.onPrimaryContainer
+                                                            },
+                                                            maxLines = if (largeFontScale) 2 else 1,
+                                                            softWrap = largeFontScale,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        Icon(
+                                                            imageVector = Icons.Filled.ArrowDropDown,
+                                                            contentDescription = "Cambiar orden",
+                                                            tint = if (isDefaultSort) {
+                                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                                            } else {
+                                                                MaterialTheme.colorScheme.onPrimaryContainer
+                                                            },
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                    }
+                                                }
+                                                DropdownMenu(
+                                                    expanded = sortMenuExpanded,
+                                                    onDismissRequest = { sortMenuExpanded = false },
+                                                    shape = ExpressiveMenuTokens.MenuShape,
+                                                    containerColor = ExpressiveMenuTokens.containerColor(),
+                                                    tonalElevation = ExpressiveMenuTokens.TonalElevation,
+                                                    shadowElevation = ExpressiveMenuTokens.ShadowElevation,
+                                                    border = ExpressiveMenuTokens.border()
+                                                ) {
+                                                    CircuitSortMode.entries.forEach { mode ->
+                                                        val isSelected = state.sortMode == mode
+                                                        val modeIcon = when (mode) {
+                                                            CircuitSortMode.CODE -> Icons.Filled.Bolt
+                                                            CircuitSortMode.MANUAL -> Icons.Filled.Tune
+                                                            CircuitSortMode.NAME -> Icons.Filled.SortByAlpha
+                                                            CircuitSortMode.MODALITY -> Icons.Filled.Autorenew
+                                                        }
+                                                        DropdownMenuItem(
+                                                            leadingIcon = {
+                                                                Icon(
+                                                                    imageVector = modeIcon,
+                                                                    contentDescription = null,
+                                                                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                    modifier = Modifier.size(18.dp)
+                                                                )
+                                                            },
+                                                            text = {
+                                                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                                                    Text(
+                                                                        text = mode.menuLabel,
+                                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                                                    )
+                                                                    if (mode.isDefault) {
+                                                                        Text(
+                                                                            text = "Predeterminado",
+                                                                            style = MaterialTheme.typography.labelSmall,
+                                                                            color = MaterialTheme.colorScheme.primary
+                                                                        )
+                                                                    }
+                                                                }
+                                                            },
+                                                            trailingIcon = if (isSelected) {
+                                                                {
+                                                                    Icon(
+                                                                        imageVector = Icons.Filled.Check,
+                                                                        contentDescription = null,
+                                                                        tint = MaterialTheme.colorScheme.primary,
+                                                                        modifier = Modifier.size(16.dp)
+                                                                    )
+                                                                }
+                                                            } else {
+                                                                null
+                                                            },
+                                                            onClick = {
+                                                                viewModel.setSortMode(mode)
+                                                                sortMenuExpanded = false
+                                                            },
+                                                            modifier = Modifier
+                                                                .defaultMinSize(minHeight = 48.dp)
+                                                                .testTag("circuits_sort_option_${mode.name.lowercase()}")
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -709,12 +832,7 @@ fun CircuitsScreen(
                                         title = "Sin circuitos para mostrar",
                                         subtitle = "Ningún circuito coincide con la búsqueda o los filtros actuales.",
                                         actionLabel = "Restablecer filtros",
-                                        onAction = {
-                                            viewModel.updateSearch("")
-                                            viewModel.filterByGroup(null)
-                                            viewModel.setFavoritesOnly(false)
-                                            if (!state.showInactive) viewModel.toggleShowInactive()
-                                        },
+                                        onAction = { viewModel.resetFilters() },
                                         modifier = Modifier.testTag("circuits_empty_filtered_card")
                                     )
                                 }
@@ -1724,128 +1842,226 @@ private fun ResponsiveCircuitAdminCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val typeLabel = when (circuit.scheduleType) {
-        ScheduleType.FIXED -> "Fijo"
-        ScheduleType.ROTATING -> "Rotativo"
-        ScheduleType.CUSTOM -> "Por fecha"
-        ScheduleType.NONE -> "Sin prog."
+    val (typeLabel, typeIcon, modalityAccent) = when (circuit.scheduleType) {
+        ScheduleType.FIXED -> Triple("Fijo", Icons.Filled.LockClock, MaterialTheme.colorScheme.tertiary)
+        ScheduleType.ROTATING -> Triple("Rotativo", Icons.Filled.Autorenew, MaterialTheme.colorScheme.primary)
+        ScheduleType.CUSTOM -> Triple("Por fecha", Icons.Filled.CalendarMonth, MaterialTheme.colorScheme.secondary)
+        ScheduleType.NONE -> Triple("Sin prog.", Icons.Filled.EventBusy, MaterialTheme.colorScheme.outline)
     }
+    val effectiveAccent = if (circuit.isActive) modalityAccent else MaterialTheme.colorScheme.outline
     Surface(
         shape = MaterialTheme.shapes.large,
         color = if (circuit.isActive) {
             MaterialTheme.colorScheme.surfaceContainerLow
         } else {
-            MaterialTheme.colorScheme.surfaceContainer
+            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f)
         },
         border = BorderStroke(
-            width = if (circuit.isPrimaryHome) 1.5.dp else 1.dp,
-            color = if (circuit.isPrimaryHome) {
-                favoriteColor.copy(alpha = 0.65f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+            width = if (circuit.isPrimaryHome) 1.6.dp else 1.dp,
+            color = when {
+                circuit.isPrimaryHome -> favoriteColor.copy(alpha = 0.72f)
+                !circuit.isActive -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                else -> effectiveAccent.copy(alpha = 0.28f)
             }
         ),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("circuits_admin_card_${circuit.code}")
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
+                    .height(IntrinsicSize.Min)
             ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .fillMaxHeight()
+                        .background(
+                            if (circuit.isPrimaryHome) favoriteColor else effectiveAccent.copy(alpha = 0.85f)
+                        )
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp, end = 8.dp, top = 11.dp, bottom = 11.dp)
                 ) {
-                    if (circuit.isPrimaryHome) {
-                        Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = favoriteColor.copy(alpha = 0.16f)
-                        ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        if (circuit.isPrimaryHome || !circuit.isActive) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Home,
-                                    contentDescription = null,
-                                    tint = onFavoriteColor,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = "Mi vivienda",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = onFavoriteColor
-                                )
+                                if (circuit.isPrimaryHome) {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = favoriteColor.copy(alpha = 0.16f)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Home,
+                                                contentDescription = null,
+                                                tint = onFavoriteColor,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                            Text(
+                                                text = "Mi vivienda",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = onFavoriteColor
+                                            )
+                                        }
+                                    }
+                                }
+                                if (!circuit.isActive) {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHighest
+                                    ) {
+                                        Text(
+                                            text = "Inactivo",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = circuit.displayTitle(),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        if (!circuit.isActive) {
-                            Surface(
-                                shape = MaterialTheme.shapes.small,
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest
-                            ) {
-                                Text(
-                                    text = "Inactivo",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                    }
-                    if (circuit.comment.isNotBlank()) {
-                        Text(
-                            text = circuit.comment,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Text(
-                        text = "Modalidad: $typeLabel" + (groupName?.let { " • $it" } ?: ""),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = if (LocalDensity.current.fontScale >= 1.25f) 2 else 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
 
-                IconButton(
-                    onClick = onToggleFavorite,
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(
-                        if (circuit.isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                        contentDescription = if (circuit.isFavorite) "Quitar ${circuit.code} de favoritos" else "Marcar ${circuit.code} como favorito",
-                        tint = if (circuit.isFavorite) favoriteColor else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = effectiveAccent.copy(alpha = 0.12f),
+                                border = BorderStroke(0.8.dp, effectiveAccent.copy(alpha = 0.28f))
+                            ) {
+                                Text(
+                                    text = circuit.code,
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontSize = 13.sp,
+                                        letterSpacing = 0.2.sp
+                                    ),
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (circuit.isActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                            if (circuit.customName.isNotBlank()) {
+                                Text(
+                                    text = circuit.customName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (circuit.isActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+
+                        if (circuit.comment.isNotBlank()) {
+                            Text(
+                                text = circuit.comment,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = effectiveAccent.copy(alpha = 0.10f)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = typeIcon,
+                                        contentDescription = null,
+                                        tint = effectiveAccent,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = typeLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = effectiveAccent,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                            if (groupName != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.GroupWork,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Text(
+                                            text = groupName,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    IconButton(
+                        onClick = onToggleFavorite,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (circuit.isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                            contentDescription = if (circuit.isFavorite) "Quitar ${circuit.code} de favoritos" else "Marcar ${circuit.code} como favorito",
+                            tint = if (circuit.isFavorite) favoriteColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                    .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.75f))
+                    .padding(horizontal = 6.dp, vertical = 1.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1854,31 +2070,31 @@ private fun ResponsiveCircuitAdminCard(
                     enabled = allowManualReorder,
                     modifier = Modifier.size(48.dp)
                 ) {
-                    Icon(Icons.Filled.ArrowUpward, contentDescription = "Subir orden de ${circuit.code}", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.ArrowUpward, contentDescription = "Subir orden de ${circuit.code}", modifier = Modifier.size(17.dp))
                 }
                 IconButton(
                     onClick = onMoveDown,
                     enabled = allowManualReorder,
                     modifier = Modifier.size(48.dp)
                 ) {
-                    Icon(Icons.Filled.ArrowDownward, contentDescription = "Bajar orden de ${circuit.code}", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.ArrowDownward, contentDescription = "Bajar orden de ${circuit.code}", modifier = Modifier.size(17.dp))
                 }
                 IconButton(onClick = onToggleActive, modifier = Modifier.size(48.dp)) {
                     Icon(
                         if (circuit.isActive) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
                         contentDescription = if (circuit.isActive) "Desactivar ${circuit.code}" else "Reactivar ${circuit.code}",
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(17.dp)
                     )
                 }
                 IconButton(onClick = onEdit, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Filled.Edit, contentDescription = "Editar ${circuit.code}", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.Edit, contentDescription = "Editar ${circuit.code}", modifier = Modifier.size(17.dp))
                 }
                 IconButton(onClick = onDelete, modifier = Modifier.size(48.dp)) {
                     Icon(
                         Icons.Filled.Delete,
                         contentDescription = "Eliminar ${circuit.code}",
                         tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(17.dp)
                     )
                 }
             }

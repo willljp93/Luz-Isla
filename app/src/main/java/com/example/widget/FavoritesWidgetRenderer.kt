@@ -4,7 +4,9 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.util.SizeF
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -24,6 +26,18 @@ import kotlin.math.roundToInt
 internal object FavoritesWidgetRenderer {
 
     private const val MAX_DISPLAYED_FAVORITES = 16
+
+    internal val FAVORITES_RESPONSIVE_BREAKPOINTS: List<Pair<Int, Int>> = listOf(
+        56 to 56,
+        118 to 64,
+        120 to 160,
+        155 to 120,
+        220 to 120,
+        220 to 205,
+        310 to 95,
+        310 to 160,
+        325 to 235
+    )
 
     fun collectFavoriteCircuits(snapshot: ScheduleSnapshot): List<Circuit> {
         return snapshot.circuits
@@ -57,37 +71,126 @@ internal object FavoritesWidgetRenderer {
         headerHeightDp: Int = 24,
         verticalPaddingDp: Int = 18
     ): FavoritesLayoutMetrics {
-        val availableListDp = (effHeightDp - headerHeightDp - verticalPaddingDp - 6).coerceAtLeast(24)
-        val comfortableRowDp = 26
+        val availableListDp = (effHeightDp - headerHeightDp - verticalPaddingDp - 6).coerceAtLeast(22)
+        val comfortableRowDp = 23
         val comfortableCapacity = (availableListDp / comfortableRowDp).coerceAtLeast(1)
-        val widthBoostSp = ((effWidthDp - 180) / 80f).coerceIn(0f, 2.5f)
+        val widthBoostSp = ((effWidthDp - 175) / 75f).coerceIn(0f, 3f)
 
-        return if (favoriteCount <= comfortableCapacity && effHeightDp >= 90) {
+        return if (favoriteCount <= comfortableCapacity && effHeightDp >= 84) {
             val safeCount = favoriteCount.coerceAtLeast(1)
-            val targetRowDp = (availableListDp / safeCount).coerceIn(26, 52)
-            val extraRowDp = (targetRowDp - 26).coerceIn(0, 26)
-            val heightBoostSp = (extraRowDp / 10f).coerceIn(0f, 2.5f)
+            val targetRowDp = (availableListDp / safeCount).coerceIn(22, 54)
+            val extraRowDp = (targetRowDp - 22).coerceIn(0, 32)
+            val heightBoostSp = (extraRowDp / 10f).coerceIn(0f, 3f)
             val combinedBoost = maxOf(widthBoostSp, heightBoostSp * 0.9f)
+            val rowPad = (2 + (extraRowDp * 0.30f).roundToInt()).coerceIn(2, 11)
+            val labelSp = (12f + combinedBoost).coerceAtMost(16f)
+            val estLineDp = labelSp * 1.30f
+            val clampedPad = ((targetRowDp - estLineDp) * 0.45f).roundToInt().coerceIn(1, rowPad)
             FavoritesLayoutMetrics(
                 maxRows = comfortableCapacity.coerceAtMost(MAX_DISPLAYED_FAVORITES),
-                labelTextSizeSp = (12f + combinedBoost).coerceAtMost(15.5f),
-                statusTextSizeSp = (11.5f + combinedBoost).coerceAtMost(15f),
-                rowPadVerticalDp = (3 + (extraRowDp * 0.34f).roundToInt()).coerceIn(3, 12),
+                labelTextSizeSp = labelSp,
+                statusTextSizeSp = (11.5f + combinedBoost).coerceAtMost(15.5f),
+                rowPadVerticalDp = clampedPad,
                 dotSizeDp = if (combinedBoost >= 1.5f) 10 else 9,
-                compactMode = false
+                compactMode = false,
+                allowTwoLineLabels = targetRowDp >= 44 && effWidthDp < 245
             )
         } else {
-            val tightRowDp = 20
+            val tightRowDp = 18
             val tightCapacity = (availableListDp / tightRowDp).coerceAtLeast(1)
             FavoritesLayoutMetrics(
                 maxRows = tightCapacity.coerceAtMost(MAX_DISPLAYED_FAVORITES),
-                labelTextSizeSp = (if (effHeightDp < 84) 10.5f else 11f) + (widthBoostSp * 0.5f),
-                statusTextSizeSp = (if (effHeightDp < 84) 10f else 10.5f) + (widthBoostSp * 0.5f),
+                labelTextSizeSp = (if (effHeightDp < 84) 10.5f else 11.2f) + (widthBoostSp * 0.45f),
+                statusTextSizeSp = (if (effHeightDp < 84) 10f else 10.8f) + (widthBoostSp * 0.45f),
                 rowPadVerticalDp = if (effHeightDp >= 120) 2 else 1,
                 dotSizeDp = 8,
-                compactMode = true
+                compactMode = true,
+                allowTwoLineLabels = false
             )
         }
+    }
+
+    fun buildResponsiveSizeMap(
+        context: Context,
+        appWidgetId: Int,
+        options: Bundle,
+        palette: WidgetSurfacePalette,
+        snapshot: ScheduleSnapshot,
+        now: Instant,
+        zoneId: ZoneId,
+        use24h: Boolean,
+        content: WidgetContentOptions = WidgetContentOptions()
+    ): Map<SizeF, RemoteViews> {
+        val orientation = context.resources.configuration.orientation
+        val (currentW, currentH) = WidgetUpdateHelper.resolveEffectiveDimensions(options, orientation)
+        val candidates = LinkedHashSet<Pair<Int, Int>>().apply {
+            addAll(FAVORITES_RESPONSIVE_BREAKPOINTS)
+            if (FAVORITES_RESPONSIVE_BREAKPOINTS.none { (bw, bh) ->
+                    kotlin.math.abs(bw - currentW) <= 10 && kotlin.math.abs(bh - currentH) <= 10
+                }
+            ) {
+                add(currentW to currentH)
+            }
+        }
+        return buildMap {
+            candidates.forEach { (w, h) ->
+                put(
+                    SizeF(w.toFloat(), h.toFloat()),
+                    buildRemoteViewsForDimensions(
+                        context = context,
+                        appWidgetId = appWidgetId,
+                        effW = w,
+                        effH = h,
+                        palette = palette,
+                        snapshot = snapshot,
+                        now = now,
+                        zoneId = zoneId,
+                        use24h = use24h,
+                        content = content
+                    )
+                )
+            }
+        }
+    }
+
+    fun buildResponsiveRemoteViews(
+        context: Context,
+        appWidgetId: Int,
+        options: Bundle,
+        palette: WidgetSurfacePalette,
+        snapshot: ScheduleSnapshot,
+        now: Instant,
+        zoneId: ZoneId,
+        use24h: Boolean,
+        content: WidgetContentOptions = WidgetContentOptions()
+    ): RemoteViews {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val sizeMap = buildResponsiveSizeMap(
+                context = context,
+                appWidgetId = appWidgetId,
+                options = options,
+                palette = palette,
+                snapshot = snapshot,
+                now = now,
+                zoneId = zoneId,
+                use24h = use24h,
+                content = content
+            )
+            if (sizeMap.isNotEmpty()) {
+                return RemoteViews(sizeMap)
+            }
+        }
+        return buildRemoteViews(
+            context = context,
+            appWidgetId = appWidgetId,
+            options = options,
+            palette = palette,
+            snapshot = snapshot,
+            now = now,
+            zoneId = zoneId,
+            use24h = use24h,
+            content = content
+        )
     }
 
     fun buildRemoteViews(
@@ -103,6 +206,32 @@ internal object FavoritesWidgetRenderer {
     ): RemoteViews {
         val orientation = context.resources.configuration.orientation
         val (effW, effH) = WidgetUpdateHelper.resolveEffectiveDimensions(options, orientation)
+        return buildRemoteViewsForDimensions(
+            context = context,
+            appWidgetId = appWidgetId,
+            effW = effW,
+            effH = effH,
+            palette = palette,
+            snapshot = snapshot,
+            now = now,
+            zoneId = zoneId,
+            use24h = use24h,
+            content = content
+        )
+    }
+
+    private fun buildRemoteViewsForDimensions(
+        context: Context,
+        appWidgetId: Int,
+        effW: Int,
+        effH: Int,
+        palette: WidgetSurfacePalette,
+        snapshot: ScheduleSnapshot,
+        now: Instant,
+        zoneId: ZoneId,
+        use24h: Boolean,
+        content: WidgetContentOptions = WidgetContentOptions()
+    ): RemoteViews {
         val fontScale = context.resources.configuration.fontScale.coerceIn(0.85f, 1.6f)
         val fontCompensation = if (fontScale >= 1.35f) 0.88f else if (fontScale > 1.15f) 0.93f else 1f
         val shadowed = palette.useShadowedLayout
@@ -124,14 +253,14 @@ internal object FavoritesWidgetRenderer {
         val views = RemoteViews(context.packageName, rootLayoutId)
 
         val padHDp = when {
-            effW < 130 -> 8
+            effW < 120 -> 7
             effW >= 260 -> 13
             else -> 10
         }
         val padVDp = when {
-            effH < 84 -> 7
+            effH < 84 -> 6
             effH >= 170 -> 12
-            else -> 10
+            else -> 9
         }
         views.setViewPadding(
             R.id.widget_root,
@@ -145,27 +274,27 @@ internal object FavoritesWidgetRenderer {
         views.setImageViewResource(R.id.widget_refresh_button, palette.refreshIconRes)
         views.setViewVisibility(
             R.id.widget_refresh_button,
-            if (content.showFavoritesHeaderTime && effW >= 115) View.VISIBLE else View.GONE
+            if (content.showFavoritesHeaderTime && effW >= 105) View.VISIBLE else View.GONE
         )
         views.setTextColor(R.id.widget_favorites_header, palette.titleColor)
         views.setTextColor(R.id.widget_updated_at, palette.mutedColor)
         views.setTextColor(R.id.widget_favorites_empty, palette.mutedColor)
 
         val favorites = collectFavoriteCircuits(snapshot)
-        val headerText = if (favorites.isNotEmpty() && effW >= 155) {
-            "★ Favoritos (${favorites.size})"
-        } else {
-            "★ Favoritos"
+        val headerText = when {
+            effW < 105 -> "★ (${favorites.size})"
+            favorites.isNotEmpty() && effW >= 150 -> "★ Favoritos (${favorites.size})"
+            else -> "★ Favoritos"
         }
-        val headerBoost = ((effW - 180) / 100f).coerceIn(0f, 2f)
+        val headerBoost = ((effW - 180) / 90f).coerceIn(0f, 2.5f)
         views.setTextViewText(R.id.widget_favorites_header, headerText)
         views.setTextViewTextSize(
             R.id.widget_favorites_header,
             TypedValue.COMPLEX_UNIT_SP,
-            ((if (effW < 140) 11.5f else 12.5f) + headerBoost) * fontCompensation
+            ((if (effW < 135) 11f else 12.5f) + headerBoost) * fontCompensation
         )
 
-        if (!content.showFavoritesHeaderTime || effW < 150) {
+        if (!content.showFavoritesHeaderTime || effW < 145) {
             views.setViewVisibility(R.id.widget_updated_at, View.GONE)
         } else {
             views.setViewVisibility(R.id.widget_updated_at, View.VISIBLE)
@@ -301,19 +430,19 @@ internal object FavoritesWidgetRenderer {
             favorites.size.coerceAtMost(metrics.maxRows)
         }
 
-        // Only expand countdown or show next hint when width is genuinely generous so circuit names never truncate prematurely
-        val usePrefixCountdown = effW >= 255
-        val showNextHint = effW >= 300 && content.showFavoriteRemaining
+        // Only expand countdown or show next hint when width is genuinely generous so labels & durations never clip
+        val usePrefixCountdown = effW >= 265
+        val showNextHint = effW >= 315 && content.showFavoriteRemaining
         val statusReserveDp = if (content.showFavoriteRemaining) {
             when {
-                showNextHint -> 156
-                usePrefixCountdown -> 108
-                else -> 68
+                showNextHint -> 160
+                usePrefixCountdown -> 112
+                else -> 64
             }
         } else {
             20
         }
-        val availableRowLabelDp = (effW - (padHDp * 2) - statusReserveDp).coerceAtLeast(52)
+        val availableRowLabelDp = (effW - (padHDp * 2) - statusReserveDp).coerceAtLeast(48)
 
         favorites.take(visibleCount).forEachIndexed { index, circuit ->
             val eval = ScheduleEngine.evaluateCircuit(circuit, snapshot, now, zoneId)
@@ -328,7 +457,7 @@ internal object FavoritesWidgetRenderer {
                     eval.remainingMillis?.let {
                         val dur = formatCompactDuration(it)
                         if (usePrefixCountdown) "Quedan $dur" else dur
-                    } ?: "Con luz"
+                    } ?: "Con serv."
                 )
                 ScheduledState.OUTAGE_SCHEDULED -> Triple(
                     R.drawable.widget_dot_outage,
@@ -336,7 +465,7 @@ internal object FavoritesWidgetRenderer {
                     eval.remainingMillis?.let {
                         val dur = formatCompactDuration(it)
                         if (usePrefixCountdown) "Faltan $dur" else dur
-                    } ?: "Sin luz"
+                    } ?: "Sin serv."
                 )
                 ScheduledState.UNKNOWN -> Triple(
                     R.drawable.widget_dot_unknown,
@@ -346,18 +475,21 @@ internal object FavoritesWidgetRenderer {
             }
 
             row.setImageViewResource(R.id.widget_fav_dot, dotRes)
-            val baseTitle = if (content.showFavoriteNames) circuit.displayTitle() else circuit.code
-            val prefix = if (circuit.isPrimaryHome && favorites.size > 1) "⌂ " else ""
+            val baseTitle = if (content.showFavoriteNames && effW >= 115) circuit.displayTitle() else circuit.code
+            val prefix = if (circuit.isPrimaryHome && favorites.size > 1 && effW >= 135) "⌂ " else ""
             val candidate = "$prefix$baseTitle"
             val labelTextSp = metrics.labelTextSizeSp * fontCompensation
-            val formattedLabel = if (content.showFavoriteNames && circuit.customName.isNotBlank() &&
+            val useTwoLines = metrics.allowTwoLineLabels &&
+                content.showFavoriteNames &&
+                circuit.customName.isNotBlank() &&
                 WidgetUpdateHelper.measureTextWidthDp(candidate, labelTextSp, fontScale) > availableRowLabelDp
-            ) {
+            val formattedLabel = if (useTwoLines) {
                 "$prefix${circuit.code}\n${circuit.customName}"
             } else {
                 candidate
             }
 
+            row.setInt(R.id.widget_fav_label, "setMaxLines", if (useTwoLines) 2 else 1)
             row.setTextViewText(R.id.widget_fav_label, formattedLabel)
             row.setTextColor(R.id.widget_fav_label, palette.titleColor)
             row.setTextViewTextSize(R.id.widget_fav_label, TypedValue.COMPLEX_UNIT_SP, labelTextSp)
@@ -412,6 +544,7 @@ internal object FavoritesWidgetRenderer {
             val remaining = favorites.size - visibleCount
             val moreRow = RemoteViews(context.packageName, itemRowLayoutId)
             moreRow.setImageViewResource(R.id.widget_fav_dot, R.drawable.widget_dot_unknown)
+            moreRow.setInt(R.id.widget_fav_label, "setMaxLines", 1)
             moreRow.setTextViewText(R.id.widget_fav_label, "+$remaining favoritos más")
             moreRow.setTextColor(R.id.widget_fav_label, palette.mutedColor)
             moreRow.setTextViewTextSize(R.id.widget_fav_label, TypedValue.COMPLEX_UNIT_SP, (metrics.labelTextSizeSp - 0.5f).coerceAtLeast(10f))
@@ -450,12 +583,12 @@ internal object FavoritesWidgetRenderer {
             ScheduledState.SERVICE_SCHEDULED -> Triple(
                 R.drawable.widget_dot_service,
                 palette.serviceAccent,
-                eval.remainingMillis?.let { formatCompactDuration(it) } ?: "Luz"
+                eval.remainingMillis?.let { formatCompactDuration(it) } ?: "Con serv."
             )
             ScheduledState.OUTAGE_SCHEDULED -> Triple(
                 R.drawable.widget_dot_outage,
                 palette.outageAccent,
-                eval.remainingMillis?.let { formatCompactDuration(it) } ?: "Sin luz"
+                eval.remainingMillis?.let { formatCompactDuration(it) } ?: "Sin serv."
             )
             ScheduledState.UNKNOWN -> Triple(
                 R.drawable.widget_dot_unknown,
@@ -499,6 +632,7 @@ internal object FavoritesWidgetRenderer {
         val statusTextSizeSp: Float,
         val rowPadVerticalDp: Int,
         val dotSizeDp: Int,
-        val compactMode: Boolean
+        val compactMode: Boolean,
+        val allowTwoLineLabels: Boolean = false
     )
 }

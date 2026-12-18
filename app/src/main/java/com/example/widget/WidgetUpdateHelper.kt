@@ -9,8 +9,10 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.os.Build
 import android.os.Bundle
 import android.text.TextPaint
+import android.util.SizeF
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -86,11 +88,11 @@ object WidgetUpdateHelper {
     }
 
     internal fun resolveCircuitLayoutMode(effW: Int, effH: Int, tier: WidgetSizeTier): WidgetLayoutMode = when {
-        effW < 105 && effH < 95 -> WidgetLayoutMode.MICRO_1X1
+        effW < 100 && effH < 92 -> WidgetLayoutMode.MICRO_1X1
         effW < 165 && effH >= 92 -> WidgetLayoutMode.NARROW_TALL
-        effW < 220 && effH < 92 -> WidgetLayoutMode.WIDE_MICRO
-        effW >= 220 && effH < 115 -> WidgetLayoutMode.WIDE_SHORT
-        effW >= 220 && effH >= 115 -> WidgetLayoutMode.LARGE_WIDE
+        effW < 215 && effH < 92 -> WidgetLayoutMode.WIDE_MICRO
+        effW >= 215 && effH < 115 -> WidgetLayoutMode.WIDE_SHORT
+        effW >= 215 && effH >= 115 -> WidgetLayoutMode.LARGE_WIDE
         tier == WidgetSizeTier.LARGE || effH >= 158 -> WidgetLayoutMode.LARGE_TALL
         else -> WidgetLayoutMode.COMPACT
     }
@@ -348,7 +350,7 @@ object WidgetUpdateHelper {
                     appThemeMode = prefs.themeMode,
                     isSystemNightMode = isSystemNight
                 )
-                buildCircuitRemoteViews(
+                buildCircuitResponsiveRemoteViews(
                     context = context,
                     appWidgetId = widgetId,
                     options = options,
@@ -378,7 +380,7 @@ object WidgetUpdateHelper {
                     appThemeMode = prefs.themeMode,
                     isSystemNightMode = isSystemNight
                 )
-                buildCircuitRemoteViews(
+                buildCircuitResponsiveRemoteViews(
                     context = context,
                     appWidgetId = widgetId,
                     options = options,
@@ -407,7 +409,7 @@ object WidgetUpdateHelper {
                     appThemeMode = prefs.themeMode,
                     isSystemNightMode = isSystemNight
                 )
-                FavoritesWidgetRenderer.buildRemoteViews(
+                FavoritesWidgetRenderer.buildResponsiveRemoteViews(
                     context = context,
                     appWidgetId = widgetId,
                     options = options,
@@ -430,6 +432,115 @@ object WidgetUpdateHelper {
         }
     }
 
+    internal val CIRCUIT_RESPONSIVE_BREAKPOINTS: List<Pair<Int, Int>> = listOf(
+        56 to 52,
+        118 to 56,
+        155 to 64,
+        96 to 155,
+        122 to 220,
+        152 to 122,
+        230 to 66,
+        320 to 72,
+        168 to 215,
+        230 to 132,
+        320 to 145,
+        250 to 215,
+        330 to 235
+    )
+
+    internal fun buildCircuitResponsiveSizeMap(
+        context: Context,
+        appWidgetId: Int,
+        options: Bundle,
+        surface: ResolvedWidgetSurface,
+        circuitCode: String?,
+        snapshot: ScheduleSnapshot,
+        now: Instant,
+        zoneId: ZoneId,
+        use24h: Boolean,
+        providerClass: Class<*>,
+        content: WidgetContentOptions = WidgetContentOptions()
+    ): Map<SizeF, RemoteViews> {
+        val orientation = context.resources.configuration.orientation
+        val (currentW, currentH) = resolveEffectiveDimensions(options, orientation)
+        val sizeCandidates = LinkedHashSet<Pair<Int, Int>>().apply {
+            addAll(CIRCUIT_RESPONSIVE_BREAKPOINTS)
+            if (CIRCUIT_RESPONSIVE_BREAKPOINTS.none { (bw, bh) ->
+                    kotlin.math.abs(bw - currentW) <= 10 && kotlin.math.abs(bh - currentH) <= 10
+                }
+            ) {
+                add(currentW to currentH)
+            }
+        }
+        return buildMap {
+            sizeCandidates.forEach { (w, h) ->
+                put(
+                    SizeF(w.toFloat(), h.toFloat()),
+                    buildCircuitRemoteViewsForDimensions(
+                        context = context,
+                        appWidgetId = appWidgetId,
+                        effW = w,
+                        effH = h,
+                        surface = surface,
+                        circuitCode = circuitCode,
+                        snapshot = snapshot,
+                        now = now,
+                        zoneId = zoneId,
+                        use24h = use24h,
+                        providerClass = providerClass,
+                        content = content
+                    )
+                )
+            }
+        }
+    }
+
+    internal fun buildCircuitResponsiveRemoteViews(
+        context: Context,
+        appWidgetId: Int,
+        options: Bundle,
+        surface: ResolvedWidgetSurface,
+        circuitCode: String?,
+        snapshot: ScheduleSnapshot,
+        now: Instant,
+        zoneId: ZoneId,
+        use24h: Boolean,
+        providerClass: Class<*>,
+        content: WidgetContentOptions = WidgetContentOptions()
+    ): RemoteViews {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val sizeMap = buildCircuitResponsiveSizeMap(
+                context = context,
+                appWidgetId = appWidgetId,
+                options = options,
+                surface = surface,
+                circuitCode = circuitCode,
+                snapshot = snapshot,
+                now = now,
+                zoneId = zoneId,
+                use24h = use24h,
+                providerClass = providerClass,
+                content = content
+            )
+            if (sizeMap.isNotEmpty()) {
+                return RemoteViews(sizeMap)
+            }
+        }
+        return buildCircuitRemoteViews(
+            context = context,
+            appWidgetId = appWidgetId,
+            options = options,
+            surface = surface,
+            circuitCode = circuitCode,
+            snapshot = snapshot,
+            now = now,
+            zoneId = zoneId,
+            use24h = use24h,
+            providerClass = providerClass,
+            content = content
+        )
+    }
+
     internal fun buildCircuitRemoteViews(
         context: Context,
         appWidgetId: Int,
@@ -445,6 +556,36 @@ object WidgetUpdateHelper {
     ): RemoteViews {
         val orientation = context.resources.configuration.orientation
         val (effW, effH) = resolveEffectiveDimensions(options, orientation)
+        return buildCircuitRemoteViewsForDimensions(
+            context = context,
+            appWidgetId = appWidgetId,
+            effW = effW,
+            effH = effH,
+            surface = surface,
+            circuitCode = circuitCode,
+            snapshot = snapshot,
+            now = now,
+            zoneId = zoneId,
+            use24h = use24h,
+            providerClass = providerClass,
+            content = content
+        )
+    }
+
+    internal fun buildCircuitRemoteViewsForDimensions(
+        context: Context,
+        appWidgetId: Int,
+        effW: Int,
+        effH: Int,
+        surface: ResolvedWidgetSurface,
+        circuitCode: String?,
+        snapshot: ScheduleSnapshot,
+        now: Instant,
+        zoneId: ZoneId,
+        use24h: Boolean,
+        providerClass: Class<*>,
+        content: WidgetContentOptions = WidgetContentOptions()
+    ): RemoteViews {
         val fontScale = context.resources.configuration.fontScale.coerceIn(0.85f, 1.6f)
         val tier = resolveWidgetSizeTier(effW, effH)
         val layoutMode = resolveCircuitLayoutMode(effW, effH, tier)
@@ -458,7 +599,7 @@ object WidgetUpdateHelper {
 
         val allowRefreshButton = content.showUpdateTimeAndRefresh && when (layoutMode) {
             WidgetLayoutMode.MICRO_1X1 -> false
-            WidgetLayoutMode.NARROW_TALL -> effW >= 108
+            WidgetLayoutMode.NARROW_TALL -> effW >= 92
             else -> true
         }
         views.setViewVisibility(
@@ -473,22 +614,22 @@ object WidgetUpdateHelper {
         views.setTextColor(R.id.widget_updated_at, palette.mutedColor)
 
         val padHDp = when (layoutMode) {
-            WidgetLayoutMode.MICRO_1X1 -> 6
-            WidgetLayoutMode.WIDE_MICRO -> 9
-            WidgetLayoutMode.NARROW_TALL -> if (effW < 125) 8 else 10
-            WidgetLayoutMode.WIDE_SHORT -> 11
-            WidgetLayoutMode.COMPACT -> 11
+            WidgetLayoutMode.MICRO_1X1 -> 5
+            WidgetLayoutMode.WIDE_MICRO -> 8
+            WidgetLayoutMode.NARROW_TALL -> if (effW < 115) 7 else 9
+            WidgetLayoutMode.WIDE_SHORT -> 10
+            WidgetLayoutMode.COMPACT -> 10
             WidgetLayoutMode.LARGE_TALL,
-            WidgetLayoutMode.LARGE_WIDE -> if (effW >= 280) 16 else 14
+            WidgetLayoutMode.LARGE_WIDE -> if (effW >= 280) 15 else 13
         }
         val padVDp = when (layoutMode) {
-            WidgetLayoutMode.MICRO_1X1 -> 6
-            WidgetLayoutMode.WIDE_MICRO -> if (effH < 64) 6 else 8
-            WidgetLayoutMode.NARROW_TALL -> 10
+            WidgetLayoutMode.MICRO_1X1 -> 5
+            WidgetLayoutMode.WIDE_MICRO -> if (effH < 64) 6 else 7
+            WidgetLayoutMode.NARROW_TALL -> 9
             WidgetLayoutMode.WIDE_SHORT -> if (effH < 84) 7 else 9
             WidgetLayoutMode.COMPACT -> if (effH < 105) 9 else 11
             WidgetLayoutMode.LARGE_TALL,
-            WidgetLayoutMode.LARGE_WIDE -> 14
+            WidgetLayoutMode.LARGE_WIDE -> if (effH >= 200) 15 else 13
         }
         views.setViewPadding(
             R.id.widget_root,
@@ -505,10 +646,7 @@ object WidgetUpdateHelper {
             fontScale = fontScale
         )
 
-        val usesDotStatus = layoutMode == WidgetLayoutMode.MICRO_1X1 ||
-            layoutMode == WidgetLayoutMode.NARROW_TALL ||
-            layoutMode == WidgetLayoutMode.WIDE_MICRO ||
-            (layoutMode == WidgetLayoutMode.COMPACT && effW < 185)
+        val usesDotOnly = layoutMode == WidgetLayoutMode.MICRO_1X1
 
         val circuit = circuitCode?.let { code ->
             snapshot.circuits.firstOrNull { it.code.equals(code, ignoreCase = true) }
@@ -524,7 +662,6 @@ object WidgetUpdateHelper {
             bindStatusViews(
                 views = views,
                 layoutMode = layoutMode,
-                usesDotStatus = usesDotStatus,
                 showBadge = content.showStatusBadge,
                 state = ScheduledState.UNKNOWN,
                 palette = palette,
@@ -544,33 +681,21 @@ object WidgetUpdateHelper {
             views.setTextViewText(R.id.widget_next_change, "Toca para abrir Luz Isla")
             views.setViewVisibility(
                 R.id.widget_updated_at,
-                if (content.showUpdateTimeAndRefresh && layoutMode != WidgetLayoutMode.MICRO_1X1 && layoutMode != WidgetLayoutMode.WIDE_MICRO) View.VISIBLE else View.GONE
+                if (content.showUpdateTimeAndRefresh && !usesDotOnly && layoutMode != WidgetLayoutMode.WIDE_MICRO) View.VISIBLE else View.GONE
             )
             views.setTextViewText(R.id.widget_updated_at, "Sin conexión requerida")
         } else {
-            val refreshWidthDp = if (!allowRefreshButton) {
-                0
+            val innerWidthDp = (effW - (padHDp * 2)).coerceAtLeast(42)
+            val topClusterReserveDp = if ((layoutMode == WidgetLayoutMode.WIDE_SHORT || layoutMode == WidgetLayoutMode.LARGE_WIDE) && content.showUpdateTimeAndRefresh) {
+                72
+            } else if (layoutMode == WidgetLayoutMode.WIDE_MICRO && content.showUpdateTimeAndRefresh) {
+                48
             } else {
-                when (layoutMode) {
-                    WidgetLayoutMode.MICRO_1X1 -> 0
-                    WidgetLayoutMode.WIDE_MICRO -> 24
-                    WidgetLayoutMode.NARROW_TALL -> 26
-                    WidgetLayoutMode.WIDE_SHORT -> 28
-                    WidgetLayoutMode.COMPACT -> 30
-                    WidgetLayoutMode.LARGE_TALL,
-                    WidgetLayoutMode.LARGE_WIDE -> 34
-                }
+                0
             }
-            val innerWidthDp = (effW - (padHDp * 2)).coerceAtLeast(44)
             val headerWidthDp = when (layoutMode) {
-                WidgetLayoutMode.MICRO_1X1 -> (innerWidthDp - 14).coerceAtLeast(36)
-                WidgetLayoutMode.WIDE_MICRO -> (innerWidthDp * 0.50f).roundToInt().coerceAtLeast(52)
-                WidgetLayoutMode.WIDE_SHORT -> (innerWidthDp * 0.54f).roundToInt().coerceAtLeast(80)
-                WidgetLayoutMode.LARGE_WIDE -> {
-                    val badgeReserve = if (content.showStatusBadge) 104 else 0
-                    (innerWidthDp - refreshWidthDp - badgeReserve - 12).coerceAtLeast(80)
-                }
-                else -> (innerWidthDp - refreshWidthDp - 4).coerceAtLeast(54)
+                WidgetLayoutMode.MICRO_1X1 -> (innerWidthDp - 12).coerceAtLeast(34)
+                else -> (innerWidthDp - topClusterReserveDp).coerceAtLeast(52)
             }
 
             if (layoutMode == WidgetLayoutMode.MICRO_1X1) {
@@ -601,9 +726,9 @@ object WidgetUpdateHelper {
                 val showSubtitle = content.showDetails && circuit.comment.isNotBlank() && when (layoutMode) {
                     WidgetLayoutMode.MICRO_1X1,
                     WidgetLayoutMode.WIDE_MICRO -> false
-                    WidgetLayoutMode.NARROW_TALL -> effH >= 175 && effW >= 120
-                    WidgetLayoutMode.WIDE_SHORT -> effH >= 78 && !hasSplitName
-                    WidgetLayoutMode.COMPACT -> effH >= 100
+                    WidgetLayoutMode.NARROW_TALL -> effH >= 150 && effW >= 100
+                    WidgetLayoutMode.WIDE_SHORT -> effH >= 80 && !hasSplitName
+                    WidgetLayoutMode.COMPACT -> effH >= 102
                     WidgetLayoutMode.LARGE_TALL,
                     WidgetLayoutMode.LARGE_WIDE -> true
                 }
@@ -617,17 +742,19 @@ object WidgetUpdateHelper {
             }
 
             val eval = ScheduleEngine.evaluateCircuit(circuit, snapshot, now, zoneId)
+            val badgeReserveDp = if (!content.showStatusBadge) {
+                0f
+            } else {
+                measureTextWidthDp("CON SERVICIO", typography.badgeSp, fontScale) + 20f
+            }
             val remainingBudgetDp = when (layoutMode) {
                 WidgetLayoutMode.MICRO_1X1,
-                WidgetLayoutMode.NARROW_TALL,
-                WidgetLayoutMode.WIDE_MICRO -> 0f // Always abbreviate ("11m", "2h 15m")
-                WidgetLayoutMode.WIDE_SHORT -> (innerWidthDp * 0.42f - refreshWidthDp - 8f).coerceAtLeast(48f)
-                WidgetLayoutMode.COMPACT -> {
-                    val statusReserve = if (!content.showStatusBadge) 0f else if (usesDotStatus) 68f else 92f
-                    (innerWidthDp - statusReserve - 10f).coerceAtLeast(48f)
-                }
+                WidgetLayoutMode.WIDE_MICRO -> 0f // Always abbreviated ("11m", "2h 15m")
+                WidgetLayoutMode.NARROW_TALL -> if (effW < 140) (innerWidthDp - 4f) else 0f
+                WidgetLayoutMode.WIDE_SHORT -> 0f // Side-by-side strip prefers clean "2h 15m"
+                WidgetLayoutMode.COMPACT -> (innerWidthDp - badgeReserveDp - 10f).coerceAtLeast(44f)
                 WidgetLayoutMode.LARGE_TALL,
-                WidgetLayoutMode.LARGE_WIDE -> innerWidthDp.toFloat().coerceAtLeast(90f)
+                WidgetLayoutMode.LARGE_WIDE -> (innerWidthDp - badgeReserveDp - 14f).coerceAtLeast(70f)
             }
             val formattedRemaining = eval.remainingMillis?.let { remMillis ->
                 val full = when (eval.state) {
@@ -654,7 +781,6 @@ object WidgetUpdateHelper {
             bindStatusViews(
                 views = views,
                 layoutMode = layoutMode,
-                usesDotStatus = usesDotStatus,
                 showBadge = content.showStatusBadge,
                 state = eval.state,
                 palette = palette,
@@ -669,15 +795,16 @@ object WidgetUpdateHelper {
             views.setTextViewText(R.id.widget_remaining, remainingText)
 
             val detailAvailableWidthDp = when (layoutMode) {
-                WidgetLayoutMode.WIDE_MICRO -> (innerWidthDp * 0.48f).roundToInt().coerceAtLeast(40)
-                WidgetLayoutMode.WIDE_SHORT -> (innerWidthDp * 0.45f).roundToInt().coerceAtLeast(64)
+                WidgetLayoutMode.WIDE_MICRO -> innerWidthDp
+                WidgetLayoutMode.WIDE_SHORT -> (innerWidthDp * 0.44f).roundToInt().coerceAtLeast(64)
+                WidgetLayoutMode.LARGE_WIDE -> (innerWidthDp * 0.48f).roundToInt().coerceAtLeast(90)
                 else -> innerWidthDp
             }
 
             val allowNextChange = content.showNextChange && when (layoutMode) {
                 WidgetLayoutMode.MICRO_1X1 -> false
-                WidgetLayoutMode.WIDE_MICRO -> effH >= 64 && effW >= 150
-                WidgetLayoutMode.NARROW_TALL -> effH >= 145
+                WidgetLayoutMode.WIDE_MICRO -> effH >= 72 && effW >= 140
+                WidgetLayoutMode.NARROW_TALL -> effH >= 135
                 else -> true
             }
             val nextTargetMillis = when {
@@ -710,17 +837,17 @@ object WidgetUpdateHelper {
 
             val allowPeriodInLayout = content.showCurrentPeriod && when (layoutMode) {
                 WidgetLayoutMode.MICRO_1X1,
-                WidgetLayoutMode.NARROW_TALL,
                 WidgetLayoutMode.WIDE_MICRO -> false
-                WidgetLayoutMode.WIDE_SHORT -> effW >= 255
-                WidgetLayoutMode.COMPACT -> effH >= 115
+                WidgetLayoutMode.NARROW_TALL -> effH >= 165
+                WidgetLayoutMode.WIDE_SHORT -> effW >= 265 && effH >= 64
+                WidgetLayoutMode.COMPACT -> effH >= 112
                 WidgetLayoutMode.LARGE_TALL,
                 WidgetLayoutMode.LARGE_WIDE -> true
             }
-            val periodWidthDp = if (layoutMode == WidgetLayoutMode.WIDE_SHORT) {
-                (innerWidthDp * 0.34f).roundToInt().coerceAtLeast(60)
-            } else {
-                innerWidthDp
+            val periodWidthDp = when (layoutMode) {
+                WidgetLayoutMode.WIDE_SHORT -> (innerWidthDp * 0.40f).roundToInt().coerceAtLeast(60)
+                WidgetLayoutMode.LARGE_WIDE -> (innerWidthDp * 0.48f).roundToInt().coerceAtLeast(85)
+                else -> innerWidthDp
             }
             val periodLine = if (allowPeriodInLayout &&
                 eval.currentIntervalStartMillis != null &&
@@ -734,7 +861,7 @@ object WidgetUpdateHelper {
                     availableWidthDp = periodWidthDp,
                     textSizeSp = typography.periodSp,
                     fontScale = fontScale,
-                    preferPrefix = layoutMode == WidgetLayoutMode.LARGE_TALL || layoutMode == WidgetLayoutMode.LARGE_WIDE
+                    preferPrefix = (layoutMode == WidgetLayoutMode.LARGE_TALL || layoutMode == WidgetLayoutMode.LARGE_WIDE) && effW >= 245
                 )
             } else {
                 null
@@ -747,27 +874,22 @@ object WidgetUpdateHelper {
             }
 
             val showUpdatedAt = content.showUpdateTimeAndRefresh && when (layoutMode) {
-                WidgetLayoutMode.MICRO_1X1,
-                WidgetLayoutMode.WIDE_MICRO -> false
-                WidgetLayoutMode.NARROW_TALL -> effH >= 120
-                WidgetLayoutMode.WIDE_SHORT -> effH >= 72
-                WidgetLayoutMode.COMPACT -> effH >= 96
+                WidgetLayoutMode.MICRO_1X1 -> false
+                WidgetLayoutMode.WIDE_MICRO -> effW >= 120
+                WidgetLayoutMode.NARROW_TALL -> effH >= 115
+                WidgetLayoutMode.WIDE_SHORT -> effH >= 58
+                WidgetLayoutMode.COMPACT -> effH >= 92
                 WidgetLayoutMode.LARGE_TALL,
                 WidgetLayoutMode.LARGE_WIDE -> true
             }
             if (showUpdatedAt) {
                 views.setViewVisibility(R.id.widget_updated_at, View.VISIBLE)
                 val shortTime = ScheduleEngine.formatTime(now.toEpochMilli(), use24h, zoneId)
-                val fullUpdated = "Programado • Act. $shortTime"
-                val shortUpdated = "Act. $shortTime"
-                val updatedLabel = if (layoutMode != WidgetLayoutMode.NARROW_TALL &&
-                    layoutMode != WidgetLayoutMode.WIDE_SHORT &&
-                    effW >= 200 &&
-                    measureTextWidthDp(fullUpdated, typography.updatedSp, fontScale) <= innerWidthDp
-                ) {
-                    fullUpdated
-                } else {
-                    shortUpdated
+                val compactTime = ScheduleEngine.formatTime24h(now.toEpochMilli(), zoneId)
+                val updatedLabel = when {
+                    layoutMode == WidgetLayoutMode.WIDE_MICRO -> if (effW >= 145) "Act. $compactTime" else compactTime
+                    effW < 150 -> "Act. $compactTime"
+                    else -> "Act. $shortTime"
                 }
                 views.setTextViewText(R.id.widget_updated_at, updatedLabel)
             } else {
@@ -838,13 +960,12 @@ object WidgetUpdateHelper {
     private fun bindStatusViews(
         views: RemoteViews,
         layoutMode: WidgetLayoutMode,
-        usesDotStatus: Boolean,
         showBadge: Boolean,
         state: ScheduledState,
         palette: WidgetSurfacePalette,
         unconfigured: Boolean
     ) {
-        val (dotRes, accentColor, shortLabel, pillLabel, pillRes) = when {
+        val (dotRes, _, _, pillLabel, pillRes) = when {
             unconfigured -> StatusVisuals(
                 R.drawable.widget_dot_unknown,
                 palette.unknownAccent,
@@ -855,14 +976,14 @@ object WidgetUpdateHelper {
             state == ScheduledState.SERVICE_SCHEDULED -> StatusVisuals(
                 R.drawable.widget_dot_service,
                 palette.serviceAccent,
-                "Con luz",
+                "Con servicio",
                 "CON SERVICIO",
                 palette.servicePillRes
             )
             state == ScheduledState.OUTAGE_SCHEDULED -> StatusVisuals(
                 R.drawable.widget_dot_outage,
                 palette.outageAccent,
-                "Sin luz",
+                "Sin servicio",
                 "SIN SERVICIO",
                 palette.outagePillRes
             )
@@ -879,24 +1000,15 @@ object WidgetUpdateHelper {
             views.setViewVisibility(R.id.widget_status_dot, if (showBadge) View.VISIBLE else View.GONE)
             views.setImageViewResource(R.id.widget_status_dot, dotRes)
             views.setViewVisibility(R.id.widget_status_badge, View.GONE)
-            views.setTextViewText(R.id.widget_status_badge, shortLabel)
+            views.setTextViewText(R.id.widget_status_badge, pillLabel)
             return
         }
 
-        if (usesDotStatus) {
-            views.setViewVisibility(R.id.widget_status_dot, if (showBadge) View.VISIBLE else View.GONE)
-            views.setImageViewResource(R.id.widget_status_dot, dotRes)
-            views.setViewVisibility(R.id.widget_status_badge, if (showBadge) View.VISIBLE else View.GONE)
-            views.setInt(R.id.widget_status_badge, "setBackgroundResource", android.R.color.transparent)
-            views.setTextColor(R.id.widget_status_badge, accentColor)
-            views.setTextViewText(R.id.widget_status_badge, shortLabel)
-        } else {
-            views.setViewVisibility(R.id.widget_status_dot, View.GONE)
-            views.setViewVisibility(R.id.widget_status_badge, if (showBadge) View.VISIBLE else View.GONE)
-            views.setInt(R.id.widget_status_badge, "setBackgroundResource", pillRes)
-            views.setTextColor(R.id.widget_status_badge, Color.WHITE)
-            views.setTextViewText(R.id.widget_status_badge, pillLabel)
-        }
+        views.setViewVisibility(R.id.widget_status_dot, View.GONE)
+        views.setViewVisibility(R.id.widget_status_badge, if (showBadge) View.VISIBLE else View.GONE)
+        views.setInt(R.id.widget_status_badge, "setBackgroundResource", pillRes)
+        views.setTextColor(R.id.widget_status_badge, Color.WHITE)
+        views.setTextViewText(R.id.widget_status_badge, pillLabel)
     }
 
     private fun buildSafeFallbackRemoteViews(
@@ -956,86 +1068,86 @@ object WidgetUpdateHelper {
         }
         return when (layoutMode) {
             WidgetLayoutMode.MICRO_1X1 -> {
-                val boost = ((widthDp - 56) / 40f).coerceIn(0f, 1.5f)
+                val boost = ((widthDp - 50) / 40f).coerceIn(0f, 1.5f)
                 WidgetTypographySpec(
                     titleSp = (12.5f + boost) * systemScaleCompensation,
                     nameSp = 11f * systemScaleCompensation,
                     subtitleSp = 9.5f * systemScaleCompensation,
-                    badgeSp = 10.5f * systemScaleCompensation,
+                    badgeSp = 9f * systemScaleCompensation,
                     remainingSp = (15f + boost * 1.5f) * systemScaleCompensation,
                     periodSp = 10f * systemScaleCompensation,
                     nextSp = 10f * systemScaleCompensation,
-                    updatedSp = 9f * systemScaleCompensation
+                    updatedSp = 8.5f * systemScaleCompensation
                 )
             }
             WidgetLayoutMode.WIDE_MICRO -> {
-                val boost = ((widthDp - 120) / 80f).coerceIn(0f, 1.5f)
+                val boost = ((widthDp - 115) / 70f).coerceIn(0f, 1.5f)
                 WidgetTypographySpec(
                     titleSp = (13f + boost) * systemScaleCompensation,
                     nameSp = (11.5f + boost * 0.5f) * systemScaleCompensation,
                     subtitleSp = 10f * systemScaleCompensation,
-                    badgeSp = (11f + boost * 0.5f) * systemScaleCompensation,
+                    badgeSp = (9f + boost * 0.4f) * systemScaleCompensation,
                     remainingSp = (16f + boost * 1.5f) * systemScaleCompensation,
                     periodSp = 10f * systemScaleCompensation,
                     nextSp = (10f + boost * 0.5f) * systemScaleCompensation,
-                    updatedSp = 9f * systemScaleCompensation
+                    updatedSp = 8.5f * systemScaleCompensation
                 )
             }
             WidgetLayoutMode.NARROW_TALL -> {
-                val wBoost = ((widthDp - 110) / 45f).coerceIn(0f, 1.5f)
-                val hBoost = ((heightDp - 110) / 70f).coerceIn(0f, 2f)
+                val wBoost = ((widthDp - 100) / 45f).coerceIn(0f, 1.5f)
+                val hBoost = ((heightDp - 110) / 65f).coerceIn(0f, 2f)
                 WidgetTypographySpec(
                     titleSp = (14.5f + wBoost) * systemScaleCompensation,
                     nameSp = (12.5f + wBoost * 0.5f) * systemScaleCompensation,
                     subtitleSp = (10.5f + wBoost * 0.5f) * systemScaleCompensation,
-                    badgeSp = (11.5f + wBoost * 0.7f) * systemScaleCompensation,
-                    remainingSp = (17.5f + wBoost + hBoost * 1.5f) * systemScaleCompensation,
-                    periodSp = 10.5f * systemScaleCompensation,
+                    badgeSp = (9f + wBoost * 0.6f) * systemScaleCompensation,
+                    remainingSp = (18f + wBoost + hBoost * 1.5f) * systemScaleCompensation,
+                    periodSp = (10.5f + wBoost * 0.3f) * systemScaleCompensation,
                     nextSp = (11f + wBoost * 0.5f) * systemScaleCompensation,
-                    updatedSp = (9.5f + wBoost * 0.3f) * systemScaleCompensation
+                    updatedSp = (9f + wBoost * 0.3f) * systemScaleCompensation
                 )
             }
             WidgetLayoutMode.WIDE_SHORT -> {
-                val wideBoost = ((widthDp - 220) / 80f).coerceIn(0f, 1.5f)
+                val wideBoost = ((widthDp - 215) / 75f).coerceIn(0f, 1.8f)
                 WidgetTypographySpec(
-                    titleSp = (15f + wideBoost) * systemScaleCompensation,
+                    titleSp = (15.5f + wideBoost) * systemScaleCompensation,
                     nameSp = (13f + wideBoost * 0.5f) * systemScaleCompensation,
                     subtitleSp = 10.5f * systemScaleCompensation,
                     badgeSp = (10f + wideBoost * 0.5f) * systemScaleCompensation,
                     remainingSp = (17.5f + wideBoost * 1.5f) * systemScaleCompensation,
                     periodSp = (11f + wideBoost * 0.5f) * systemScaleCompensation,
-                    nextSp = (11.5f + wideBoost * 0.5f) * systemScaleCompensation,
-                    updatedSp = 9.5f * systemScaleCompensation
+                    nextSp = (11f + wideBoost * 0.5f) * systemScaleCompensation,
+                    updatedSp = 9f * systemScaleCompensation
                 )
             }
             WidgetLayoutMode.COMPACT -> {
-                val wideBoost = ((widthDp - 165) / 50f).coerceIn(0f, 1f)
+                val wideBoost = ((widthDp - 150) / 50f).coerceIn(0f, 1.4f)
                 val tallBoost = ((heightDp - 105) / 45f).coerceIn(0f, 1.5f)
                 WidgetTypographySpec(
                     titleSp = (15f + wideBoost) * systemScaleCompensation,
                     nameSp = (13.5f + wideBoost * 0.5f) * systemScaleCompensation,
                     subtitleSp = 11f * systemScaleCompensation,
-                    badgeSp = (10.5f + wideBoost * 0.5f) * systemScaleCompensation,
+                    badgeSp = (10f + wideBoost * 0.5f) * systemScaleCompensation,
                     remainingSp = (17f + wideBoost + tallBoost) * systemScaleCompensation,
-                    periodSp = (11.5f + wideBoost * 0.5f) * systemScaleCompensation,
+                    periodSp = (11f + wideBoost * 0.5f) * systemScaleCompensation,
                     nextSp = (11.5f + wideBoost * 0.5f) * systemScaleCompensation,
-                    updatedSp = 9.5f * systemScaleCompensation
+                    updatedSp = 9f * systemScaleCompensation
                 )
             }
             WidgetLayoutMode.LARGE_TALL,
             WidgetLayoutMode.LARGE_WIDE -> {
-                val wBoost = ((widthDp - 200) / 70f).coerceIn(0f, 2.5f)
-                val hBoost = ((heightDp - 140) / 70f).coerceIn(0f, 2.5f)
-                val scaleBoost = (wBoost + hBoost) * 0.5f
+                val wBoost = ((widthDp - 200) / 60f).coerceIn(0f, 2.8f)
+                val hBoost = ((heightDp - 125) / 60f).coerceIn(0f, 2.8f)
+                val scaleBoost = (wBoost + hBoost) * 0.55f
                 WidgetTypographySpec(
-                    titleSp = (17.5f + scaleBoost * 1.4f) * systemScaleCompensation,
-                    nameSp = (15f + scaleBoost * 1.0f) * systemScaleCompensation,
-                    subtitleSp = (12f + scaleBoost * 0.6f) * systemScaleCompensation,
-                    badgeSp = (11.5f + scaleBoost * 0.6f) * systemScaleCompensation,
-                    remainingSp = (21.5f + scaleBoost * 2.4f) * systemScaleCompensation,
+                    titleSp = (18f + scaleBoost * 1.5f) * systemScaleCompensation,
+                    nameSp = (15.5f + scaleBoost * 1.1f) * systemScaleCompensation,
+                    subtitleSp = (12f + scaleBoost * 0.7f) * systemScaleCompensation,
+                    badgeSp = (11.5f + scaleBoost * 0.7f) * systemScaleCompensation,
+                    remainingSp = (22f + scaleBoost * 2.5f) * systemScaleCompensation,
                     periodSp = (12.5f + scaleBoost * 0.9f) * systemScaleCompensation,
                     nextSp = (12.5f + scaleBoost * 0.9f) * systemScaleCompensation,
-                    updatedSp = (10f + scaleBoost * 0.5f) * systemScaleCompensation
+                    updatedSp = (9.5f + scaleBoost * 0.5f) * systemScaleCompensation
                 )
             }
         }

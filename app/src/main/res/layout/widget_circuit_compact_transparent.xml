@@ -6,83 +6,59 @@
     android:background="@drawable/widget_card_bg_full_transparent"
     android:gravity="center_vertical"
     android:orientation="vertical"
-    android:padding="11dp">
+    android:padding="10dp">
+
+    <TextView
+        android:id="@+id/widget_circuit_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:shadowColor="#CC000000"
+        android:shadowDx="0"
+        android:shadowDy="1.2"
+        android:shadowRadius="4.0"
+        android:text="A210 – Camilo"
+        android:textColor="#FFFFFF"
+        android:textSize="15sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/widget_circuit_name"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:shadowColor="#CC000000"
+        android:shadowDx="0"
+        android:shadowDy="1.2"
+        android:shadowRadius="3.5"
+        android:text="Camilo"
+        android:textColor="#FFFFFF"
+        android:textSize="13.5sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/widget_circuit_subtitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="1dp"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:shadowColor="#CC000000"
+        android:shadowDx="0"
+        android:shadowDy="1.0"
+        android:shadowRadius="3.5"
+        android:text="Reparto / zona"
+        android:textColor="#E2E8F0"
+        android:textSize="11sp"
+        android:visibility="gone" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="top"
-        android:orientation="horizontal">
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/widget_circuit_title"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="2"
-                android:shadowColor="#CC000000"
-                android:shadowDx="0"
-                android:shadowDy="1.2"
-                android:shadowRadius="4.0"
-                android:text="A210 – Camilo"
-                android:textColor="#FFFFFF"
-                android:textSize="15sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/widget_circuit_name"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="2"
-                android:shadowColor="#CC000000"
-                android:shadowDx="0"
-                android:shadowDy="1.2"
-                android:shadowRadius="3.5"
-                android:text="Camilo"
-                android:textColor="#FFFFFF"
-                android:textSize="13.5sp"
-                android:textStyle="bold"
-                android:visibility="gone" />
-
-            <TextView
-                android:id="@+id/widget_circuit_subtitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
-                android:ellipsize="end"
-                android:maxLines="2"
-                android:shadowColor="#CC000000"
-                android:shadowDx="0"
-                android:shadowDy="1.0"
-                android:shadowRadius="3.5"
-                android:text="Reparto / zona"
-                android:textColor="#E2E8F0"
-                android:textSize="11sp"
-                android:visibility="gone" />
-        </LinearLayout>
-
-        <ImageButton
-            android:id="@+id/widget_refresh_button"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:background="@android:color/transparent"
-            android:contentDescription="Actualizar widget"
-            android:padding="4dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_widget_refresh_transparent" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="7dp"
+        android:layout_marginTop="6dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -112,14 +88,14 @@
             android:shadowRadius="2.5"
             android:text="CON SERVICIO"
             android:textColor="#FFFFFF"
-            android:textSize="10.5sp"
+            android:textSize="10sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_remaining"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="6dp"
             android:layout_weight="1"
             android:ellipsize="end"
             android:gravity="end|center_vertical"
@@ -154,7 +130,7 @@
         android:id="@+id/widget_next_change"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="3dp"
         android:ellipsize="end"
         android:maxLines="1"
         android:shadowColor="#CC000000"
@@ -165,19 +141,37 @@
         android:textColor="#F1F5F9"
         android:textSize="11.5sp" />
 
-    <TextView
-        android:id="@+id/widget_updated_at"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:shadowColor="#CC000000"
-        android:shadowDx="0"
-        android:shadowDy="1.0"
-        android:shadowRadius="3.5"
-        android:text="Programado • Act. 12:00 PM"
-        android:textColor="#E2E8F0"
-        android:textSize="9.5sp" />
+        android:layout_marginTop="3dp"
+        android:gravity="end|center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/widget_updated_at"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="4dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:shadowColor="#CC000000"
+            android:shadowDx="0"
+            android:shadowDy="1.0"
+            android:shadowRadius="3.5"
+            android:text="Act. 12:00 PM"
+            android:textColor="#E2E8F0"
+            android:textSize="9sp" />
+
+        <ImageButton
+            android:id="@+id/widget_refresh_button"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:background="@android:color/transparent"
+            android:contentDescription="Actualizar widget"
+            android:padding="2dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_widget_refresh_transparent" />
+    </LinearLayout>
 
 </LinearLayout>

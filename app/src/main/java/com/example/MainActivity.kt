@@ -448,9 +448,13 @@ private fun LuzIslaApp(
         var visibleBarHeightPx by remember { mutableIntStateOf(0) }
         val bottomOverlayPadding = when {
             useNavRail -> 0.dp
-            isBottomBarVisible -> maxOf(with(density) { visibleBarHeightPx.toDp() }, gestureBottomDp)
-            bottomBarBehavior == BottomBarBehavior.PILL_HANDLE -> gestureBottomDp + 56.dp
-            else -> gestureBottomDp
+            isBottomBarVisible -> {
+                val measuredBarDp = with(density) { visibleBarHeightPx.toDp() }
+                val minimumBarFloor = gestureBottomDp + 84.dp
+                maxOf(measuredBarDp, minimumBarFloor) + 16.dp
+            }
+            bottomBarBehavior == BottomBarBehavior.PILL_HANDLE -> gestureBottomDp + 64.dp
+            else -> gestureBottomDp + 12.dp
         }
 
         Box(
@@ -650,10 +654,8 @@ private fun LuzIslaApp(
                                 onClick = { isBottomBarVisible = false },
                                 interactionSource = collapseInteraction,
                                 shape = CircleShape,
-                                color = expressiveSurfaceOverlayColor(
-                                    base = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    isDark = isDark,
-                                    blurSupported = blurSupported
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                                    alpha = if (blurSupported) 0.95f else 0.99f
                                 ),
                                 tonalElevation = 3.dp,
                                 shadowElevation = if (liteMode) 0.dp else 4.dp,
@@ -722,10 +724,8 @@ private fun LuzIslaApp(
                             onClick = { isBottomBarVisible = true },
                             interactionSource = restoreInteraction,
                             shape = CircleShape,
-                            color = expressiveSurfaceOverlayColor(
-                                base = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                isDark = isDark,
-                                blurSupported = blurSupported
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                                alpha = if (blurSupported) 0.95f else 0.99f
                             ),
                             tonalElevation = 4.dp,
                             shadowElevation = if (liteMode) 0.dp else 6.dp,
@@ -789,13 +789,14 @@ internal fun ExpressiveFloatingBottomBar(
     onSelectTab: (Any) -> Unit
 ) {
     val liteMode = LocalLiteMode.current
+    val barColor = if (isDark) {
+        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = if (blurSupported) 0.94f else 0.99f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = if (blurSupported) 0.96f else 0.99f)
+    }
     Surface(
         shape = RoundedCornerShape(28.dp),
-        color = expressiveSurfaceOverlayColor(
-            base = MaterialTheme.colorScheme.surfaceContainer,
-            isDark = isDark,
-            blurSupported = blurSupported
-        ),
+        color = barColor,
         tonalElevation = 6.dp,
         shadowElevation = if (liteMode) 0.dp else 8.dp,
         border = expressiveHairlineBorder(

@@ -40,6 +40,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircle
@@ -50,7 +51,6 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.PowerOff
-import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
@@ -86,8 +86,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -332,29 +334,63 @@ fun HomeScreen(
                             }
                         }
 
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.fillMaxWidth()
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            itemVerticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.CalendarToday,
-                                contentDescription = null,
-                                tint = Color.White.copy(alpha = 0.88f),
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = ScheduleEngine.formatHeroDateEs(nowZdt.toLocalDate()),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Color.White.copy(alpha = 0.94f),
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 2,
-                                softWrap = true,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("home_hero_date")
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.CalendarToday,
+                                    contentDescription = null,
+                                    tint = Color.White.copy(alpha = 0.88f),
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = ScheduleEngine.formatHeroDateEs(nowZdt.toLocalDate()),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Color.White.copy(alpha = 0.94f),
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 2,
+                                    softWrap = true,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("home_hero_date")
+                                )
+                            }
+
+                            state.governingCycleLabel?.let { cycleLabel ->
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = Color.White.copy(alpha = 0.16f),
+                                    border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.24f)),
+                                    modifier = Modifier.testTag("home_hero_cycle_badge")
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Autorenew,
+                                            contentDescription = null,
+                                            tint = Color(0xFF86EFAC),
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Text(
+                                            text = cycleLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color.White,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
                         }
 
                         FlowRow(
@@ -371,31 +407,6 @@ fun HomeScreen(
                                 use24h = state.use24h,
                                 themeMode = state.themeMode
                             )
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = Color.White.copy(alpha = 0.16f)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Public,
-                                        contentDescription = null,
-                                        tint = Color.White.copy(alpha = 0.92f),
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Text(
-                                        text = ScheduleEngine.formatGmtOffset(state.zoneId),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Color.White,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
                         }
 
                         Row(
@@ -470,26 +481,27 @@ fun HomeScreen(
                                 .padding(horizontal = outerPadH, vertical = 6.dp)
                         ) {
                             val viewModeInteraction = remember { MutableInteractionSource() }
+                            val (modeIcon, modeDesc) = when (state.viewMode) {
+                                HomeViewMode.WIDE -> Icons.Filled.ViewAgenda to "Vista actual: Tarjetas amplias. Tocar para cambiar"
+                                HomeViewMode.COMPACT -> Icons.AutoMirrored.Filled.ViewList to "Vista actual: Lista compacta. Tocar para cambiar"
+                                HomeViewMode.GRID_SQUARE -> Icons.Filled.GridView to "Vista actual: Cuadrícula. Tocar para cambiar"
+                            }
                             Surface(
+                                onClick = viewModel::cycleViewMode,
+                                interactionSource = viewModeInteraction,
                                 shape = RoundedCornerShape(controlRadius),
                                 color = MaterialTheme.colorScheme.surfaceContainer,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 modifier = Modifier
                                     .size(controlHeight)
                                     .expressivePressScale(viewModeInteraction, pressedScale = 0.94f)
+                                    .semantics { role = Role.Button }
+                                    .testTag("home_compact_toggle")
                             ) {
-                                IconButton(
-                                    onClick = viewModel::cycleViewMode,
-                                    interactionSource = viewModeInteraction,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .testTag("home_compact_toggle")
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.fillMaxSize()
                                 ) {
-                                    val (modeIcon, modeDesc) = when (state.viewMode) {
-                                        HomeViewMode.WIDE -> Icons.AutoMirrored.Filled.ViewList to "Cambiar a vista compacta"
-                                        HomeViewMode.COMPACT -> Icons.Filled.GridView to "Cambiar a vista en cuadrícula"
-                                        HomeViewMode.GRID_SQUARE -> Icons.Filled.ViewAgenda to "Cambiar a vista en tarjetas"
-                                    }
                                     Icon(
                                         imageVector = modeIcon,
                                         contentDescription = modeDesc,
@@ -1636,74 +1648,79 @@ private fun SquareGridCircuitCard(
                     }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(
+                    contentAlignment = Alignment.CenterStart,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                ) {
                     Surface(
                         shape = RoundedCornerShape(999.dp),
                         color = container,
-                        border = BorderStroke(0.8.dp, accent.copy(alpha = 0.25f)),
+                        border = BorderStroke(0.9.dp, accent.copy(alpha = 0.28f)),
                         modifier = Modifier.testTag("grid_card_status_${circuit.code}")
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                         ) {
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
                                 tint = onContainer,
-                                modifier = Modifier.size(12.dp)
+                                modifier = Modifier.size(14.dp)
                             )
                             Text(
                                 text = shortLabel,
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp),
+                                fontWeight = FontWeight.Bold,
                                 color = onContainer,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
+                }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        if (eval.remainingMillis != null && eval.state != ScheduledState.UNKNOWN) {
-                            val prefix = if (eval.state == ScheduledState.SERVICE_SCHEDULED) "Quedan" else "Faltan"
-                            Text(
-                                text = "$prefix ${ScheduleEngine.formatDurationHms(eval.remainingMillis)}",
-                                style = MaterialTheme.typography.titleSmall.copy(fontSize = 12.5.sp).asTabularNumeric(),
-                                fontFamily = JetBrainsMonoFontFamily,
-                                color = accent,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        } else {
-                            Text(
-                                text = "Sin horario",
-                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
-                                color = accent,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1
-                            )
-                        }
-
-                        val timeLine = when {
-                            eval.state == ScheduledState.SERVICE_SCHEDULED && eval.currentIntervalEndMillis != null ->
-                                "Corte: ${ScheduleEngine.formatTime(eval.currentIntervalEndMillis, use24h, zoneId)}"
-                            eval.nextServiceStartMillis != null ->
-                                "Próx.: ${ScheduleEngine.formatTime(eval.nextServiceStartMillis, use24h, zoneId)}"
-                            eval.currentIntervalStartMillis != null && eval.currentIntervalEndMillis != null ->
-                                "${ScheduleEngine.formatTime(eval.currentIntervalStartMillis, use24h, zoneId)}–${ScheduleEngine.formatTime(eval.currentIntervalEndMillis, use24h, zoneId)}"
-                            else -> "Próx.: --"
-                        }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (eval.remainingMillis != null && eval.state != ScheduledState.UNKNOWN) {
+                        val prefix = if (eval.state == ScheduledState.SERVICE_SCHEDULED) "Quedan" else "Faltan"
                         Text(
-                            text = timeLine,
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = "$prefix ${ScheduleEngine.formatDurationHms(eval.remainingMillis)}",
+                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 12.5.sp).asTabularNumeric(),
+                            fontFamily = JetBrainsMonoFontFamily,
+                            color = accent,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                    } else {
+                        Text(
+                            text = "Sin horario",
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
+                            color = accent,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1
+                        )
                     }
+
+                    val timeLine = when {
+                        eval.state == ScheduledState.SERVICE_SCHEDULED && eval.currentIntervalEndMillis != null ->
+                            "Corte: ${ScheduleEngine.formatTime(eval.currentIntervalEndMillis, use24h, zoneId)}"
+                        eval.nextServiceStartMillis != null ->
+                            "Próx.: ${ScheduleEngine.formatTime(eval.nextServiceStartMillis, use24h, zoneId)}"
+                        eval.currentIntervalStartMillis != null && eval.currentIntervalEndMillis != null ->
+                            "${ScheduleEngine.formatTime(eval.currentIntervalStartMillis, use24h, zoneId)}–${ScheduleEngine.formatTime(eval.currentIntervalEndMillis, use24h, zoneId)}"
+                        else -> "Próx.: --"
+                    }
+                    Text(
+                        text = timeLine,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
 

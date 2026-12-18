@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +34,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -50,8 +50,8 @@ import com.example.ui.theme.expressiveHairlineBorder
 import com.example.ui.theme.expressivePressScale
 
 /**
- * Unified icon-only segmented switch for "Todos" (grid icon) vs "Favoritos" (yellow star icon).
- * Uses M3 Expressive spring indicator motion while preserving exact visualHeight and >= 48dp hit targets.
+ * Unified segmented switch for "Todos" (clear text label) vs "Favoritos" (yellow star icon).
+ * Uses M3 Expressive spring indicator motion while preserving visualHeight and >= 48dp hit targets.
  */
 @Composable
 fun AllFavoritesSegmentedSwitch(
@@ -65,6 +65,8 @@ fun AllFavoritesSegmentedSwitch(
     allContentDescription: String = "Todos",
     favoritesContentDescription: String = "Mis favoritos",
     segmentWidth: Dp = 36.dp,
+    allSegmentWidth: Dp = segmentWidth,
+    favoritesSegmentWidth: Dp = segmentWidth,
     visualHeight: Dp = 34.dp,
     cornerRadius: Dp = 10.dp,
     allModifier: Modifier = Modifier,
@@ -74,9 +76,10 @@ fun AllFavoritesSegmentedSwitch(
     val motionEnabled = LocalExpressiveMotionEnabled.current
     val starYellow = statusColors.favoriteStar
     val hasActiveSegment = allSelected || favoritesSelected
+    val activeThumbWidth = if (favoritesSelected) favoritesSegmentWidth else allSegmentWidth
 
     val thumbOffset by animateDpAsState(
-        targetValue = if (favoritesSelected) segmentWidth else 0.dp,
+        targetValue = if (favoritesSelected) allSegmentWidth else 0.dp,
         animationSpec = LuzIslaMotion.snappySpring(motionEnabled),
         label = "all_fav_thumb_offset"
     )
@@ -99,11 +102,13 @@ fun AllFavoritesSegmentedSwitch(
         label = "all_fav_thumb_border"
     )
 
-    val outerWidth = segmentWidth * 2 + 4.dp
+    val outerWidth = allSegmentWidth + favoritesSegmentWidth + 4.dp
     val innerHeight = (visualHeight - 4.dp).coerceAtLeast(24.dp)
     val touchHeight = visualHeight.coerceAtLeast(48.dp)
     val innerCornerRadius = (cornerRadius - 2.dp).coerceAtLeast(6.dp)
     val iconSize = if (visualHeight >= 44.dp) 18.dp else 16.dp
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val labelSizeSp = (10.5f / fontScale) * fontScale.coerceAtMost(1.15f)
     val allInteraction = remember { MutableInteractionSource() }
     val favInteraction = remember { MutableInteractionSource() }
 
@@ -131,7 +136,7 @@ fun AllFavoritesSegmentedSwitch(
                         border = BorderStroke(1.dp, thumbBorder),
                         modifier = Modifier
                             .offset(x = thumbOffset)
-                            .width(segmentWidth)
+                            .width(activeThumbWidth)
                             .height(innerHeight)
                     ) {}
                 }
@@ -145,7 +150,7 @@ fun AllFavoritesSegmentedSwitch(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = allModifier
-                    .width(segmentWidth + 2.dp)
+                    .width(allSegmentWidth + 2.dp)
                     .height(touchHeight)
                     .clip(RoundedCornerShape(cornerRadius))
                     .expressivePressScale(allInteraction, pressedScale = 0.93f)
@@ -157,24 +162,31 @@ fun AllFavoritesSegmentedSwitch(
                     .semantics {
                         role = Role.Tab
                         selected = allSelected
+                        contentDescription = allContentDescription
                     }
                     .testTag(allTestTag)
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Apps,
-                    contentDescription = allContentDescription,
-                    tint = if (allSelected) {
+                Text(
+                    text = "Todos",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontSize = labelSizeSp.sp,
+                        lineHeight = (labelSizeSp + 2f).sp
+                    ),
+                    fontWeight = if (allSelected) FontWeight.Bold else FontWeight.SemiBold,
+                    color = if (allSelected) {
                         MaterialTheme.colorScheme.onPrimaryContainer
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
-                    modifier = Modifier.size(iconSize)
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Clip
                 )
             }
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = favoritesModifier
-                    .width(segmentWidth + 2.dp)
+                    .width(favoritesSegmentWidth + 2.dp)
                     .height(touchHeight)
                     .clip(RoundedCornerShape(cornerRadius))
                     .expressivePressScale(favInteraction, pressedScale = 0.93f)

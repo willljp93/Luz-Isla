@@ -11,6 +11,7 @@ import com.example.data.repository.LuzIslaRepository
 import com.example.domain.engine.ScheduleEngine
 import com.example.domain.model.CircuitStatusEvaluation
 import com.example.domain.model.HomeViewMode
+import com.example.domain.model.RotationCycle
 import com.example.domain.model.ScheduleSnapshot
 import com.example.domain.model.ScheduledState
 import com.example.domain.model.ThemeMode
@@ -110,6 +111,7 @@ data class HomeUiState(
     val timelineHourStepHours: Int = 4,
     val primaryHomeState: ScheduledState? = null,
     val primaryHomeEvaluation: CircuitStatusEvaluation? = null,
+    val governingCycleLabel: String? = null,
     val snapshot: ScheduleSnapshot = ScheduleSnapshot(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList()),
     val evaluations: List<CircuitStatusEvaluation> = emptyList(),
     val totalActiveCount: Int = 0,
@@ -280,6 +282,16 @@ class HomeViewModel(
         val isSyncProblem = UserPreferencesRepository.looksLikeSyncFailureMessage(rawSyncMsg) ||
             prefs.lastSyncFailureEpochMillis > 0L
 
+        val governingCycle = snapshot.cycles
+            .asSequence()
+            .filter { it.isActive && it.referenceEpochMillis <= nowMillis }
+            .maxWithOrNull(compareBy<RotationCycle> { it.referenceEpochMillis }.thenBy { it.id })
+        val governingCycleLabel = governingCycle?.let { cycle ->
+            val svc = formatCycleDurationBrief(cycle.serviceDurationMinutes)
+            val out = formatCycleDurationBrief(cycle.effectiveOutageMinutes)
+            "Ciclo: $svc con servicio / $out sin servicio"
+        }
+
         HomeUiState(
             isLoading = false,
             nowMillis = nowMillis,
@@ -299,6 +311,7 @@ class HomeViewModel(
             timelineHourStepHours = prefs.timelineHourStepHours,
             primaryHomeState = primaryState,
             primaryHomeEvaluation = primaryHomeEval,
+            governingCycleLabel = governingCycleLabel,
             snapshot = snapshot,
             evaluations = filtered,
             totalActiveCount = activeEvaluations.size,
@@ -519,6 +532,17 @@ class HomeViewModel(
                         }
                 )
                 .firstOrNull()
+        }
+
+        internal fun formatCycleDurationBrief(minutes: Int): String {
+            val safe = minutes.coerceAtLeast(1)
+            val h = safe / 60
+            val m = safe % 60
+            return when {
+                h > 0 && m > 0 -> "${h}h ${m}m"
+                h > 0 -> "${h}h"
+                else -> "${m}m"
+            }
         }
     }
 
