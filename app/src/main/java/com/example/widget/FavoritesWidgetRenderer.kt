@@ -19,6 +19,7 @@ import com.example.notifications.ScheduleNotificationManager
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
+import kotlin.math.roundToInt
 
 internal object FavoritesWidgetRenderer {
 
@@ -52,20 +53,27 @@ internal object FavoritesWidgetRenderer {
     fun computeRowCapacity(
         effHeightDp: Int,
         favoriteCount: Int,
+        effWidthDp: Int = 200,
         headerHeightDp: Int = 24,
         verticalPaddingDp: Int = 18
     ): FavoritesLayoutMetrics {
-        val availableListDp = (effHeightDp - headerHeightDp - verticalPaddingDp - 4).coerceAtLeast(24)
+        val availableListDp = (effHeightDp - headerHeightDp - verticalPaddingDp - 6).coerceAtLeast(24)
         val comfortableRowDp = 26
         val comfortableCapacity = (availableListDp / comfortableRowDp).coerceAtLeast(1)
+        val widthBoostSp = ((effWidthDp - 180) / 80f).coerceIn(0f, 2.5f)
 
-        return if (favoriteCount <= comfortableCapacity && effHeightDp >= 95) {
+        return if (favoriteCount <= comfortableCapacity && effHeightDp >= 90) {
+            val safeCount = favoriteCount.coerceAtLeast(1)
+            val targetRowDp = (availableListDp / safeCount).coerceIn(26, 52)
+            val extraRowDp = (targetRowDp - 26).coerceIn(0, 26)
+            val heightBoostSp = (extraRowDp / 10f).coerceIn(0f, 2.5f)
+            val combinedBoost = maxOf(widthBoostSp, heightBoostSp * 0.9f)
             FavoritesLayoutMetrics(
                 maxRows = comfortableCapacity.coerceAtMost(MAX_DISPLAYED_FAVORITES),
-                labelTextSizeSp = 12f,
-                statusTextSizeSp = 11.5f,
-                rowPadVerticalDp = 3,
-                dotSizeDp = 8,
+                labelTextSizeSp = (12f + combinedBoost).coerceAtMost(15.5f),
+                statusTextSizeSp = (11.5f + combinedBoost).coerceAtMost(15f),
+                rowPadVerticalDp = (3 + (extraRowDp * 0.34f).roundToInt()).coerceIn(3, 12),
+                dotSizeDp = if (combinedBoost >= 1.5f) 10 else 9,
                 compactMode = false
             )
         } else {
@@ -73,10 +81,10 @@ internal object FavoritesWidgetRenderer {
             val tightCapacity = (availableListDp / tightRowDp).coerceAtLeast(1)
             FavoritesLayoutMetrics(
                 maxRows = tightCapacity.coerceAtMost(MAX_DISPLAYED_FAVORITES),
-                labelTextSizeSp = if (effHeightDp < 84) 10.5f else 11f,
-                statusTextSizeSp = if (effHeightDp < 84) 10f else 10.5f,
-                rowPadVerticalDp = 1,
-                dotSizeDp = 7,
+                labelTextSizeSp = (if (effHeightDp < 84) 10.5f else 11f) + (widthBoostSp * 0.5f),
+                statusTextSizeSp = (if (effHeightDp < 84) 10f else 10.5f) + (widthBoostSp * 0.5f),
+                rowPadVerticalDp = if (effHeightDp >= 120) 2 else 1,
+                dotSizeDp = 8,
                 compactMode = true
             )
         }
@@ -97,10 +105,34 @@ internal object FavoritesWidgetRenderer {
         val (effW, effH) = WidgetUpdateHelper.resolveEffectiveDimensions(options, orientation)
         val fontScale = context.resources.configuration.fontScale.coerceIn(0.85f, 1.6f)
         val fontCompensation = if (fontScale >= 1.35f) 0.88f else if (fontScale > 1.15f) 0.93f else 1f
-        val views = RemoteViews(context.packageName, R.layout.widget_favorites_summary)
+        val shadowed = palette.useShadowedLayout
+        val rootLayoutId = if (shadowed) {
+            R.layout.widget_favorites_summary_transparent
+        } else {
+            R.layout.widget_favorites_summary
+        }
+        val itemRowLayoutId = if (shadowed) {
+            R.layout.widget_favorite_item_row_transparent
+        } else {
+            R.layout.widget_favorite_item_row
+        }
+        val pairRowLayoutId = if (shadowed) {
+            R.layout.widget_favorite_pair_row_transparent
+        } else {
+            R.layout.widget_favorite_pair_row
+        }
+        val views = RemoteViews(context.packageName, rootLayoutId)
 
-        val padHDp = if (effW < 150) 8 else 10
-        val padVDp = if (effH < 84) 7 else 9
+        val padHDp = when {
+            effW < 130 -> 8
+            effW >= 260 -> 13
+            else -> 10
+        }
+        val padVDp = when {
+            effH < 84 -> 7
+            effH >= 170 -> 12
+            else -> 10
+        }
         views.setViewPadding(
             R.id.widget_root,
             WidgetUpdateHelper.dpToPx(context, padHDp),
@@ -113,23 +145,24 @@ internal object FavoritesWidgetRenderer {
         views.setImageViewResource(R.id.widget_refresh_button, palette.refreshIconRes)
         views.setViewVisibility(
             R.id.widget_refresh_button,
-            if (content.showFavoritesHeaderTime) View.VISIBLE else View.GONE
+            if (content.showFavoritesHeaderTime && effW >= 115) View.VISIBLE else View.GONE
         )
         views.setTextColor(R.id.widget_favorites_header, palette.titleColor)
         views.setTextColor(R.id.widget_updated_at, palette.mutedColor)
         views.setTextColor(R.id.widget_favorites_empty, palette.mutedColor)
 
         val favorites = collectFavoriteCircuits(snapshot)
-        val headerText = if (favorites.isNotEmpty() && effW >= 165) {
+        val headerText = if (favorites.isNotEmpty() && effW >= 155) {
             "★ Favoritos (${favorites.size})"
         } else {
             "★ Favoritos"
         }
+        val headerBoost = ((effW - 180) / 100f).coerceIn(0f, 2f)
         views.setTextViewText(R.id.widget_favorites_header, headerText)
         views.setTextViewTextSize(
             R.id.widget_favorites_header,
             TypedValue.COMPLEX_UNIT_SP,
-            (if (effW < 150) 11.5f else 12.5f) * fontCompensation
+            ((if (effW < 140) 11.5f else 12.5f) + headerBoost) * fontCompensation
         )
 
         if (!content.showFavoritesHeaderTime || effW < 150) {
@@ -137,7 +170,7 @@ internal object FavoritesWidgetRenderer {
         } else {
             views.setViewVisibility(R.id.widget_updated_at, View.VISIBLE)
             views.setTextViewText(R.id.widget_updated_at, ScheduleEngine.formatTime(now.toEpochMilli(), use24h, zoneId))
-            views.setTextViewTextSize(R.id.widget_updated_at, TypedValue.COMPLEX_UNIT_SP, 9.5f * fontCompensation)
+            views.setTextViewTextSize(R.id.widget_updated_at, TypedValue.COMPLEX_UNIT_SP, (9.5f + headerBoost * 0.4f) * fontCompensation)
         }
 
         val openAppPi = PendingIntent.getActivity(
@@ -175,10 +208,11 @@ internal object FavoritesWidgetRenderer {
         val metrics = computeRowCapacity(
             effHeightDp = effH,
             favoriteCount = favorites.size,
+            effWidthDp = effW,
             verticalPaddingDp = padVDp * 2
         )
 
-        val useTwoColumnPairs = effW >= 240 && favorites.size > metrics.maxRows
+        val useTwoColumnPairs = effW >= 245 && favorites.size > metrics.maxRows
         if (useTwoColumnPairs) {
             val pairCapacity = metrics.maxRows * 2
             val hasOverflow = favorites.size > pairCapacity
@@ -187,11 +221,11 @@ internal object FavoritesWidgetRenderer {
             } else {
                 favorites.size.coerceAtMost(pairCapacity)
             }
-            val labelTextSp = (metrics.labelTextSizeSp - 0.5f).coerceAtLeast(10f) * fontCompensation
-            val statusTextSp = (metrics.statusTextSizeSp - 0.5f).coerceAtLeast(9.5f) * fontCompensation
+            val labelTextSp = (metrics.labelTextSizeSp - 0.5f).coerceAtLeast(10.5f) * fontCompensation
+            val statusTextSp = (metrics.statusTextSizeSp - 0.5f).coerceAtLeast(10f) * fontCompensation
 
             favorites.take(visibleCount).chunked(2).forEachIndexed { rowIdx, pair ->
-                val pairRow = RemoteViews(context.packageName, R.layout.widget_favorite_pair_row)
+                val pairRow = RemoteViews(context.packageName, pairRowLayoutId)
                 val rowPadPx = WidgetUpdateHelper.dpToPx(context, metrics.rowPadVerticalDp)
                 pairRow.setViewPadding(R.id.widget_favorite_pair_root, 0, rowPadPx, 0, rowPadPx)
 
@@ -245,15 +279,15 @@ internal object FavoritesWidgetRenderer {
 
             if (hasOverflow) {
                 val remaining = favorites.size - visibleCount
-                val moreRow = RemoteViews(context.packageName, R.layout.widget_favorite_item_row)
+                val moreRow = RemoteViews(context.packageName, itemRowLayoutId)
                 moreRow.setImageViewResource(R.id.widget_fav_dot, R.drawable.widget_dot_unknown)
                 moreRow.setTextViewText(R.id.widget_fav_label, "+$remaining favoritos más")
                 moreRow.setTextColor(R.id.widget_fav_label, palette.mutedColor)
-                moreRow.setTextViewTextSize(R.id.widget_fav_label, TypedValue.COMPLEX_UNIT_SP, (metrics.labelTextSizeSp - 0.5f).coerceAtLeast(9.5f))
+                moreRow.setTextViewTextSize(R.id.widget_fav_label, TypedValue.COMPLEX_UNIT_SP, (metrics.labelTextSizeSp - 0.5f).coerceAtLeast(10f))
                 moreRow.setViewVisibility(R.id.widget_fav_next, View.GONE)
                 moreRow.setTextViewText(R.id.widget_fav_status, "Ver")
                 moreRow.setTextColor(R.id.widget_fav_status, palette.secondaryColor)
-                moreRow.setTextViewTextSize(R.id.widget_fav_status, TypedValue.COMPLEX_UNIT_SP, (metrics.statusTextSizeSp - 0.5f).coerceAtLeast(9.5f))
+                moreRow.setTextViewTextSize(R.id.widget_fav_status, TypedValue.COMPLEX_UNIT_SP, (metrics.statusTextSizeSp - 0.5f).coerceAtLeast(10f))
                 moreRow.setOnClickPendingIntent(R.id.widget_favorite_row_root, openAppPi)
                 views.addView(R.id.widget_favorites_list, moreRow)
             }
@@ -267,18 +301,23 @@ internal object FavoritesWidgetRenderer {
             favorites.size.coerceAtMost(metrics.maxRows)
         }
 
-        val narrowRow = effW < 180
-        val showNextHint = effW >= 240 && content.showFavoriteRemaining
+        // Only expand countdown or show next hint when width is genuinely generous so circuit names never truncate prematurely
+        val usePrefixCountdown = effW >= 255
+        val showNextHint = effW >= 300 && content.showFavoriteRemaining
         val statusReserveDp = if (content.showFavoriteRemaining) {
-            if (showNextHint) 136 else 72
+            when {
+                showNextHint -> 156
+                usePrefixCountdown -> 108
+                else -> 68
+            }
         } else {
-            16
+            20
         }
         val availableRowLabelDp = (effW - (padHDp * 2) - statusReserveDp).coerceAtLeast(52)
 
         favorites.take(visibleCount).forEachIndexed { index, circuit ->
             val eval = ScheduleEngine.evaluateCircuit(circuit, snapshot, now, zoneId)
-            val row = RemoteViews(context.packageName, R.layout.widget_favorite_item_row)
+            val row = RemoteViews(context.packageName, itemRowLayoutId)
             val rowPadPx = WidgetUpdateHelper.dpToPx(context, metrics.rowPadVerticalDp)
             row.setViewPadding(R.id.widget_favorite_row_root, 0, rowPadPx, 0, rowPadPx)
 
@@ -288,7 +327,7 @@ internal object FavoritesWidgetRenderer {
                     palette.serviceAccent,
                     eval.remainingMillis?.let {
                         val dur = formatCompactDuration(it)
-                        if (narrowRow) dur else "Quedan $dur"
+                        if (usePrefixCountdown) "Quedan $dur" else dur
                     } ?: "Con luz"
                 )
                 ScheduledState.OUTAGE_SCHEDULED -> Triple(
@@ -296,7 +335,7 @@ internal object FavoritesWidgetRenderer {
                     palette.outageAccent,
                     eval.remainingMillis?.let {
                         val dur = formatCompactDuration(it)
-                        if (narrowRow) dur else "Faltan $dur"
+                        if (usePrefixCountdown) "Faltan $dur" else dur
                     } ?: "Sin luz"
                 )
                 ScheduledState.UNKNOWN -> Triple(
@@ -335,7 +374,11 @@ internal object FavoritesWidgetRenderer {
                     row.setViewVisibility(R.id.widget_fav_next, View.VISIBLE)
                     row.setTextViewText(R.id.widget_fav_next, nextText)
                     row.setTextColor(R.id.widget_fav_next, palette.mutedColor)
-                    row.setTextViewTextSize(R.id.widget_fav_next, TypedValue.COMPLEX_UNIT_SP, 9.5f * fontCompensation)
+                    row.setTextViewTextSize(
+                        R.id.widget_fav_next,
+                        TypedValue.COMPLEX_UNIT_SP,
+                        (metrics.statusTextSizeSp - 1.5f).coerceAtLeast(10f) * fontCompensation
+                    )
                 } else {
                     row.setViewVisibility(R.id.widget_fav_next, View.GONE)
                 }
@@ -367,15 +410,15 @@ internal object FavoritesWidgetRenderer {
 
         if (hasOverflow) {
             val remaining = favorites.size - visibleCount
-            val moreRow = RemoteViews(context.packageName, R.layout.widget_favorite_item_row)
+            val moreRow = RemoteViews(context.packageName, itemRowLayoutId)
             moreRow.setImageViewResource(R.id.widget_fav_dot, R.drawable.widget_dot_unknown)
             moreRow.setTextViewText(R.id.widget_fav_label, "+$remaining favoritos más")
             moreRow.setTextColor(R.id.widget_fav_label, palette.mutedColor)
-            moreRow.setTextViewTextSize(R.id.widget_fav_label, TypedValue.COMPLEX_UNIT_SP, (metrics.labelTextSizeSp - 0.5f).coerceAtLeast(9.5f))
+            moreRow.setTextViewTextSize(R.id.widget_fav_label, TypedValue.COMPLEX_UNIT_SP, (metrics.labelTextSizeSp - 0.5f).coerceAtLeast(10f))
             moreRow.setViewVisibility(R.id.widget_fav_next, View.GONE)
             moreRow.setTextViewText(R.id.widget_fav_status, "Ver")
             moreRow.setTextColor(R.id.widget_fav_status, palette.secondaryColor)
-            moreRow.setTextViewTextSize(R.id.widget_fav_status, TypedValue.COMPLEX_UNIT_SP, (metrics.statusTextSizeSp - 0.5f).coerceAtLeast(9.5f))
+            moreRow.setTextViewTextSize(R.id.widget_fav_status, TypedValue.COMPLEX_UNIT_SP, (metrics.statusTextSizeSp - 0.5f).coerceAtLeast(10f))
             moreRow.setOnClickPendingIntent(R.id.widget_favorite_row_root, openAppPi)
             views.addView(R.id.widget_favorites_list, moreRow)
         }

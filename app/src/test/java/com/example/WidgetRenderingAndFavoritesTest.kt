@@ -22,6 +22,7 @@ import com.example.widget.ResolvedWidgetSurface
 import com.example.widget.WidgetSizeTier
 import com.example.widget.WidgetUpdateHelper
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -107,9 +108,11 @@ class WidgetRenderingAndFavoritesTest {
     fun `single circuit widget RemoteViews apply cleanly across all tiers and surfaces without exceptions`() {
         val snapshot = sampleSnapshot()
         val sizes = listOf(
-            120 to 72,   // SMALL
-            180 to 112,  // COMPACT
-            280 to 190   // LARGE
+            64 to 56,    // MICRO_1X1
+            120 to 72,   // WIDE_MICRO (2x1)
+            120 to 200,  // NARROW_TALL
+            195 to 120,  // COMPACT (pill)
+            280 to 190   // LARGE_WIDE
         )
         val surfaces = listOf(
             ResolvedWidgetSurface.LIGHT,
@@ -148,7 +151,18 @@ class WidgetRenderingAndFavoritesTest {
                 assertNotNull(title)
                 assertTrue(title.text.isNotBlank())
                 val statusBadge = inflated.findViewById<TextView>(R.id.widget_status_badge)
-                assertEquals("CON SERVICIO", statusBadge.text.toString())
+                val statusDot = inflated.findViewById<View>(R.id.widget_status_dot)
+                assertNotNull(statusDot)
+                if (w < 105 && h < 95) {
+                    assertEquals(View.VISIBLE, statusDot.visibility)
+                    assertEquals(View.GONE, statusBadge.visibility)
+                } else if (w < 185) {
+                    assertEquals(View.VISIBLE, statusDot.visibility)
+                    assertEquals("Con luz", statusBadge.text.toString())
+                } else {
+                    assertEquals(View.GONE, statusDot.visibility)
+                    assertEquals("CON SERVICIO", statusBadge.text.toString())
+                }
             }
         }
     }
@@ -177,13 +191,13 @@ class WidgetRenderingAndFavoritesTest {
     }
 
     @Test
-    fun `narrow compact widget places code, name, and description on separate visible lines`() {
+    fun `narrow tall widget places code, name, and description centered with short dot status and abbreviated countdown`() {
         val snapshot = sampleSnapshot()
         val options = Bundle().apply {
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 130)
             putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 130)
-            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 120)
-            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 120)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 190)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 190)
         }
         val rv = WidgetUpdateHelper.buildCircuitRemoteViews(
             context = context,
@@ -201,16 +215,95 @@ class WidgetRenderingAndFavoritesTest {
         val codeTv = inflated.findViewById<TextView>(R.id.widget_circuit_title)
         val nameTv = inflated.findViewById<TextView>(R.id.widget_circuit_name)
         val descTv = inflated.findViewById<TextView>(R.id.widget_circuit_subtitle)
+        val statusBadge = inflated.findViewById<TextView>(R.id.widget_status_badge)
+        val statusDot = inflated.findViewById<View>(R.id.widget_status_dot)
+        val periodTv = inflated.findViewById<TextView>(R.id.widget_period_line)
+        val remainingTv = inflated.findViewById<TextView>(R.id.widget_remaining)
 
         assertEquals("A210", codeTv.text.toString())
         assertEquals(View.VISIBLE, nameTv.visibility)
         assertEquals("Micro 70 Residencial Norte", nameTv.text.toString())
         assertEquals(View.VISIBLE, descTv.visibility)
         assertEquals("Zona hospital y reparto universitario", descTv.text.toString())
+        assertEquals(View.VISIBLE, statusDot.visibility)
+        assertEquals("Con luz", statusBadge.text.toString())
+        assertEquals(View.GONE, periodTv.visibility)
+        assertEquals("3h", remainingTv.text.toString())
     }
 
     @Test
-    fun `favorites summary widget renders all favorite circuits sorted with primary home first and applies cleanly`() {
+    fun `1x1 micro widget shows only dot, code, and abbreviated duration without clutter`() {
+        val snapshot = sampleSnapshot()
+        val options = Bundle().apply {
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 64)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 64)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 56)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 56)
+        }
+        val rv = WidgetUpdateHelper.buildCircuitRemoteViews(
+            context = context,
+            appWidgetId = 56,
+            options = options,
+            surface = ResolvedWidgetSurface.LIGHT,
+            circuitCode = "A210",
+            snapshot = snapshot,
+            now = now,
+            zoneId = zoneId,
+            use24h = false,
+            providerClass = PrimaryFavoriteWidgetProvider::class.java
+        )
+        val inflated = rv.apply(context, FrameLayout(context))
+        assertEquals(R.layout.widget_circuit_micro_1x1, rv.layoutId)
+        assertEquals("A210", inflated.findViewById<TextView>(R.id.widget_circuit_title).text.toString())
+        assertEquals("3h", inflated.findViewById<TextView>(R.id.widget_remaining).text.toString())
+        assertEquals(View.VISIBLE, inflated.findViewById<View>(R.id.widget_status_dot).visibility)
+        assertEquals(View.GONE, inflated.findViewById<View>(R.id.widget_status_badge).visibility)
+        assertEquals(View.GONE, inflated.findViewById<View>(R.id.widget_period_line).visibility)
+        assertEquals(View.GONE, inflated.findViewById<View>(R.id.widget_next_change).visibility)
+        assertEquals(View.GONE, inflated.findViewById<View>(R.id.widget_refresh_button).visibility)
+    }
+
+    @Test
+    fun `large and transparent widgets scale typography up, apply shadow, and avoid truncating next change`() {
+        val snapshot = sampleSnapshot()
+        val smallOpts = Bundle().apply {
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 64)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 64)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 56)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 56)
+        }
+        val largeOpts = Bundle().apply {
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 310)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 310)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 220)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 220)
+        }
+
+        val smallInflated = WidgetUpdateHelper.buildCircuitRemoteViews(
+            context, 60, smallOpts, ResolvedWidgetSurface.LIGHT, "A210", snapshot, now, zoneId, false, PrimaryFavoriteWidgetProvider::class.java
+        ).apply(context, FrameLayout(context))
+        val largeTransparentRv = WidgetUpdateHelper.buildCircuitRemoteViews(
+            context, 61, largeOpts, ResolvedWidgetSurface.TRANSPARENT, "A210", snapshot, now, zoneId, false, PrimaryFavoriteWidgetProvider::class.java
+        )
+        val largeInflated = largeTransparentRv.apply(context, FrameLayout(context))
+
+        assertEquals(R.layout.widget_circuit_large_wide_transparent, largeTransparentRv.layoutId)
+        val smallRemainingPx = smallInflated.findViewById<TextView>(R.id.widget_remaining).textSize
+        val largeRemainingTv = largeInflated.findViewById<TextView>(R.id.widget_remaining)
+        assertTrue(
+            "Large widget remaining text should scale clearly larger than small (${largeRemainingTv.textSize} vs $smallRemainingPx)",
+            largeRemainingTv.textSize > smallRemainingPx + 6f
+        )
+        assertTrue("Transparent layout must include soft text shadow", largeRemainingTv.shadowRadius > 0f)
+
+        val nextTv = largeInflated.findViewById<TextView>(R.id.widget_next_change)
+        assertEquals(View.VISIBLE, nextTv.visibility)
+        assertFalse(nextTv.text.toString().endsWith("…"))
+        assertTrue(nextTv.text.toString().contains("m", ignoreCase = true) || nextTv.text.toString().contains(":"))
+    }
+
+    @Test
+    fun `favorites summary widget renders all favorite circuits sorted with primary home first and scales tall cards`() {
         val snapshot = sampleSnapshot()
         val favorites = FavoritesWidgetRenderer.collectFavoriteCircuits(snapshot)
         assertEquals(listOf("A210", "A060", "B105"), favorites.map { it.code })
@@ -218,8 +311,8 @@ class WidgetRenderingAndFavoritesTest {
         val options = Bundle().apply {
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 220)
             putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 220)
-            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 150)
-            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 150)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 210)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 210)
         }
         val paletteSurface = WidgetUpdateHelper.resolveSurfaceStyle(
             WidgetCardStyle.LIGHT,
@@ -232,19 +325,7 @@ class WidgetRenderingAndFavoritesTest {
             context = context,
             appWidgetId = 77,
             options = options,
-            palette = com.example.widget.WidgetSurfacePalette(
-                cardBgRes = R.drawable.widget_card_bg_light,
-                servicePillRes = R.drawable.widget_pill_service,
-                outagePillRes = R.drawable.widget_pill_outage,
-                unknownPillRes = R.drawable.widget_pill_unknown,
-                refreshIconRes = R.drawable.ic_widget_refresh_light,
-                titleColor = android.graphics.Color.BLACK,
-                secondaryColor = android.graphics.Color.DKGRAY,
-                mutedColor = android.graphics.Color.GRAY,
-                serviceAccent = android.graphics.Color.GREEN,
-                outageAccent = android.graphics.Color.RED,
-                unknownAccent = android.graphics.Color.GRAY
-            ),
+            palette = WidgetUpdateHelper.surfacePalette(ResolvedWidgetSurface.LIGHT),
             snapshot = snapshot,
             now = now,
             zoneId = zoneId,
@@ -257,8 +338,13 @@ class WidgetRenderingAndFavoritesTest {
         assertEquals(3, listContainer.childCount)
         assertEquals(View.GONE, inflated.findViewById<View>(R.id.widget_favorites_empty).visibility)
 
-        val firstLabel = listContainer.getChildAt(0).findViewById<TextView>(R.id.widget_fav_label).text.toString()
-        assertTrue(firstLabel.contains("A210"))
+        val firstRow = listContainer.getChildAt(0)
+        val firstLabelTv = firstRow.findViewById<TextView>(R.id.widget_fav_label)
+        assertTrue(firstLabelTv.text.toString().contains("A210"))
+        assertEquals(View.GONE, firstRow.findViewById<View>(R.id.widget_fav_next).visibility)
+        assertTrue("Tall favorites rows must expand vertical padding", firstRow.paddingTop >= 6)
+        val density = context.resources.displayMetrics.density
+        assertTrue("Tall favorites labels should scale typography up", firstLabelTv.textSize / density >= 13f)
     }
 
     @Test
@@ -270,19 +356,7 @@ class WidgetRenderingAndFavoritesTest {
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 160)
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 90)
         }
-        val palette = com.example.widget.WidgetSurfacePalette(
-            cardBgRes = R.drawable.widget_card_bg_dark,
-            servicePillRes = R.drawable.widget_pill_service,
-            outagePillRes = R.drawable.widget_pill_outage,
-            unknownPillRes = R.drawable.widget_pill_unknown,
-            refreshIconRes = R.drawable.ic_widget_refresh_dark,
-            titleColor = android.graphics.Color.WHITE,
-            secondaryColor = android.graphics.Color.LTGRAY,
-            mutedColor = android.graphics.Color.GRAY,
-            serviceAccent = android.graphics.Color.GREEN,
-            outageAccent = android.graphics.Color.RED,
-            unknownAccent = android.graphics.Color.GRAY
-        )
+        val palette = WidgetUpdateHelper.surfacePalette(ResolvedWidgetSurface.DARK)
         val emptyRv = FavoritesWidgetRenderer.buildRemoteViews(
             context = context,
             appWidgetId = 88,
@@ -297,7 +371,6 @@ class WidgetRenderingAndFavoritesTest {
         assertEquals(View.VISIBLE, emptyInflated.findViewById<View>(R.id.widget_favorites_empty).visibility)
         assertEquals(View.GONE, emptyInflated.findViewById<View>(R.id.widget_favorites_list).visibility)
 
-        // Many favorites in tiny height -> adds compact "+N favoritos más" row without clipping
         val manyFavs = (1..8).map { idx ->
             Circuit(
                 code = "F0$idx",
@@ -419,13 +492,11 @@ class WidgetRenderingAndFavoritesTest {
         assertEquals("2h 15m", WidgetUpdateHelper.formatAbbreviatedDuration((2 * 60 + 15) * 60_000L))
         assertEquals("3h", WidgetUpdateHelper.formatAbbreviatedDuration(3 * 60 * 60_000L))
 
-        val baseTime = Instant.parse("2026-12-03T15:00:00Z")
         val outageGroup = ScheduleGroup(
             id = "grp_out",
             name = "Grupo Out",
             serviceDurationMinutes = 240,
             outageDurationMinutes = 720,
-            // Service was 03:00..07:00 UTC, outage is 07:00..19:00 UTC -> at 18:49:00Z, 11m remain
             referenceEpochMillis = Instant.parse("2026-12-03T03:00:00Z").toEpochMilli(),
             phaseOffsetMinutes = 0,
             isActive = true
@@ -470,13 +541,13 @@ class WidgetRenderingAndFavoritesTest {
         val inflated = rv.apply(context, FrameLayout(context))
         val remainingText = inflated.findViewById<TextView>(R.id.widget_remaining).text.toString()
         assertEquals("11m", remainingText)
+        assertEquals("Sin luz", inflated.findViewById<TextView>(R.id.widget_status_badge).text.toString())
     }
 
     @Test
     fun `wide short and wide large widgets rearrange content side by side and favorites uses 2 columns when wide and crowded`() {
         val snapshot = sampleSnapshot()
 
-        // Wide short (300x85) -> uses widget_circuit_wide (two-column horizontal layout)
         val wideShortOpts = Bundle().apply {
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 300)
             putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 300)
@@ -500,7 +571,6 @@ class WidgetRenderingAndFavoritesTest {
         assertEquals("CON SERVICIO", wideShortInflated.findViewById<TextView>(R.id.widget_status_badge).text.toString())
         assertEquals(View.VISIBLE, wideShortInflated.findViewById<View>(R.id.widget_period_line).visibility)
 
-        // Wide large (280x190) -> uses widget_circuit_large_wide (two-column dashboard)
         val wideLargeOpts = Bundle().apply {
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 280)
             putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 280)
@@ -523,7 +593,6 @@ class WidgetRenderingAndFavoritesTest {
         assertEquals(R.layout.widget_circuit_large_wide, wideLargeRv.layoutId)
         assertEquals(View.VISIBLE, wideLargeInflated.findViewById<View>(R.id.widget_next_change).visibility)
 
-        // Wide favorites with 6 items in modest height -> 2-column pair rows
         val sixFavs = (1..6).map { idx ->
             Circuit(
                 code = "F0$idx",

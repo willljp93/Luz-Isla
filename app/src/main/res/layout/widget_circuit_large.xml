@@ -4,8 +4,9 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_card_bg_light"
+    android:gravity="center_vertical"
     android:orientation="vertical"
-    android:padding="13dp">
+    android:padding="14dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -27,7 +28,7 @@
                 android:maxLines="2"
                 android:text="A210 – Camilo"
                 android:textColor="#0F1F1A"
-                android:textSize="17.5sp"
+                android:textSize="18sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -56,21 +57,30 @@
 
         <ImageButton
             android:id="@+id/widget_refresh_button"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:background="@android:color/transparent"
             android:contentDescription="Actualizar widget"
-            android:padding="5dp"
+            android:padding="4dp"
             android:scaleType="centerInside"
             android:src="@drawable/ic_widget_refresh_light" />
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
         android:gravity="center_vertical"
-        android:orientation="vertical">
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/widget_status_dot"
+            android:layout_width="9dp"
+            android:layout_height="9dp"
+            android:layout_marginEnd="6dp"
+            android:contentDescription="@null"
+            android:src="@drawable/widget_dot_service"
+            android:visibility="gone" />
 
         <TextView
             android:id="@+id/widget_status_badge"
@@ -87,56 +97,51 @@
             android:textColor="#FFFFFF"
             android:textSize="12sp"
             android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/widget_remaining"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="5dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="Faltan 02:15:30"
-            android:textColor="#0B6E4F"
-            android:textSize="20sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/widget_period_line"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
-            android:ellipsize="end"
-            android:maxLines="2"
-            android:text="Período: 08:00 AM – 08:00 PM"
-            android:textColor="#31443D"
-            android:textSize="12.5sp" />
     </LinearLayout>
 
-    <LinearLayout
+    <TextView
+        android:id="@+id/widget_remaining"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical">
+        android:layout_marginTop="8dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="Quedan 02:15:30"
+        android:textColor="#0B6E4F"
+        android:textSize="24sp"
+        android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/widget_next_change"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="2"
-            android:text="Próximo cambio: 08:00 PM"
-            android:textColor="#31443D"
-            android:textSize="12.5sp" />
+    <TextView
+        android:id="@+id/widget_period_line"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="08:00 AM – 08:00 PM"
+        android:textColor="#31443D"
+        android:textSize="13sp" />
 
-        <TextView
-            android:id="@+id/widget_updated_at"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="Programado • Act. 12:00 PM"
-            android:textColor="#60726B"
-            android:textSize="10.5sp" />
-    </LinearLayout>
+    <TextView
+        android:id="@+id/widget_next_change"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="3dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="Corte: 08:00 PM"
+        android:textColor="#31443D"
+        android:textSize="13sp" />
+
+    <TextView
+        android:id="@+id/widget_updated_at"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="Programado • Act. 12:00 PM"
+        android:textColor="#60726B"
+        android:textSize="10.5sp" />
 
 </LinearLayout>
