@@ -1,6 +1,7 @@
 package com.example.ui.screens.circuits
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -58,6 +59,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.LockClock
 import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
@@ -94,12 +96,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -124,14 +128,17 @@ import com.example.ui.components.ExpressiveDialogActionsRow
 import com.example.ui.components.ExpressiveDialogShell
 import com.example.ui.components.ExpressiveMenuTokens
 import com.example.ui.components.ExpressiveSnackbarHost
+import com.example.ui.components.LuzIslaTooltipBox
 import com.example.ui.components.ScreenLoadingCard
 import com.example.ui.components.SingleLineScrollableRow
 import com.example.ui.components.StateNoticeCard
 import com.example.ui.components.UnifiedCompactPill
 import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.LocalAtmosphericBlurSupported
 import com.example.ui.theme.LocalBottomOverlayPadding
 import com.example.ui.theme.LocalElectricStatusColors
 import com.example.ui.theme.LocalExpressiveMotionEnabled
+import com.example.ui.theme.LocalLiteMode
 import com.example.ui.theme.LuzIslaExpressiveShapes
 import com.example.ui.theme.LuzIslaMotion
 import com.example.ui.theme.expressivePressScale
@@ -146,6 +153,8 @@ fun CircuitsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val statusColors = LocalElectricStatusColors.current
     val motionEnabled = LocalExpressiveMotionEnabled.current
+    val liteMode = LocalLiteMode.current
+    val blurSupported = LocalAtmosphericBlurSupported.current
     val snackbarHostState = remember { SnackbarHostState() }
 
     var editingCircuit by remember { mutableStateOf<Pair<Boolean, Circuit?>?>(null) }
@@ -160,6 +169,7 @@ fun CircuitsScreen(
         mutableStateOf<Map<ProgrammingSubTab, Boolean>>(emptyMap())
     }
     var sortMenuExpanded by remember { mutableStateOf(false) }
+    var expandedActionCardCode by remember { mutableStateOf<String?>(null) }
 
     val bottomOverlayPadding = LocalBottomOverlayPadding.current
 
@@ -191,36 +201,56 @@ fun CircuitsScreen(
                 }
             }
             val fabInteraction = remember { MutableInteractionSource() }
-            FloatingActionButton(
-                onClick = {
-                    when (state.primaryTab) {
-                        CircuitsPrimaryTab.CIRCUIT_EDITOR -> editingCircuit = true to null
-                        CircuitsPrimaryTab.PROGRAMMING -> when (state.programmingSubTab) {
-                            ProgrammingSubTab.CYCLES -> editingCycle = CycleEditorTarget.New
-                            ProgrammingSubTab.GROUPS -> editingGroup = GroupEditorTarget.New
-                            ProgrammingSubTab.FIXED -> editingFixed = true to null
-                            ProgrammingSubTab.EXCEPTIONS -> editingException = true to null
-                            ProgrammingSubTab.RELATIONS -> editingRelation = true to null
-                        }
-                    }
-                },
-                shape = LuzIslaExpressiveShapes.SquircleShape,
-                interactionSource = fabInteraction,
-                modifier = Modifier
-                    .padding(bottom = bottomOverlayPadding)
-                    .size(56.dp)
-                    .expressivePressScale(fabInteraction, pressedScale = 0.93f)
-                    .testTag("admin_add_fab")
+            val fabBgColor = MaterialTheme.colorScheme.primaryContainer.copy(
+                alpha = when {
+                    liteMode -> 0.90f
+                    blurSupported -> 0.72f
+                    else -> 0.80f
+                }
+            )
+            LuzIslaTooltipBox(
+                tooltip = fabLabel,
+                modifier = Modifier.padding(bottom = bottomOverlayPadding)
             ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.fillMaxSize()
+                Surface(
+                    onClick = {
+                        when (state.primaryTab) {
+                            CircuitsPrimaryTab.CIRCUIT_EDITOR -> editingCircuit = true to null
+                            CircuitsPrimaryTab.PROGRAMMING -> when (state.programmingSubTab) {
+                                ProgrammingSubTab.CYCLES -> editingCycle = CycleEditorTarget.New
+                                ProgrammingSubTab.GROUPS -> editingGroup = GroupEditorTarget.New
+                                ProgrammingSubTab.FIXED -> editingFixed = true to null
+                                ProgrammingSubTab.EXCEPTIONS -> editingException = true to null
+                                ProgrammingSubTab.RELATIONS -> editingRelation = true to null
+                            }
+                        }
+                    },
+                    shape = LuzIslaExpressiveShapes.SquircleShape,
+                    color = fabBgColor,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
+                    interactionSource = fabInteraction,
+                    modifier = Modifier
+                        .size(56.dp)
+                        .expressivePressScale(fabInteraction, pressedScale = 0.93f)
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = fabLabel
+                        }
+                        .testTag("admin_add_fab")
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Add,
-                        contentDescription = fabLabel,
-                        modifier = Modifier.size(24.dp)
-                    )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
                 }
             }
         },
@@ -363,15 +393,17 @@ fun CircuitsScreen(
                                                         modifier = Modifier.testTag("programming_only_current_toggle")
                                                     )
                                                 }
-                                                CategoryInfoToggleIndicator(
-                                                    isExpanded = infoVisible,
-                                                    categoryLabel = state.programmingSubTab.label,
-                                                    onClick = {
-                                                        infoVisibilityOverrides = infoVisibilityOverrides +
-                                                            (state.programmingSubTab to !infoVisible)
-                                                    },
-                                                    modifier = Modifier.testTag("programming_info_toggle")
-                                                )
+                                                LuzIslaTooltipBox(tooltip = "Mostrar u ocultar ayuda de ${state.programmingSubTab.label}") {
+                                                    CategoryInfoToggleIndicator(
+                                                        isExpanded = infoVisible,
+                                                        categoryLabel = state.programmingSubTab.label,
+                                                        onClick = {
+                                                            infoVisibilityOverrides = infoVisibilityOverrides +
+                                                                (state.programmingSubTab to !infoVisible)
+                                                        },
+                                                        modifier = Modifier.testTag("programming_info_toggle")
+                                                    )
+                                                }
                                             }
                                         }
                                          SingleLineScrollableRow(
@@ -387,10 +419,18 @@ fun CircuitsScreen(
                                                      ProgrammingSubTab.EXCEPTIONS -> Icons.AutoMirrored.Filled.EventNote
                                                      ProgrammingSubTab.RELATIONS -> Icons.Filled.Link
                                                  }
+                                                 val subTooltip = when (subTab) {
+                                                     ProgrammingSubTab.CYCLES -> "Gestionar ciclos rotativos de servicio"
+                                                     ProgrammingSubTab.GROUPS -> "Gestionar grupos y sus circuitos miembros"
+                                                     ProgrammingSubTab.FIXED -> "Gestionar horarios fijos recurrentes"
+                                                     ProgrammingSubTab.EXCEPTIONS -> "Gestionar excepciones manuales puntuales"
+                                                     ProgrammingSubTab.RELATIONS -> "Gestionar relaciones entre circuitos"
+                                                 }
                                                  UnifiedCompactPill(
                                                      selected = isSelected,
                                                      icon = subIcon,
                                                      label = subTab.label,
+                                                     tooltip = subTooltip,
                                                      onClick = { viewModel.selectProgrammingSubTab(subTab) },
                                                      modifier = Modifier
                                                          .scrollableItemKey(subTab)
@@ -476,11 +516,18 @@ fun CircuitsScreen(
                                                     CircuitModalityFilter.ROTATING -> MaterialTheme.colorScheme.primary
                                                     CircuitModalityFilter.CUSTOMIZED -> MaterialTheme.colorScheme.secondary
                                                 }
+                                                val pillTooltip = when (filter) {
+                                                    CircuitModalityFilter.FAVORITES -> "Filtrar circuitos favoritos y mi vivienda"
+                                                    CircuitModalityFilter.FIXED -> "Filtrar circuitos con horario fijo"
+                                                    CircuitModalityFilter.ROTATING -> "Filtrar circuitos en grupos rotativos"
+                                                    CircuitModalityFilter.CUSTOMIZED -> "Circuitos origen en relaciones o con excepciones manuales"
+                                                }
                                                 UnifiedCompactPill(
                                                     selected = isSelected,
                                                     icon = pillIcon,
                                                     label = "${filter.label} ($count)",
                                                     selectedAccentColor = pillAccent,
+                                                    tooltip = pillTooltip,
                                                     onClick = { viewModel.selectModalityFilter(filter) },
                                                     modifier = Modifier
                                                         .scrollableItemKey(filter.name)
@@ -511,18 +558,19 @@ fun CircuitsScreen(
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
                                             val sortInteraction = remember { MutableInteractionSource() }
-                                            Box(
-                                                contentAlignment = Alignment.Center,
-                                                modifier = Modifier
-                                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                                    .expressivePressScale(sortInteraction, pressedScale = 0.95f)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .clickable(
-                                                        interactionSource = sortInteraction,
-                                                        indication = ripple()
-                                                    ) { sortMenuExpanded = true }
-                                                    .testTag("circuits_sort_button")
-                                            ) {
+                                            LuzIslaTooltipBox(tooltip = "Cambiar orden de la lista de circuitos") {
+                                                Box(
+                                                    contentAlignment = Alignment.Center,
+                                                    modifier = Modifier
+                                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                                        .expressivePressScale(sortInteraction, pressedScale = 0.95f)
+                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .clickable(
+                                                            interactionSource = sortInteraction,
+                                                            indication = ripple()
+                                                        ) { sortMenuExpanded = true }
+                                                        .testTag("circuits_sort_button")
+                                                ) {
                                                 val isDefaultSort = state.sortMode == CircuitSortMode.CODE
                                                 val largeFontScale = LocalDensity.current.fontScale >= 1.25f
                                                 Surface(
@@ -647,6 +695,7 @@ fun CircuitsScreen(
                                                     }
                                                 }
                                             }
+                                            }
                                         }
                                     }
                                 }
@@ -691,12 +740,27 @@ fun CircuitsScreen(
                                     favoriteColor = statusColors.favorite,
                                     onFavoriteColor = statusColors.onFavoriteContainer,
                                     allowManualReorder = state.sortMode == CircuitSortMode.MANUAL,
+                                    isActionsExpanded = expandedActionCardCode == circuit.code,
+                                    motionEnabled = motionEnabled,
+                                    onToggleActions = {
+                                        expandedActionCardCode =
+                                            if (expandedActionCardCode == circuit.code) null else circuit.code
+                                    },
                                     onMoveUp = { viewModel.moveOrder(circuit.code, true) },
                                     onMoveDown = { viewModel.moveOrder(circuit.code, false) },
                                     onToggleFavorite = { viewModel.toggleFavorite(circuit.code) },
-                                    onToggleActive = { viewModel.toggleActive(circuit.code) },
-                                    onEdit = { editingCircuit = false to circuit },
-                                    onDelete = { pendingDeleteTarget = PendingDeleteTarget.CircuitTarget(circuit) }
+                                    onToggleActive = {
+                                        viewModel.toggleActive(circuit.code)
+                                        expandedActionCardCode = null
+                                    },
+                                    onEdit = {
+                                        expandedActionCardCode = null
+                                        editingCircuit = false to circuit
+                                    },
+                                    onDelete = {
+                                        expandedActionCardCode = null
+                                        pendingDeleteTarget = PendingDeleteTarget.CircuitTarget(circuit)
+                                    }
                                 )
                             }
                         }
@@ -1667,33 +1731,68 @@ private fun ProgrammingCategoryInfoCard(
 }
 
 @Composable
-private fun AdminCompactActionButton(
+private fun AdminTrayActionButton(
     icon: ImageVector,
+    label: String,
     contentDescription: String,
+    tooltip: String,
     tint: Color,
     onClick: () -> Unit,
-    enabled: Boolean = true
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    testTag: String? = null
 ) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .size(34.dp)
-            .clip(CircleShape)
-            .clickable(
-                enabled = enabled,
-                onClick = onClick
-            )
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = if (enabled) tint else tint.copy(alpha = 0.38f),
-            modifier = Modifier.size(16.dp)
-        )
+    val effectiveTint = if (enabled) tint else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.36f)
+    val interactionSource = remember { MutableInteractionSource() }
+    Box(modifier = modifier) {
+        LuzIslaTooltipBox(
+            tooltip = tooltip,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .expressivePressScale(interactionSource, pressedScale = 0.94f)
+                    .clickable(
+                        enabled = enabled,
+                        interactionSource = interactionSource,
+                        indication = ripple(bounded = true),
+                        onClick = onClick
+                    )
+                    .semantics {
+                        role = Role.Button
+                        this.contentDescription = contentDescription
+                    }
+                    .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+                    .padding(horizontal = 2.dp, vertical = 6.dp)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = effectiveTint,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.sp,
+                        lineHeight = 12.sp
+                    ),
+                    fontWeight = FontWeight.Medium,
+                    color = effectiveTint,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ResponsiveCircuitAdminCard(
     circuit: Circuit,
@@ -1701,6 +1800,9 @@ private fun ResponsiveCircuitAdminCard(
     favoriteColor: Color,
     onFavoriteColor: Color,
     allowManualReorder: Boolean,
+    isActionsExpanded: Boolean,
+    motionEnabled: Boolean,
+    onToggleActions: () -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onToggleFavorite: () -> Unit,
@@ -1715,6 +1817,11 @@ private fun ResponsiveCircuitAdminCard(
         ScheduleType.NONE -> Triple("Sin prog.", Icons.Filled.EventBusy, MaterialTheme.colorScheme.outline)
     }
     val effectiveAccent = if (circuit.isActive) modalityAccent else MaterialTheme.colorScheme.outline
+    val gearRotation by animateFloatAsState(
+        targetValue = if (isActionsExpanded) 90f else 0f,
+        animationSpec = LuzIslaMotion.snappySpring(motionEnabled),
+        label = "circuit_card_options_rotation"
+    )
     Surface(
         shape = MaterialTheme.shapes.large,
         color = if (circuit.isActive) {
@@ -1723,9 +1830,10 @@ private fun ResponsiveCircuitAdminCard(
             MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f)
         },
         border = BorderStroke(
-            width = if (circuit.isPrimaryHome) 1.6.dp else 1.dp,
+            width = if (circuit.isPrimaryHome) 1.6.dp else if (isActionsExpanded) 1.3.dp else 1.dp,
             color = when {
                 circuit.isPrimaryHome -> favoriteColor.copy(alpha = 0.72f)
+                isActionsExpanded -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
                 !circuit.isActive -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                 else -> effectiveAccent.copy(alpha = 0.28f)
             }
@@ -1734,154 +1842,131 @@ private fun ResponsiveCircuitAdminCard(
             .fillMaxWidth()
             .testTag("circuits_admin_card_${circuit.code}")
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 4.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
-        ) {
-            IconButton(
-                onClick = onToggleFavorite,
-                modifier = Modifier.size(48.dp)
-            ) {
-                Icon(
-                    imageVector = if (circuit.isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                    contentDescription = if (circuit.isFavorite) "Quitar ${circuit.code} de favoritos" else "Marcar ${circuit.code} como favorito",
-                    tint = if (circuit.isFavorite) favoriteColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
-            Column(
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                    .fillMaxWidth()
+                    .padding(start = 2.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)
             ) {
-                if (circuit.isPrimaryHome || !circuit.isActive) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                LuzIslaTooltipBox(
+                    tooltip = if (circuit.isFavorite) "Quitar ${circuit.code} de favoritos" else "Marcar ${circuit.code} como favorito"
+                ) {
+                    IconButton(
+                        onClick = onToggleFavorite,
+                        modifier = Modifier.size(48.dp)
                     ) {
-                        if (circuit.isPrimaryHome) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = favoriteColor.copy(alpha = 0.16f)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        Icon(
+                            imageVector = if (circuit.isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                            contentDescription = if (circuit.isFavorite) "Quitar ${circuit.code} de favoritos" else "Marcar ${circuit.code} como favorito",
+                            tint = if (circuit.isFavorite) favoriteColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    if (circuit.isPrimaryHome || !circuit.isActive) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            if (circuit.isPrimaryHome) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = favoriteColor.copy(alpha = 0.16f)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Home,
-                                        contentDescription = null,
-                                        tint = onFavoriteColor,
-                                        modifier = Modifier.size(12.dp)
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Home,
+                                            contentDescription = null,
+                                            tint = onFavoriteColor,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Text(
+                                            text = "Mi vivienda",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = onFavoriteColor
+                                        )
+                                    }
+                                }
+                            }
+                            if (!circuit.isActive) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest
+                                ) {
                                     Text(
-                                        text = "Mi vivienda",
+                                        text = "Inactivo",
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = onFavoriteColor
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                     )
                                 }
                             }
                         }
-                        if (!circuit.isActive) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest
-                            ) {
-                                Text(
-                                    text = "Inactivo",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
                     }
-                }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = effectiveAccent.copy(alpha = 0.12f),
-                        border = BorderStroke(0.8.dp, effectiveAccent.copy(alpha = 0.28f))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = circuit.code,
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontSize = 13.sp,
-                                letterSpacing = 0.2.sp
-                            ),
-                            fontFamily = JetBrainsMonoFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            color = if (circuit.isActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
-                    if (circuit.customName.isNotBlank()) {
-                        Text(
-                            text = circuit.customName,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (circuit.isActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                    }
-                }
-
-                if (circuit.comment.isNotBlank()) {
-                    Text(
-                        text = circuit.comment,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = effectiveAccent.copy(alpha = 0.10f)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                        ) {
-                            Icon(
-                                imageVector = typeIcon,
-                                contentDescription = null,
-                                tint = effectiveAccent,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Text(
-                                text = typeLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = effectiveAccent,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                    if (groupName != null) {
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                            color = effectiveAccent.copy(alpha = 0.12f),
+                            border = BorderStroke(0.8.dp, effectiveAccent.copy(alpha = 0.28f))
+                        ) {
+                            Text(
+                                text = circuit.code,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontSize = 13.sp,
+                                    letterSpacing = 0.2.sp
+                                ),
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = if (circuit.isActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                        if (circuit.customName.isNotBlank()) {
+                            Text(
+                                text = circuit.customName,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (circuit.isActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                softWrap = true
+                            )
+                        }
+                    }
+
+                    if (circuit.comment.isNotBlank()) {
+                        Text(
+                            text = circuit.comment,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            softWrap = true
+                        )
+                    }
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = effectiveAccent.copy(alpha = 0.10f)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1889,17 +1974,78 @@ private fun ResponsiveCircuitAdminCard(
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.GroupWork,
+                                    imageVector = typeIcon,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(12.dp)
+                                    tint = effectiveAccent,
+                                    modifier = Modifier.size(13.dp)
                                 )
                                 Text(
-                                    text = groupName,
+                                    text = typeLabel,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = effectiveAccent,
+                                    softWrap = true
+                                )
+                            }
+                        }
+                        if (groupName != null) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.GroupWork,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = groupName,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        softWrap = true
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                LuzIslaTooltipBox(
+                    tooltip = if (isActionsExpanded) "Ocultar acciones de ${circuit.code}" else "Mostrar acciones de ${circuit.code}"
+                ) {
+                    IconButton(
+                        onClick = onToggleActions,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("circuits_card_options_${circuit.code}")
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isActionsExpanded) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Filled.Settings,
+                                    contentDescription = if (isActionsExpanded) "Ocultar opciones de ${circuit.code}" else "Mostrar opciones de ${circuit.code}",
+                                    tint = if (isActionsExpanded) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .rotate(gearRotation)
                                 )
                             }
                         }
@@ -1907,53 +2053,80 @@ private fun ResponsiveCircuitAdminCard(
                 }
             }
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
-                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
-                itemVerticalAlignment = Alignment.CenterVertically
+            AnimatedVisibility(
+                visible = isActionsExpanded,
+                enter = fadeIn(LuzIslaMotion.effectTween(motionEnabled, 160)) +
+                    expandVertically(LuzIslaMotion.spatialSpring(motionEnabled)),
+                exit = fadeOut(LuzIslaMotion.effectTween(motionEnabled, 140)) +
+                    shrinkVertically(LuzIslaMotion.snappySpring(motionEnabled))
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.78f))
                 ) {
-                    AdminCompactActionButton(
-                        icon = Icons.Filled.ArrowUpward,
-                        contentDescription = "Subir orden de ${circuit.code}",
-                        tint = MaterialTheme.colorScheme.primary,
-                        onClick = onMoveUp,
-                        enabled = allowManualReorder
-                    )
-                    AdminCompactActionButton(
-                        icon = Icons.Filled.ArrowDownward,
-                        contentDescription = "Bajar orden de ${circuit.code}",
-                        tint = MaterialTheme.colorScheme.primary,
-                        onClick = onMoveDown,
-                        enabled = allowManualReorder
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    AdminCompactActionButton(
-                        icon = if (circuit.isActive) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                        contentDescription = if (circuit.isActive) "Desactivar ${circuit.code}" else "Reactivar ${circuit.code}",
-                        tint = if (circuit.isActive) Color(0xFF22C55E) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                        onClick = onToggleActive
-                    )
-                    AdminCompactActionButton(
-                        icon = Icons.Filled.Edit,
-                        contentDescription = "Editar ${circuit.code}",
-                        tint = MaterialTheme.colorScheme.primary,
-                        onClick = onEdit
-                    )
-                    AdminCompactActionButton(
-                        icon = Icons.Filled.Delete,
-                        contentDescription = "Eliminar ${circuit.code}",
-                        tint = MaterialTheme.colorScheme.error,
-                        onClick = onDelete
-                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 4.dp)
+                            .testTag("circuits_card_actions_row_${circuit.code}")
+                    ) {
+                        AdminTrayActionButton(
+                            icon = Icons.Filled.ArrowUpward,
+                            label = "Subir",
+                            contentDescription = "Subir orden de ${circuit.code}",
+                            tooltip = if (allowManualReorder) "Subir posición en orden manual" else "Activa «Orden: Manual» para reordenar",
+                            tint = MaterialTheme.colorScheme.primary,
+                            onClick = onMoveUp,
+                            enabled = allowManualReorder,
+                            modifier = Modifier.weight(1f),
+                            testTag = "circuits_action_up_${circuit.code}"
+                        )
+                        AdminTrayActionButton(
+                            icon = Icons.Filled.ArrowDownward,
+                            label = "Bajar",
+                            contentDescription = "Bajar orden de ${circuit.code}",
+                            tooltip = if (allowManualReorder) "Bajar posición en orden manual" else "Activa «Orden: Manual» para reordenar",
+                            tint = MaterialTheme.colorScheme.primary,
+                            onClick = onMoveDown,
+                            enabled = allowManualReorder,
+                            modifier = Modifier.weight(1f),
+                            testTag = "circuits_action_down_${circuit.code}"
+                        )
+                        AdminTrayActionButton(
+                            icon = if (circuit.isActive) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+                            label = if (circuit.isActive) "Ocultar" else "Ver",
+                            contentDescription = if (circuit.isActive) "Ocultar o desactivar ${circuit.code}" else "Mostrar o reactivar ${circuit.code}",
+                            tooltip = if (circuit.isActive) "Desactivar circuito en Inicio" else "Reactivar circuito en Inicio",
+                            tint = if (circuit.isActive) Color(0xFF22C55E) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            onClick = onToggleActive,
+                            modifier = Modifier.weight(1f),
+                            testTag = "circuits_action_toggle_${circuit.code}"
+                        )
+                        AdminTrayActionButton(
+                            icon = Icons.Filled.Edit,
+                            label = "Editar",
+                            contentDescription = "Editar ${circuit.code}",
+                            tooltip = "Editar datos del circuito",
+                            tint = MaterialTheme.colorScheme.primary,
+                            onClick = onEdit,
+                            modifier = Modifier.weight(1f),
+                            testTag = "circuits_action_edit_${circuit.code}"
+                        )
+                        AdminTrayActionButton(
+                            icon = Icons.Filled.Delete,
+                            label = "Eliminar",
+                            contentDescription = "Eliminar ${circuit.code}",
+                            tooltip = "Eliminar circuito de la lista",
+                            tint = MaterialTheme.colorScheme.error,
+                            onClick = onDelete,
+                            modifier = Modifier.weight(1f),
+                            testTag = "circuits_action_delete_${circuit.code}"
+                        )
+                    }
                 }
             }
         }

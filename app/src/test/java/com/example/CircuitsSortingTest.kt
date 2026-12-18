@@ -10,8 +10,12 @@ import com.example.data.local.AppDatabase
 import com.example.data.preferences.UserPreferencesRepository
 import com.example.data.repository.LuzIslaRepository
 import com.example.domain.model.Circuit
+import com.example.domain.model.CircuitRelation
+import com.example.domain.model.ManualException
+import com.example.domain.model.RelationType
 import com.example.domain.model.ScheduleGroup
 import com.example.domain.model.ScheduleType
+import com.example.ui.screens.circuits.CircuitModalityFilter
 import com.example.ui.screens.circuits.CircuitSortMode
 import com.example.ui.screens.circuits.CircuitsViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -276,5 +280,41 @@ class CircuitsSortingTest {
             !it.isLoading && it.sortMode == CircuitSortMode.MANUAL && it.circuits.size == codes.size
         }
         assertEquals(persistedManualOrder, backToManual.circuits.map { it.code })
+    } }
+
+    @Test
+    fun `customized filter includes only relation source circuits and manual exceptions excluding relation targets`(): Unit = runBlocking { withTimeout(15_000) {
+        repository.upsertCircuit(Circuit(code = "SRC", customName = "Origen relación", scheduleType = ScheduleType.ROTATING))
+        repository.upsertCircuit(Circuit(code = "TGT", customName = "Destino referencia", scheduleType = ScheduleType.ROTATING))
+        repository.upsertCircuit(Circuit(code = "EXC", customName = "Con excepción", scheduleType = ScheduleType.FIXED))
+        repository.upsertCircuit(Circuit(code = "PLAIN", customName = "Normal", scheduleType = ScheduleType.FIXED))
+
+        repository.upsertRelation(
+            CircuitRelation(
+                id = "rel-1",
+                sourceCircuitCode = "SRC",
+                targetCircuitCode = "TGT",
+                relationType = RelationType.MISMO_HORARIO,
+                syncRuleEnabled = true
+            )
+        )
+        repository.upsertManualException(
+            ManualException(
+                id = "exc-1",
+                circuitCode = "EXC",
+                dateEpochDay = 20_000L,
+                startMinuteOfDay = 0,
+                endMinuteOfDay = 120,
+                hasService = true
+            )
+        )
+
+        val vm = createViewModel()
+        val initial = vm.uiState.first { !it.isLoading && it.allCircuits.size == 4 }
+        assertEquals(2, initial.modalityFilterCounts[CircuitModalityFilter.CUSTOMIZED])
+
+        vm.selectModalityFilter(CircuitModalityFilter.CUSTOMIZED)
+        val filtered = vm.uiState.first { it.selectedModalityFilter == CircuitModalityFilter.CUSTOMIZED }
+        assertEquals(listOf("EXC", "SRC"), filtered.circuits.map { it.code })
     } }
 }

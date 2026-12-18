@@ -35,7 +35,7 @@ data class UserPreferences(
     val homeViewMode: HomeViewMode = HomeViewMode.WIDE,
     val useSystemTimezone: Boolean = true,
     val manualTimezoneId: String = "America/Havana",
-    val use24HourFormat: Boolean = false,
+    val use24HourFormat: Boolean = true,
     val sunriseMinutes: Int = 6 * 60 + 30,
     val sunsetMinutes: Int = 18 * 60 + 30,
     val autoSolarSyncEnabled: Boolean = true,
@@ -321,7 +321,7 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
             }.getOrDefault(if (prefs[Keys.COMPACT_HOME_CARDS] == true) HomeViewMode.COMPACT else HomeViewMode.WIDE),
             useSystemTimezone = prefs[Keys.USE_SYSTEM_TIMEZONE] ?: true,
             manualTimezoneId = prefs[Keys.MANUAL_TIMEZONE_ID] ?: "America/Havana",
-            use24HourFormat = prefs[Keys.USE_24_HOUR_FORMAT] ?: false,
+            use24HourFormat = prefs[Keys.USE_24_HOUR_FORMAT] ?: true,
             sunriseMinutes = prefs[Keys.SUNRISE_MINUTES] ?: (6 * 60 + 30),
             sunsetMinutes = prefs[Keys.SUNSET_MINUTES] ?: (18 * 60 + 30),
             autoSolarSyncEnabled = prefs[Keys.AUTO_SOLAR_SYNC_ENABLED] ?: true,
@@ -709,6 +709,9 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
                         }
                     }
                 }
+                if (currentMigration < 4) {
+                    prefs[Keys.USE_24_HOUR_FORMAT] = true
+                }
                 prefs[Keys.PREFS_MIGRATION_VERSION] = CURRENT_PREFS_MIGRATION_VERSION
             }
         }
@@ -1048,7 +1051,7 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
     }
 
     companion object {
-        const val CURRENT_PREFS_MIGRATION_VERSION = 3
+        const val CURRENT_PREFS_MIGRATION_VERSION = 4
         const val DEFAULT_SYNC_INTERVAL_HOURS = 6
         const val DEFAULT_BANNER_AUTO_DISMISS_SECONDS = 10
 

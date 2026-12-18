@@ -182,7 +182,8 @@ class CircuitsViewModel(
         }
 
         val normRelationCodes = snapshot.relations
-            .flatMap { listOf(it.sourceCircuitCode.trim().uppercase(), it.targetCircuitCode.trim().uppercase()) }
+            .map { it.sourceCircuitCode.trim().uppercase() }
+            .filter { it.isNotEmpty() }
             .toSet()
         val normExceptionCodes = snapshot.manualExceptions
             .map { it.circuitCode.trim().uppercase() }

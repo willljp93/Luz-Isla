@@ -655,7 +655,7 @@ private fun LuzIslaApp(
                                 interactionSource = collapseInteraction,
                                 shape = CircleShape,
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                    alpha = if (blurSupported) 0.95f else 0.99f
+                                    alpha = if (liteMode || !blurSupported) 1f else 0.985f
                                 ),
                                 tonalElevation = 3.dp,
                                 shadowElevation = if (liteMode) 0.dp else 4.dp,
@@ -789,10 +789,12 @@ internal fun ExpressiveFloatingBottomBar(
     onSelectTab: (Any) -> Unit
 ) {
     val liteMode = LocalLiteMode.current
-    val barColor = if (isDark) {
-        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = if (blurSupported) 0.94f else 0.99f)
+    val barColor = if (liteMode || !blurSupported) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    } else if (isDark) {
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.985f)
     } else {
-        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = if (blurSupported) 0.96f else 0.99f)
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.99f)
     }
     Surface(
         shape = RoundedCornerShape(28.dp),

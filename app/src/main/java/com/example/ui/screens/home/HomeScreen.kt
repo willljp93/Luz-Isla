@@ -112,6 +112,7 @@ import com.example.ui.components.DayNightAmbientScreenBrush
 import com.example.ui.components.DayNightChip
 import com.example.ui.components.ExpressiveMenuTokens
 import com.example.ui.components.IslaEmblemBadge
+import com.example.ui.components.LuzIslaTooltipBox
 import com.example.ui.components.ScreenLoadingCard
 import com.example.ui.components.StateNoticeCard
 import com.example.ui.components.StatusBadgePill
@@ -266,16 +267,18 @@ fun HomeScreen(
                                         softWrap = false
                                     )
                                     Box {
-                                        IconButton(
-                                            onClick = { shareMenuExpanded = true },
-                                            modifier = Modifier.testTag("home_share_menu_button")
-                                        ) {
-                                        Icon(
-                                            Icons.Filled.Share,
-                                            contentDescription = "Compartir resumen",
-                                            tint = Color.White
-                                        )
-                                    }
+                                        LuzIslaTooltipBox(tooltip = "Compartir resumen o imagen del estado actual") {
+                                            IconButton(
+                                                onClick = { shareMenuExpanded = true },
+                                                modifier = Modifier.testTag("home_share_menu_button")
+                                            ) {
+                                                Icon(
+                                                    Icons.Filled.Share,
+                                                    contentDescription = "Compartir resumen",
+                                                    tint = Color.White
+                                                )
+                                            }
+                                        }
                                     DropdownMenu(
                                         expanded = shareMenuExpanded,
                                         onDismissRequest = { shareMenuExpanded = false },
@@ -429,7 +432,7 @@ fun HomeScreen(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             DayNightChip(
                                 nowMillis = state.nowMillis,
@@ -439,7 +442,9 @@ fun HomeScreen(
                                 sunsetMinutes = state.sunsetMinutes,
                                 use24h = state.use24h,
                                 themeMode = state.themeMode,
-                                modifier = Modifier.weight(1f, fill = false)
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .padding(end = 8.dp)
                             )
 
                             val gmtOffset = ScheduleEngine.formatGmtOffset(
@@ -550,28 +555,35 @@ fun HomeScreen(
                                 HomeViewMode.COMPACT -> Icons.AutoMirrored.Filled.ViewList to "Vista actual: Lista compacta. Tocar para cambiar"
                                 HomeViewMode.GRID_SQUARE -> Icons.Filled.GridView to "Vista actual: Cuadrícula. Tocar para cambiar"
                             }
-                            Surface(
-                                onClick = viewModel::cycleViewMode,
-                                interactionSource = viewModeInteraction,
-                                shape = RoundedCornerShape(controlRadius),
-                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier
-                                    .size(controlHeight)
-                                    .expressivePressScale(viewModeInteraction, pressedScale = 0.94f)
-                                    .semantics { role = Role.Button }
-                                    .testTag("home_compact_toggle")
-                            ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier.fillMaxSize()
+                            val modeTooltip = when (state.viewMode) {
+                                HomeViewMode.WIDE -> "Cambiar vista (actual: tarjetas amplias)"
+                                HomeViewMode.COMPACT -> "Cambiar vista (actual: lista compacta)"
+                                HomeViewMode.GRID_SQUARE -> "Cambiar vista (actual: cuadrícula 2 columnas)"
+                            }
+                            LuzIslaTooltipBox(tooltip = modeTooltip) {
+                                Surface(
+                                    onClick = viewModel::cycleViewMode,
+                                    interactionSource = viewModeInteraction,
+                                    shape = RoundedCornerShape(controlRadius),
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    modifier = Modifier
+                                        .size(controlHeight)
+                                        .expressivePressScale(viewModeInteraction, pressedScale = 0.94f)
+                                        .semantics { role = Role.Button }
+                                        .testTag("home_compact_toggle")
                                 ) {
-                                    Icon(
-                                        imageVector = modeIcon,
-                                        contentDescription = modeDesc,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.fillMaxSize()
+                                    ) {
+                                        Icon(
+                                            imageVector = modeIcon,
+                                            contentDescription = modeDesc,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
                                 }
                             }
 
@@ -598,6 +610,8 @@ fun HomeScreen(
                                 favoritesTestTag = "home_filter_favorites",
                                 allContentDescription = "Todos (${state.totalActiveCount})",
                                 favoritesContentDescription = "Mis favoritos (${state.totalFavoritesCount})",
+                                allTooltip = "Todos los circuitos activos (${state.totalActiveCount})",
+                                favoritesTooltip = "Mis favoritos (${state.totalFavoritesCount})",
                                 segmentWidth = 38.dp,
                                 visualHeight = controlHeight,
                                 cornerRadius = controlRadius,
@@ -1713,7 +1727,7 @@ private fun SquareGridCircuitCard(
                 }
 
                 Box(
-                    contentAlignment = Alignment.CenterStart,
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
@@ -1788,18 +1802,24 @@ private fun SquareGridCircuitCard(
                 }
             }
 
-            IconButton(
-                onClick = onToggleFavorite,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .size(48.dp)
+            Box(
+                modifier = Modifier.align(Alignment.TopEnd)
             ) {
-                Icon(
-                    imageVector = if (circuit.isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                    contentDescription = if (circuit.isFavorite) "Quitar favorito" else "Agregar favorito",
-                    tint = if (circuit.isFavorite) statusColors.favorite else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
-                )
+                LuzIslaTooltipBox(
+                    tooltip = if (circuit.isFavorite) "Quitar ${circuit.code} de favoritos" else "Marcar ${circuit.code} como favorito"
+                ) {
+                    IconButton(
+                        onClick = onToggleFavorite,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (circuit.isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                            contentDescription = if (circuit.isFavorite) "Quitar ${circuit.code} de favoritos" else "Marcar ${circuit.code} como favorito",
+                            tint = if (circuit.isFavorite) statusColors.favorite else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
         }
     }

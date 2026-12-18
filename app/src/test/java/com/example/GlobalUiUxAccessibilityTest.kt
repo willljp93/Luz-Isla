@@ -215,6 +215,12 @@ class GlobalUiUxAccessibilityTest {
             composeRule.onNodeWithText("GMT", substring = true).assertIsDisplayed()
             if (viewModel.uiState.value.governingCycleLabel != null) {
                 composeRule.onNodeWithTag("home_hero_cycle_badge").assertIsDisplayed()
+                val tzBounds = composeRule.onNodeWithTag("home_hero_timezone_chip").fetchSemanticsNode().boundsInRoot
+                val cycleBounds = composeRule.onNodeWithTag("home_hero_cycle_badge").fetchSemanticsNode().boundsInRoot
+                assertTrue(
+                    "GMT-4 chip right (${tzBounds.right}) must align with cycle badge right (${cycleBounds.right}) at $w",
+                    kotlin.math.abs(tzBounds.right - cycleBounds.right) <= 2f * capturedDensity
+                )
             }
             composeRule.onNodeWithTag("home_lazy_column")
                 .performScrollToNode(hasTestTag("home_compact_toggle"))
@@ -280,6 +286,14 @@ class GlobalUiUxAccessibilityTest {
             .performScrollToNode(hasTestTag("circuit_grid_A888"))
         composeRule.onNodeWithTag("circuit_grid_A888").assertIsDisplayed()
         composeRule.onNodeWithTag("grid_card_status_A888", useUnmergedTree = true).assertIsDisplayed()
+        val gridCardBounds = composeRule.onNodeWithTag("circuit_grid_A888").fetchSemanticsNode().boundsInRoot
+        val gridStatusBounds = composeRule.onNodeWithTag("grid_card_status_A888", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val cardCenterX = (gridCardBounds.left + gridCardBounds.right) * 0.5f
+        val statusCenterX = (gridStatusBounds.left + gridStatusBounds.right) * 0.5f
+        assertTrue(
+            "grid_card_status_A888 must be centered horizontally ($statusCenterX vs $cardCenterX)",
+            kotlin.math.abs(statusCenterX - cardCenterX) <= 3f * capturedDensity
+        )
 
         composeRule.onNodeWithTag("home_lazy_column").performScrollToIndex(0)
         composeRule.onNodeWithTag("home_compact_toggle").performScrollTo().performClick()
@@ -710,10 +724,39 @@ class GlobalUiUxAccessibilityTest {
         composeRule.waitForIdle()
         assertEquals(com.example.ui.screens.circuits.CircuitSortMode.CODE, viewModel.uiState.value.sortMode)
 
-        // Verify compact CircuitEditorDialog keeps schedule type chips on 1 single line + delete confirmation dialog
+        // Verify sliding options tray on Edition card (exclusivity + 48dp touch targets) and open editor
+        val secondCode = viewModel.uiState.value.circuits.firstOrNull { it.code != "A210" }?.code
         composeRule.onNodeWithTag("circuits_lazy_column")
-            .performScrollToNode(hasContentDescription("Editar A210"))
-        composeRule.onNodeWithContentDescription("Editar A210").performClick()
+            .performScrollToNode(hasTestTag("circuits_card_options_A210"))
+        composeRule.onNodeWithTag("circuits_card_actions_row_A210").assertDoesNotExist()
+        composeRule.onNodeWithTag("circuits_card_options_A210").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("circuits_card_actions_row_A210").assertExists()
+        composeRule.onNodeWithTag("circuits_lazy_column")
+            .performScrollToNode(hasTestTag("circuits_action_edit_A210"))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("circuits_card_actions_row_A210").assertIsDisplayed()
+        val editActionBounds = composeRule.onNodeWithTag("circuits_action_edit_A210")
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "circuits_action_edit_A210 height (${editActionBounds.height}) must be >= 48dp",
+            editActionBounds.height >= (48f * capturedDensity) - 1f
+        )
+        if (secondCode != null) {
+            composeRule.onNodeWithTag("circuits_lazy_column")
+                .performScrollToNode(hasTestTag("circuits_card_options_$secondCode"))
+            composeRule.onNodeWithTag("circuits_card_options_$secondCode").performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("circuits_card_actions_row_$secondCode").assertIsDisplayed()
+            composeRule.onNodeWithTag("circuits_card_actions_row_A210").assertDoesNotExist()
+            composeRule.onNodeWithTag("circuits_lazy_column")
+                .performScrollToNode(hasTestTag("circuits_card_options_A210"))
+            composeRule.onNodeWithTag("circuits_card_options_A210").performClick()
+            composeRule.waitForIdle()
+        }
+        composeRule.onNodeWithTag("circuits_lazy_column")
+            .performScrollToNode(hasTestTag("circuits_action_edit_A210"))
+        composeRule.onNodeWithTag("circuits_action_edit_A210").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("circuit_editor_dialog").assertIsDisplayed()
         composeRule.onNodeWithText("Código oficial (ej. A210)*").assertIsDisplayed()

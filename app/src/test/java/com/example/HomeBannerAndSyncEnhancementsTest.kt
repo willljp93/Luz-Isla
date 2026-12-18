@@ -295,6 +295,25 @@ class HomeBannerAndSyncEnhancementsTest {
     }
 
     @Test
+    fun `preferences migration v4 upgrades existing 12h users to 24h once while preserving explicit switch back to 12h`() = runBlocking {
+        val migrationKey = intPreferencesKey("prefs_migration_version")
+        val use24Key = androidx.datastore.preferences.core.booleanPreferencesKey("use_24_hour_format")
+        dataStore.edit { prefs ->
+            prefs[migrationKey] = 3
+            prefs[use24Key] = false
+        }
+
+        prefsRepo.ensureMigrated()
+        assertEquals(true, prefsRepo.getSnapshot().use24HourFormat)
+        assertEquals(UserPreferencesRepository.CURRENT_PREFS_MIGRATION_VERSION, prefsRepo.getSnapshot().prefsMigrationVersion)
+
+        // Manual switch back to 12h after migration must remain respected
+        prefsRepo.setUse24HourFormat(false)
+        prefsRepo.ensureMigrated()
+        assertEquals(false, prefsRepo.getSnapshot().use24HourFormat)
+    }
+
+    @Test
     fun `banner priority queue orders Error over ConfigUpdated over SolarUpdated over AppUpdateAvailable`() {
         val prefs = UserPreferences(
             lastSyncFailureEpochMillis = 100L,

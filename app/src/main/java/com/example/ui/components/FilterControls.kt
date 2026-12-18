@@ -65,6 +65,8 @@ fun AllFavoritesSegmentedSwitch(
     modifier: Modifier = Modifier,
     allContentDescription: String = "Todos",
     favoritesContentDescription: String = "Mis favoritos",
+    allTooltip: String = "Mostrar todos los circuitos activos",
+    favoritesTooltip: String = "Mostrar solo mis circuitos favoritos",
     segmentWidth: Dp = 36.dp,
     allSegmentWidth: Dp = segmentWidth,
     favoritesSegmentWidth: Dp = segmentWidth,
@@ -148,60 +150,65 @@ fun AllFavoritesSegmentedSwitch(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.width(outerWidth)
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = allModifier
-                    .width(allSegmentWidth + 2.dp)
-                    .height(touchHeight)
-                    .clip(RoundedCornerShape(cornerRadius))
-                    .expressivePressScale(allInteraction, pressedScale = 0.93f)
-                    .clickable(
-                        interactionSource = allInteraction,
-                        indication = ripple(bounded = true),
-                        onClick = onSelectAll
+            LuzIslaTooltipBox(tooltip = allTooltip) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = allModifier
+                        .width(allSegmentWidth + 2.dp)
+                        .height(touchHeight)
+                        .clip(RoundedCornerShape(cornerRadius))
+                        .expressivePressScale(allInteraction, pressedScale = 0.93f)
+                        .clickable(
+                            interactionSource = allInteraction,
+                            indication = ripple(bounded = true),
+                            onClick = onSelectAll
+                        )
+                        .semantics {
+                            role = Role.Tab
+                            selected = allSelected
+                            contentDescription = allContentDescription
+                        }
+                        .testTag(allTestTag)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Public,
+                        contentDescription = null,
+                        tint = if (allSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.size(iconSize)
                     )
-                    .semantics {
-                        role = Role.Tab
-                        selected = allSelected
-                        contentDescription = allContentDescription
-                    }
-                    .testTag(allTestTag)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Public,
-                    contentDescription = allContentDescription,
-                    tint = if (allSelected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    modifier = Modifier.size(iconSize)
-                )
+                }
             }
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = favoritesModifier
-                    .width(favoritesSegmentWidth + 2.dp)
-                    .height(touchHeight)
-                    .clip(RoundedCornerShape(cornerRadius))
-                    .expressivePressScale(favInteraction, pressedScale = 0.93f)
-                    .clickable(
-                        interactionSource = favInteraction,
-                        indication = ripple(bounded = true),
-                        onClick = onSelectFavorites
+            LuzIslaTooltipBox(tooltip = favoritesTooltip) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = favoritesModifier
+                        .width(favoritesSegmentWidth + 2.dp)
+                        .height(touchHeight)
+                        .clip(RoundedCornerShape(cornerRadius))
+                        .expressivePressScale(favInteraction, pressedScale = 0.93f)
+                        .clickable(
+                            interactionSource = favInteraction,
+                            indication = ripple(bounded = true),
+                            onClick = onSelectFavorites
+                        )
+                        .semantics {
+                            role = Role.Tab
+                            selected = favoritesSelected
+                            contentDescription = favoritesContentDescription
+                        }
+                        .testTag(favoritesTestTag)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Star,
+                        contentDescription = null,
+                        tint = if (favoritesSelected) starYellow else starYellow.copy(alpha = 0.85f),
+                        modifier = Modifier.size(iconSize)
                     )
-                    .semantics {
-                        role = Role.Tab
-                        selected = favoritesSelected
-                    }
-                    .testTag(favoritesTestTag)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Star,
-                    contentDescription = favoritesContentDescription,
-                    tint = if (favoritesSelected) starYellow else starYellow.copy(alpha = 0.85f),
-                    modifier = Modifier.size(iconSize)
-                )
+                }
             }
         }
     }
@@ -220,7 +227,8 @@ fun UnifiedCompactPill(
     modifier: Modifier = Modifier,
     visualHeight: Dp = 32.dp,
     selectedAccentColor: Color? = null,
-    useBadgeIconCircle: Boolean = false
+    useBadgeIconCircle: Boolean = false,
+    tooltip: String? = null
 ) {
     val motionEnabled = LocalExpressiveMotionEnabled.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -243,6 +251,10 @@ fun UnifiedCompactPill(
         label = "compact_pill_border"
     )
 
+    LuzIslaTooltipBox(
+        tooltip = tooltip.orEmpty(),
+        enabled = !tooltip.isNullOrBlank()
+    ) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
@@ -317,5 +329,6 @@ fun UnifiedCompactPill(
                 )
             }
         }
+    }
     }
 }
