@@ -570,6 +570,87 @@ class WorkflowConfigurationTest(unittest.TestCase):
             self.assertEqual(rc2, 0)
             self.assertFalse(any(c[0] == "gh" and c[1:3] == ["pr", "create"] for c in calls2))
 
+    def test_prepare_changelog_sync_pr_empty_unreleased_uses_maintenance_fallback(self) -> None:
+        import generate_changelog_lite as gcl
+        import prepare_changelog_sync_pr as cl_prep
+
+        with tempfile.TemporaryDirectory() as tmp:
+            origin_cl = (
+                "# Changelog\n\n## [Unreleased]\n<!-- plantilla -->\n\n---\n\n"
+                "## [2026.12.19.1] - 2026-12-19\n\n### Agregado\n- Anterior.\n"
+            )
+            calls = []
+
+            def fake_runner(cmd, _extra_env):
+                calls.append(cmd)
+                joined = " ".join(cmd)
+                if "show origin/main:CHANGELOG.md" in joined:
+                    return subprocess.CompletedProcess(cmd, 0, origin_cl, "")
+                if "show origin/main:CHANGELOG_LITE.md" in joined:
+                    return subprocess.CompletedProcess(cmd, 0, "", "")
+                if "log " in joined:
+                    return subprocess.CompletedProcess(
+                        cmd,
+                        0,
+                        "abc1234 chore: bump version.properties after release [skip ci]\n"
+                        "def5678 docs: sync CHANGELOG and CHANGELOG_LITE after release\n",
+                        "",
+                    )
+                if "ls-remote" in joined:
+                    return subprocess.CompletedProcess(cmd, 0, "", "")
+                if cmd[0] == "gh" and cmd[1:3] == ["pr", "list"]:
+                    return subprocess.CompletedProcess(cmd, 0, "[]", "")
+                if cmd[0] == "gh" and cmd[1:3] == ["pr", "create"]:
+                    return subprocess.CompletedProcess(cmd, 0, "https://github.com/org/repo/pull/100", "")
+                if cmd[0] == "gh" and cmd[1:3] == ["pr", "merge"]:
+                    return subprocess.CompletedProcess(cmd, 0, "", "")
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+
+            rc = cl_prep.prepare_and_merge_changelog_sync_pr(
+                repo_root=tmp,
+                repo_slug="willljp93/Luz-Isla",
+                released_vname="2026.12.20.1",
+                released_vcode="26122001",
+                release_tag="v2026.12.20.1-b26122001",
+                release_date="2026-12-20",
+                prev_tag="v2026.12.19.1-b26121901",
+                runner=fake_runner,
+            )
+            self.assertEqual(rc, 0)
+            self.assertTrue(any(c[0] == "gh" and c[1:3] == ["pr", "create"] for c in calls))
+            with open(os.path.join(tmp, "CHANGELOG.md"), "r", encoding="utf-8") as f:
+                written_cl = f.read()
+            with open(os.path.join(tmp, "CHANGELOG_LITE.md"), "r", encoding="utf-8") as f:
+                written_lite = f.read()
+            self.assertIn("## [2026.12.20.1] - 2026-12-20 (`Build 26122001`)", written_cl)
+            self.assertIn(gcl.DEFAULT_MAINTENANCE_BULLET, written_cl)
+            self.assertIn("## [2026.12.20.1] - 2026-12-20", written_lite)
+            self.assertIn(gcl.DEFAULT_MAINTENANCE_BULLET, written_lite)
+
+            # Los errores reales (rama remota con archivos inesperados) siguen abortando
+            def unexpected_branch_runner(cmd, _extra_env):
+                joined = " ".join(cmd)
+                if "show origin/main:CHANGELOG.md" in joined:
+                    return subprocess.CompletedProcess(cmd, 0, origin_cl, "")
+                if "show origin/main:CHANGELOG_LITE.md" in joined:
+                    return subprocess.CompletedProcess(cmd, 0, "", "")
+                if "ls-remote" in joined:
+                    return subprocess.CompletedProcess(cmd, 0, "deadbeef\trefs/heads/automation/sync-changelog-after-2026.12.20.1\n", "")
+                if "diff --name-status" in joined:
+                    return subprocess.CompletedProcess(cmd, 0, "M\tREADME.md\n", "")
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+
+            rc_err = cl_prep.prepare_and_merge_changelog_sync_pr(
+                repo_root=tmp,
+                repo_slug="willljp93/Luz-Isla",
+                released_vname="2026.12.20.1",
+                released_vcode="26122001",
+                release_tag="v2026.12.20.1-b26122001",
+                release_date="2026-12-20",
+                runner=unexpected_branch_runner,
+            )
+            self.assertEqual(rc_err, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

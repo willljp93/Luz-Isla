@@ -181,6 +181,24 @@ object AppChangelogCatalog {
     @Suppress("UNUSED_PARAMETER")
     fun bundledLiteHistory(currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME): List<AppReleaseLiteSummary> = listOf(
         AppReleaseLiteSummary(
+            version = "v2026.12.19.2",
+            dateLabel = "19/12/2026",
+            sections = listOf(
+                AppReleaseLiteSection(
+                    title = "Cambiado",
+                    items = listOf(
+                        "Historial de novedades organizado por categorías con etiquetas de color y puntos breves."
+                    )
+                ),
+                AppReleaseLiteSection(
+                    title = "Corregido",
+                    items = listOf(
+                        "Sincronización automática del historial resumido al publicar nuevas versiones."
+                    )
+                )
+            )
+        ),
+        AppReleaseLiteSummary(
             version = "v2026.12.19.1",
             dateLabel = "19/12/2026",
             sections = listOf(

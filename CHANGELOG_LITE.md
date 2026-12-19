@@ -2,6 +2,14 @@
 
 <!-- Archivo generado automáticamente desde CHANGELOG.md. No editar manualmente. -->
 
+## [2026.12.19.2] - 2026-12-19
+
+### Cambiado
+- Historial de novedades organizado por categorías con etiquetas de color y puntos breves.
+
+### Corregido
+- Sincronización automática del historial resumido al publicar nuevas versiones.
+
 ## [2026.12.19.1] - 2026-12-19
 
 ### Agregado

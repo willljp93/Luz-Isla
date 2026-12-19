@@ -29,6 +29,16 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 
 ---
 
+## [2026.12.19.2] - 2026-12-19 (`Build 26121902`)
+
+### Cambiado
+- **Historial de novedades por secciones**: la sección *Historial de novedades* en *Acerca de Luz Isla* organiza cada versión en categorías claras (*Agregado*, *Cambiado*, *Corregido* y *Eliminado*) con etiquetas de color y puntos breves en lenguaje cotidiano, manteniendo compatibilidad con resúmenes anteriores de una sola línea.
+
+### Corregido
+- **Sincronización automática de novedades tras cada release**: corregido el flujo de publicación para mantener actualizado el historial resumido incluso cuando una versión no incluye puntos propios en `[Unreleased]`.
+
+---
+
 ## [2026.12.19.1] - 2026-12-19 (`Build 26121901`)
 
 ### Agregado

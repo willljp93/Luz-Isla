@@ -74,13 +74,31 @@ class GenerateChangelogLiteTest(unittest.TestCase):
             rc_check = gen.main(["--check", "--ignore-curated", "--changelog", changelog_path, "--output", lite_path])
             self.assertEqual(rc_check, 0)
 
-    def test_fails_when_no_valid_sections_exist(self) -> None:
-        bad = """# Changelog
+    def test_uses_maintenance_fallback_when_no_valid_sections_or_only_technical_bullets(self) -> None:
+        no_sections = """# Changelog
 ## [2026.12.20.1] - 2026-12-20
 Texto suelto sin categorías.
 """
+        entries = gen.parse_changelog_entries(no_sections, use_curated=False)
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0].sections[0].title, "Cambiado")
+        self.assertEqual(entries[0].sections[0].items, (gen.DEFAULT_MAINTENANCE_BULLET,))
+
+        only_empty_section = """# Changelog
+## [2026.12.20.1] - 2026-12-20
+
+### Agregado
+
+### Corregido
+- `scripts/generate_changelog_lite.py`
+"""
+        entries2 = gen.parse_changelog_entries(only_empty_section, use_curated=False)
+        self.assertEqual(entries2[0].sections[0].title, "Cambiado")
+        self.assertEqual(entries2[0].sections[0].items, (gen.DEFAULT_MAINTENANCE_BULLET,))
+
+        # Errores reales (como fecha inválida o duplicados) deben seguir fallando
         with self.assertRaises(ValueError):
-            gen.parse_changelog_entries(bad, use_curated=False)
+            gen.parse_changelog_entries("## [2026.12.20.1] - 2026-02-30\n### Cambiado\n- Ok.\n", use_curated=False)
 
     def test_validate_lite_structure_rejects_too_many_bullets_or_empty_section(self) -> None:
         too_many = """# Historial resumido — Luz Isla
@@ -172,6 +190,7 @@ Plantilla de ejemplo
         self.assertEqual(rc, 0)
         with open(lite_path, "r", encoding="utf-8") as f:
             text = f.read()
+        self.assertIn("## [2026.12.19.2] - 2026-12-19", text)
         self.assertIn("## [2026.12.19.1] - 2026-12-19", text)
         self.assertNotIn("Unreleased", text)
         self.assertNotIn("`", text)

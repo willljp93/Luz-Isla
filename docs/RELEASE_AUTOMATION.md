@@ -32,8 +32,8 @@ A continuación, el paso `Create Pull Request to Bump version.properties for Nex
 A continuación, en paralelo lógico y en un **PR separado**, el paso `Create Pull Request to Sync CHANGELOG and CHANGELOG_LITE` (`scripts/prepare_changelog_sync_pr.py`):
 
 1. Parte siempre de `origin/main`.
-2. Si `CHANGELOG.md` aún no tiene el encabezado `## [<versión_publicada>]`, promueve de forma idempotente `## [Unreleased]` usando la fecha del release (`YYYY-MM-DD`) y el `versionCode`, dejando `[Unreleased]` limpio con su comentario plantilla.
-3. Regenera `CHANGELOG_LITE.md` con `scripts/generate_changelog_lite.py` (formato por secciones breves `Agregado`, `Cambiado`, `Corregido`, `Eliminado`, máx. 4 puntos cortos por categoría).
+2. Si `CHANGELOG.md` aún no tiene el encabezado `## [<versión_publicada>]`, promueve de forma idempotente `## [Unreleased]` usando la fecha del release (`YYYY-MM-DD`) y el `versionCode`, dejando `[Unreleased]` limpio con su comentario plantilla. Si `[Unreleased]` está vacío o sus puntos no generan novedades útiles para el usuario, registra un resumen breve de mantenimiento (`Mejoras internas y correcciones menores de estabilidad.`) en lugar de abortar el flujo.
+3. Regenera `CHANGELOG_LITE.md` con `scripts/generate_changelog_lite.py` (formato por secciones breves `Agregado`, `Cambiado`, `Corregido`, `Eliminado`, máx. 4 puntos cortos por categoría; aplica el mismo respaldo breve si una versión carece de puntos válidos tras limpiar sintaxis técnica).
 4. Si ambos archivos ya están al día, sale sin crear rama ni PR; de lo contrario abre o reutiliza el PR `automation/sync-changelog-after-<versión_publicada>` (modificando exclusivamente `CHANGELOG.md` y/o `CHANGELOG_LITE.md`) y solicita `--auto --squash --delete-branch` sin `--admin`.
 5. En Android CI, `skip_reason == 'changelog_sync'` ejecuta la validación ligera `Validate Automated Changelog Sync` (`generate_changelog_lite.py --check` y `test_generate_changelog_lite.py`) sin instalar JDK ni Gradle.
 

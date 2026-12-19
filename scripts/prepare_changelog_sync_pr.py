@@ -80,12 +80,20 @@ def _build_fallback_body_from_git(run_git, prev_tag: str) -> str:
                 continue
             msg = row.split(" ", 1)[1].strip()
             low = msg.lower()
-            if "[skip ci]" in low or msg.startswith("chore: bump version.properties"):
+            if (
+                "[skip ci]" in low
+                or msg.startswith("chore: bump version.properties")
+                or msg.startswith("docs: sync CHANGELOG")
+            ):
                 continue
-            items.append(f"- {msg}")
+            simplified = gcl.simplify_bullet_text(msg)
+            if simplified:
+                bullet = f"- {simplified}"
+                if bullet not in items:
+                    items.append(bullet)
     if items:
         return "### Cambiado\n" + "\n".join(items[:8])
-    return "### Cambiado\n- Mejoras generales de estabilidad y funcionamiento."
+    return f"### Cambiado\n- {gcl.DEFAULT_MAINTENANCE_BULLET}"
 
 
 def prepare_and_merge_changelog_sync_pr(
