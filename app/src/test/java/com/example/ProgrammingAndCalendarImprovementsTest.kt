@@ -544,11 +544,15 @@ class ProgrammingAndCalendarImprovementsTest {
         composeRule.onNodeWithTag("circuits_primary_tab_programming").performClick()
         composeRule.waitForIdle()
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithTag("cycle_delete_button_cyc_gov").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("cycle_options_button_cyc_gov").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.waitForIdle()
 
-        // Governing cycle: no cascade checkbox
+        // Governing cycle: open gear options tray, no cascade checkbox on delete
+        composeRule.onNodeWithTag("circuits_lazy_column").performScrollToNode(hasTestTag("cycle_options_button_cyc_gov"))
+        composeRule.onNodeWithTag("cycle_delete_button_cyc_gov").assertDoesNotExist()
+        composeRule.onNodeWithTag("cycle_options_button_cyc_gov").performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("circuits_lazy_column").performScrollToNode(hasTestTag("cycle_delete_button_cyc_gov"))
         composeRule.onNodeWithTag("cycle_delete_button_cyc_gov").performClick()
         composeRule.waitForIdle()
@@ -557,10 +561,13 @@ class ProgrammingAndCalendarImprovementsTest {
         composeRule.onNodeWithTag("circuits_delete_cancel_button").performClick()
         composeRule.waitForIdle()
 
-        // Non-governing cycle: shows unchecked checkbox, shared group note, deletes exclusive when checked
+        // Non-governing cycle: open gear options tray, shows unchecked checkbox, shared group note, deletes exclusive when checked
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithTag("cycle_delete_button_cyc_old").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("cycle_options_button_cyc_old").fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.onNodeWithTag("circuits_lazy_column").performScrollToNode(hasTestTag("cycle_options_button_cyc_old"))
+        composeRule.onNodeWithTag("cycle_options_button_cyc_old").performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("circuits_lazy_column").performScrollToNode(hasTestTag("cycle_delete_button_cyc_old"))
         composeRule.onNodeWithTag("cycle_delete_button_cyc_old").performClick()
         composeRule.waitForIdle()
@@ -617,11 +624,15 @@ class ProgrammingAndCalendarImprovementsTest {
         composeRule.onNodeWithTag("circuits_primary_tab_programming").performClick()
         composeRule.waitForIdle()
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithTag("cycle_duplicate_button_cyc_orig").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("cycle_options_button_cyc_orig").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.waitForIdle()
 
         // Cancel leaves DB clean (zero orphans)
+        composeRule.onNodeWithTag("circuits_lazy_column").performScrollToNode(hasTestTag("cycle_options_button_cyc_orig"))
+        composeRule.onNodeWithTag("cycle_duplicate_button_cyc_orig").assertDoesNotExist()
+        composeRule.onNodeWithTag("cycle_options_button_cyc_orig").performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("circuits_lazy_column").performScrollToNode(hasTestTag("cycle_duplicate_button_cyc_orig"))
         composeRule.onNodeWithTag("cycle_duplicate_button_cyc_orig").performClick()
         composeRule.waitForIdle()
@@ -634,6 +645,10 @@ class ProgrammingAndCalendarImprovementsTest {
         }
 
         // Confirm creates inactive copy with cloned groups & preserves originals and circuit.groupId
+        composeRule.onNodeWithTag("circuits_lazy_column").performScrollToNode(hasTestTag("cycle_options_button_cyc_orig"))
+        composeRule.onNodeWithTag("cycle_options_button_cyc_orig").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("circuits_lazy_column").performScrollToNode(hasTestTag("cycle_duplicate_button_cyc_orig"))
         composeRule.onNodeWithTag("cycle_duplicate_button_cyc_orig").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Guardar").performClick()
@@ -730,10 +745,22 @@ class ProgrammingAndCalendarImprovementsTest {
         composeRule.onNodeWithTag("admin_tab_groups").performClick()
         composeRule.waitForIdle()
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithTag("group_duplicate_button_g1").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("group_options_button_g1").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.waitForIdle()
 
+        // Verify gear tray exclusivity between g0 and g1 and access duplicate + members inside tray
+        composeRule.onNodeWithTag("circuits_lazy_column").performScrollToNode(hasTestTag("group_options_button_g0"))
+        composeRule.onNodeWithTag("group_options_button_g0").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("group_actions_row_g0").assertExists()
+
+        composeRule.onNodeWithTag("circuits_lazy_column").performScrollToNode(hasTestTag("group_options_button_g1"))
+        composeRule.onNodeWithTag("group_duplicate_button_g1").assertDoesNotExist()
+        composeRule.onNodeWithTag("group_options_button_g1").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("group_actions_row_g0").assertDoesNotExist()
+        composeRule.onNodeWithTag("group_members_button_g1").assertExists()
         composeRule.onNodeWithTag("circuits_lazy_column").performScrollToNode(hasTestTag("group_duplicate_button_g1"))
         composeRule.onNodeWithTag("group_duplicate_button_g1").performClick()
         composeRule.waitForIdle()

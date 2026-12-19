@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
@@ -31,6 +32,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -92,6 +95,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -112,6 +116,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import java.util.UUID
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.domain.engine.ScheduleEngine
@@ -170,8 +175,37 @@ fun CircuitsScreen(
     }
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var expandedActionCardCode by remember { mutableStateOf<String?>(null) }
+    var expandedProgrammingCardKey by remember { mutableStateOf<String?>(null) }
+
+    val pagerState = rememberPagerState(
+        initialPage = state.primaryTab.ordinal,
+        pageCount = { CircuitsPrimaryTab.entries.size }
+    )
+    val coroutineScope = rememberCoroutineScope()
 
     val bottomOverlayPadding = LocalBottomOverlayPadding.current
+
+    LaunchedEffect(state.primaryTab) {
+        val targetPage = state.primaryTab.ordinal
+        if (pagerState.currentPage != targetPage) {
+            if (motionEnabled) {
+                pagerState.animateScrollToPage(targetPage)
+            } else {
+                pagerState.scrollToPage(targetPage)
+            }
+        }
+    }
+
+    LaunchedEffect(pagerState.settledPage) {
+        val targetTab = CircuitsPrimaryTab.entries[pagerState.settledPage]
+        if (state.primaryTab != targetTab) {
+            viewModel.selectPrimaryTab(targetTab)
+        }
+    }
+
+    LaunchedEffect(state.programmingSubTab) {
+        expandedProgrammingCardKey = null
+    }
 
     LaunchedEffect(state.statusMessage) {
         val msg = state.statusMessage
@@ -262,90 +296,118 @@ fun CircuitsScreen(
                 .padding(innerPadding),
             contentAlignment = Alignment.TopCenter
         ) {
-            LazyColumn(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .widthIn(max = 840.dp)
-                    .testTag("circuits_lazy_column"),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = 12.dp,
-                    bottom = 88.dp + bottomOverlayPadding
-                ),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                item(key = "admin_header") {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        AdaptiveScreenHeader(
-                            title = "Circuitos y Programación",
-                            subtitle = "Administra circuitos, ciclos rotativos, reglas fijas y excepciones."
-                        )
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 10.dp)
+                ) {
+                    AdaptiveScreenHeader(
+                        title = "Circuitos y Programación",
+                        subtitle = "Administra circuitos, ciclos rotativos, reglas fijas y excepciones."
+                    )
 
-                        Surface(
-                            shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        PrimaryTabRow(
+                            selectedTabIndex = pagerState.currentPage,
+                            containerColor = Color.Transparent,
+                            contentColor = MaterialTheme.colorScheme.primary,
+                            divider = {},
+                            indicator = {
+                                TabRowDefaults.PrimaryIndicator(
+                                    modifier = Modifier
+                                        .tabIndicatorOffset(pagerState.currentPage, matchContentSize = false)
+                                        .padding(horizontal = 12.dp),
+                                    width = Dp.Unspecified,
+                                    height = 3.dp,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    shape = RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)
+                                )
+                            },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            PrimaryTabRow(
-                                selectedTabIndex = state.primaryTab.ordinal,
-                                containerColor = Color.Transparent,
-                                contentColor = MaterialTheme.colorScheme.primary,
-                                divider = {},
-                                indicator = {
-                                    TabRowDefaults.PrimaryIndicator(
-                                        modifier = Modifier
-                                            .tabIndicatorOffset(state.primaryTab.ordinal, matchContentSize = false)
-                                            .padding(horizontal = 12.dp),
-                                        width = Dp.Unspecified,
-                                        height = 3.dp,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        shape = RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)
-                                    )
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                CircuitsPrimaryTab.entries.forEach { tab ->
-                                    val isSelected = state.primaryTab == tab
-                                    val tabIcon = when (tab) {
-                                        CircuitsPrimaryTab.CIRCUIT_EDITOR -> Icons.Filled.Tune
-                                        CircuitsPrimaryTab.PROGRAMMING -> Icons.Filled.CalendarMonth
-                                    }
-                                    Tab(
-                                        selected = isSelected,
-                                        onClick = { viewModel.selectPrimaryTab(tab) },
-                                        selectedContentColor = MaterialTheme.colorScheme.primary,
-                                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier
-                                            .defaultMinSize(minHeight = 48.dp)
-                                            .semantics { selected = isSelected }
-                                            .testTag("circuits_primary_tab_${tab.name.lowercase()}")
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = tabIcon,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Text(
-                                                text = tab.label,
-                                                style = MaterialTheme.typography.labelLarge,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                            )
+                            CircuitsPrimaryTab.entries.forEach { tab ->
+                                val isSelected = pagerState.currentPage == tab.ordinal
+                                val tabIcon = when (tab) {
+                                    CircuitsPrimaryTab.CIRCUIT_EDITOR -> Icons.Filled.Tune
+                                    CircuitsPrimaryTab.PROGRAMMING -> Icons.Filled.CalendarMonth
+                                }
+                                Tab(
+                                    selected = isSelected,
+                                    onClick = {
+                                        viewModel.selectPrimaryTab(tab)
+                                        coroutineScope.launch {
+                                            if (motionEnabled) {
+                                                pagerState.animateScrollToPage(tab.ordinal)
+                                            } else {
+                                                pagerState.scrollToPage(tab.ordinal)
+                                            }
                                         }
+                                    },
+                                    selectedContentColor = MaterialTheme.colorScheme.primary,
+                                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .semantics { selected = isSelected }
+                                        .testTag("circuits_primary_tab_${tab.name.lowercase()}")
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = tabIcon,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = tab.label,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                        )
                                     }
                                 }
                             }
                         }
+                    }
+                }
 
-                        if (state.primaryTab == CircuitsPrimaryTab.PROGRAMMING) {
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .testTag("circuits_primary_pager")
+                ) { pageIndex ->
+                    val pageTab = CircuitsPrimaryTab.entries[pageIndex]
+                    val isActivePage = state.primaryTab == pageTab
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(
+                                if (isActivePage) Modifier.testTag("circuits_lazy_column") else Modifier
+                            ),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 2.dp,
+                            bottom = 88.dp + bottomOverlayPadding
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (pageTab == CircuitsPrimaryTab.PROGRAMMING) {
+                            item(key = "programming_subtabs_header") {
                             val infoVisible = infoVisibilityOverrides[state.programmingSubTab]
                                 ?: state.showProgrammingInfoByDefault
                             Column(modifier = Modifier.fillMaxWidth()) {
@@ -458,20 +520,19 @@ fun CircuitsScreen(
                                     }
                                 }
                             }
+                            }
                         }
-                    }
-                }
 
-                if (state.isLoading) {
-                    item(key = "circuits_loading") {
-                        ScreenLoadingCard(
-                            title = "Cargando circuitos y reglas…",
-                            subtitle = "Preparando programación y relaciones locales.",
-                            modifier = Modifier.testTag("circuits_loading_card")
-                        )
-                    }
-                } else when (state.primaryTab) {
-                    CircuitsPrimaryTab.CIRCUIT_EDITOR -> {
+                        if (state.isLoading) {
+                            item(key = "circuits_loading_${pageTab.name}") {
+                                ScreenLoadingCard(
+                                    title = "Cargando circuitos y reglas…",
+                                    subtitle = "Preparando programación y relaciones locales.",
+                                    modifier = Modifier.testTag("circuits_loading_card")
+                                )
+                            }
+                        } else when (pageTab) {
+                            CircuitsPrimaryTab.CIRCUIT_EDITOR -> {
                         item(key = "circuit_filters") {
                             Surface(
                                 shape = MaterialTheme.shapes.medium,
@@ -824,6 +885,7 @@ fun CircuitsScreen(
                                         }
                                         val isCurrentlyGoverning = cycle.isActive && cycle.id == state.governingCycleIdNow
 
+                                        val cycleCardKey = "cycle:${cycle.id}"
                                         CycleAdminCard(
                                             cycle = cycle,
                                             statusBadgeText = statusBadgeText,
@@ -837,10 +899,25 @@ fun CircuitsScreen(
                                                     append("\nSin grupos asignados en este ciclo")
                                                 }
                                             },
+                                            isActionsExpanded = expandedProgrammingCardKey == cycleCardKey,
+                                            motionEnabled = motionEnabled,
+                                            onToggleActions = {
+                                                expandedProgrammingCardKey =
+                                                    if (expandedProgrammingCardKey == cycleCardKey) null else cycleCardKey
+                                            },
                                             onToggleActive = { viewModel.toggleCycleActive(cycle.id) },
-                                            onDuplicate = { editingCycle = CycleEditorTarget.Duplicate(cycle) },
-                                            onEdit = { editingCycle = CycleEditorTarget.Edit(cycle) },
-                                            onDelete = { pendingDeleteTarget = PendingDeleteTarget.CycleTarget(cycle) }
+                                            onDuplicate = {
+                                                expandedProgrammingCardKey = null
+                                                editingCycle = CycleEditorTarget.Duplicate(cycle)
+                                            },
+                                            onEdit = {
+                                                expandedProgrammingCardKey = null
+                                                editingCycle = CycleEditorTarget.Edit(cycle)
+                                            },
+                                            onDelete = {
+                                                expandedProgrammingCardKey = null
+                                                pendingDeleteTarget = PendingDeleteTarget.CycleTarget(cycle)
+                                            }
                                         )
                                     }
                                 }
@@ -888,119 +965,34 @@ fun CircuitsScreen(
                                         val memberCodes = state.groupMembersByGroupId[grp.id].orEmpty()
                                         val assigned = state.allCircuits.filter { it.code.trim().uppercase() in memberCodes }
                                         val parentCycles = state.cycles.filter { grp.id in it.orderedGroupIds }
-                                        Surface(
-                                            shape = MaterialTheme.shapes.large,
-                                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .testTag("group_card_${grp.id}")
-                                        ) {
-                                            Column(
-                                                modifier = Modifier.padding(14.dp),
-                                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Column(modifier = Modifier.weight(1f)) {
-                                                        Text(
-                                                            text = grp.name,
-                                                            style = MaterialTheme.typography.titleMedium,
-                                                            fontWeight = FontWeight.Bold
-                                                        )
-                                                        if (grp.description.isNotBlank()) {
-                                                            Text(
-                                                                text = grp.description,
-                                                                style = MaterialTheme.typography.bodySmall,
-                                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                            )
-                                                        }
-                                                    }
-                                                    IconButton(
-                                                        onClick = { editingGroup = GroupEditorTarget.Duplicate(grp) },
-                                                        modifier = Modifier
-                                                            .size(48.dp)
-                                                            .testTag("group_duplicate_button_${grp.id}")
-                                                    ) {
-                                                        Icon(Icons.Filled.ContentCopy, contentDescription = "Duplicar grupo ${grp.name}")
-                                                    }
-                                                    IconButton(
-                                                        onClick = { editingGroup = GroupEditorTarget.Edit(grp) },
-                                                        modifier = Modifier
-                                                            .size(48.dp)
-                                                            .testTag("group_edit_button_${grp.id}")
-                                                    ) {
-                                                        Icon(Icons.Filled.Edit, contentDescription = "Editar grupo ${grp.name}")
-                                                    }
-                                                    IconButton(
-                                                        onClick = { pendingDeleteTarget = PendingDeleteTarget.GroupTarget(grp) },
-                                                        modifier = Modifier
-                                                            .size(48.dp)
-                                                            .testTag("group_delete_button_${grp.id}")
-                                                    ) {
-                                                        Icon(
-                                                            Icons.Filled.Delete,
-                                                            contentDescription = "Eliminar grupo ${grp.name}",
-                                                            tint = MaterialTheme.colorScheme.error
-                                                        )
-                                                    }
-                                                }
-
-                                                if (parentCycles.isNotEmpty()) {
-                                                    val cycleLabel = parentCycles.joinToString { cyc ->
-                                                        if (cyc.isActive) cyc.name else "${cyc.name} (inactivo)"
-                                                    }
-                                                    Text(
-                                                        text = "En ciclo: $cycleLabel (fase +${grp.phaseOffsetMinutes / 60}h)",
-                                                        style = MaterialTheme.typography.labelMedium,
-                                                        color = MaterialTheme.colorScheme.primary
-                                                    )
-                                                }
-
-                                                if (assigned.isEmpty()) {
-                                                    Text(
-                                                        text = "Sin circuitos agrupados todavía",
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                } else {
-                                                    FlowRow(
-                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                                                    ) {
-                                                        assigned.forEach { c ->
-                                                            Surface(
-                                                                shape = MaterialTheme.shapes.small,
-                                                                color = MaterialTheme.colorScheme.secondaryContainer
-                                                            ) {
-                                                                Text(
-                                                                    text = c.displayTitle(),
-                                                                    style = MaterialTheme.typography.labelMedium,
-                                                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                                                )
-                                                            }
-                                                        }
-                                                    }
-                                                }
-
-                                                OutlinedButton(
-                                                    onClick = { pickingMembersForGroup = grp },
-                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .defaultMinSize(minHeight = 48.dp)
-                                                ) {
-                                                    Icon(Icons.Filled.GroupAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                                                    Spacer(modifier = Modifier.width(6.dp))
-                                                    Text(
-                                                        text = "Circuitos del grupo (${assigned.size})",
-                                                        maxLines = if (LocalDensity.current.fontScale >= 1.25f) 2 else 1,
-                                                        softWrap = LocalDensity.current.fontScale >= 1.25f,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
+                                        val groupCardKey = "group:${grp.id}"
+                                        GroupAdminCard(
+                                            group = grp,
+                                            assignedCircuits = assigned,
+                                            parentCycles = parentCycles,
+                                            isActionsExpanded = expandedProgrammingCardKey == groupCardKey,
+                                            motionEnabled = motionEnabled,
+                                            onToggleActions = {
+                                                expandedProgrammingCardKey =
+                                                    if (expandedProgrammingCardKey == groupCardKey) null else groupCardKey
+                                            },
+                                            onEditMembers = {
+                                                expandedProgrammingCardKey = null
+                                                pickingMembersForGroup = grp
+                                            },
+                                            onDuplicate = {
+                                                expandedProgrammingCardKey = null
+                                                editingGroup = GroupEditorTarget.Duplicate(grp)
+                                            },
+                                            onEdit = {
+                                                expandedProgrammingCardKey = null
+                                                editingGroup = GroupEditorTarget.Edit(grp)
+                                            },
+                                            onDelete = {
+                                                expandedProgrammingCardKey = null
+                                                pendingDeleteTarget = PendingDeleteTarget.GroupTarget(grp)
                                             }
-                                        }
+                                        )
                                     }
                                 }
                             }
@@ -1019,11 +1011,24 @@ fun CircuitsScreen(
                                     }
                                 } else {
                                     items(state.fixedRules, key = { it.id }) { rule ->
+                                        val fixedKey = "fixed:${rule.id}"
                                         FixedRuleCard(
                                             rule = rule,
                                             use24h = state.use24h,
-                                            onEdit = { editingFixed = false to rule },
-                                            onDelete = { pendingDeleteTarget = PendingDeleteTarget.FixedRuleTarget(rule) }
+                                            isActionsExpanded = expandedProgrammingCardKey == fixedKey,
+                                            motionEnabled = motionEnabled,
+                                            onToggleActions = {
+                                                expandedProgrammingCardKey =
+                                                    if (expandedProgrammingCardKey == fixedKey) null else fixedKey
+                                            },
+                                            onEdit = {
+                                                expandedProgrammingCardKey = null
+                                                editingFixed = false to rule
+                                            },
+                                            onDelete = {
+                                                expandedProgrammingCardKey = null
+                                                pendingDeleteTarget = PendingDeleteTarget.FixedRuleTarget(rule)
+                                            }
                                         )
                                     }
                                 }
@@ -1050,12 +1055,27 @@ fun CircuitsScreen(
                                         } else {
                                             ScheduleEngine.formatShortDate(d)
                                         }
+                                        val exKey = "ex:${ex.id}"
                                         AdminItemCard(
+                                            itemIdPrefix = "exception",
+                                            itemId = ex.id,
                                             title = "${ex.circuitCode} • $dateRangeLabel",
                                             subtitle = "${ScheduleEngine.formatMinuteOfDay(ex.startMinuteOfDay, state.use24h)}\u2060–\u2060${ScheduleEngine.formatMinuteOfDay(ex.endMinuteOfDay, state.use24h)} • ${if (ex.hasService) "Con servicio" else "Sin servicio"}",
                                             detail = ex.reason,
-                                            onEdit = { editingException = false to ex },
-                                            onDelete = { pendingDeleteTarget = PendingDeleteTarget.ExceptionTarget(ex) }
+                                            isActionsExpanded = expandedProgrammingCardKey == exKey,
+                                            motionEnabled = motionEnabled,
+                                            onToggleActions = {
+                                                expandedProgrammingCardKey =
+                                                    if (expandedProgrammingCardKey == exKey) null else exKey
+                                            },
+                                            onEdit = {
+                                                expandedProgrammingCardKey = null
+                                                editingException = false to ex
+                                            },
+                                            onDelete = {
+                                                expandedProgrammingCardKey = null
+                                                pendingDeleteTarget = PendingDeleteTarget.ExceptionTarget(ex)
+                                            }
                                         )
                                     }
                                 }
@@ -1084,21 +1104,38 @@ fun CircuitsScreen(
                                             com.example.domain.model.RelationType.DEPENDIENTE -> "Dependiente"
                                             com.example.domain.model.RelationType.PERSONALIZADA -> "Personalizada"
                                         }
+                                        val relKey = "rel:${rel.id}"
                                         AdminItemCard(
+                                            itemIdPrefix = "relation",
+                                            itemId = rel.id,
                                             title = "${rel.sourceCircuitCode} sigue a ${rel.targetCircuitCode}",
                                             subtitle = "$typeLabel • ${if (isSyncActive) "Activa (anula grupo/fijo)" else "Solo informativa"}",
                                             detail = rel.notes,
-                                            onEdit = { editingRelation = false to rel },
-                                            onDelete = { pendingDeleteTarget = PendingDeleteTarget.RelationTarget(rel) }
+                                            isActionsExpanded = expandedProgrammingCardKey == relKey,
+                                            motionEnabled = motionEnabled,
+                                            onToggleActions = {
+                                                expandedProgrammingCardKey =
+                                                    if (expandedProgrammingCardKey == relKey) null else relKey
+                                            },
+                                            onEdit = {
+                                                expandedProgrammingCardKey = null
+                                                editingRelation = false to rel
+                                            },
+                                            onDelete = {
+                                                expandedProgrammingCardKey = null
+                                                pendingDeleteTarget = PendingDeleteTarget.RelationTarget(rel)
+                                            }
                                         )
                                     }
                                 }
                             }
                         }
                     }
+                    }
                 }
             }
         }
+    }
     }
 
     editingCircuit?.let { (_, existing) ->
@@ -2134,9 +2171,255 @@ private fun ResponsiveCircuitAdminCard(
 }
 
 @Composable
+private fun AdminOptionsGearButton(
+    expanded: Boolean,
+    targetLabel: String,
+    motionEnabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    testTag: String? = null
+) {
+    val gearRotation by animateFloatAsState(
+        targetValue = if (expanded) 45f else 0f,
+        animationSpec = LuzIslaMotion.snappySpring(motionEnabled),
+        label = "gear_rotation_$targetLabel"
+    )
+    val tooltipText = if (expanded) "Ocultar acciones de $targetLabel" else "Mostrar acciones de $targetLabel"
+    LuzIslaTooltipBox(
+        tooltip = tooltipText,
+        modifier = modifier
+    ) {
+        IconButton(
+            onClick = onClick,
+            modifier = Modifier
+                .size(48.dp)
+                .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = if (expanded) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                },
+                modifier = Modifier.size(34.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Filled.Settings,
+                        contentDescription = if (expanded) "Ocultar opciones de $targetLabel" else "Mostrar opciones de $targetLabel",
+                        tint = if (expanded) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier
+                            .size(18.dp)
+                            .rotate(gearRotation)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdminActionsTray(
+    visible: Boolean,
+    motionEnabled: Boolean,
+    testTag: String? = null,
+    content: @Composable RowScope.() -> Unit
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(LuzIslaMotion.effectTween(motionEnabled, 160)) +
+            expandVertically(LuzIslaMotion.spatialSpring(motionEnabled)),
+        exit = fadeOut(LuzIslaMotion.effectTween(motionEnabled, 140)) +
+            shrinkVertically(LuzIslaMotion.snappySpring(motionEnabled))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.78f))
+        ) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 4.dp)
+                    .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
+                content = content
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GroupAdminCard(
+    group: ScheduleGroup,
+    assignedCircuits: List<Circuit>,
+    parentCycles: List<RotationCycle>,
+    isActionsExpanded: Boolean,
+    motionEnabled: Boolean,
+    onToggleActions: () -> Unit,
+    onEditMembers: () -> Unit,
+    onDuplicate: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(
+            width = if (isActionsExpanded) 1.5.dp else 1.dp,
+            color = if (isActionsExpanded) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+            }
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("group_card_${group.id}")
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = group.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (group.description.isNotBlank()) {
+                            Text(
+                                text = group.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    AdminOptionsGearButton(
+                        expanded = isActionsExpanded,
+                        targetLabel = group.name,
+                        motionEnabled = motionEnabled,
+                        onClick = onToggleActions,
+                        testTag = "group_options_button_${group.id}"
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.padding(end = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (parentCycles.isNotEmpty()) {
+                        val cycleLabel = parentCycles.joinToString { cyc ->
+                            if (cyc.isActive) cyc.name else "${cyc.name} (inactivo)"
+                        }
+                        Text(
+                            text = "En ciclo: $cycleLabel (fase +${group.phaseOffsetMinutes / 60}h)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
+                    if (assignedCircuits.isEmpty()) {
+                        Text(
+                            text = "Sin circuitos agrupados todavía",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            assignedCircuits.forEach { c ->
+                                Surface(
+                                    shape = MaterialTheme.shapes.small,
+                                    color = MaterialTheme.colorScheme.secondaryContainer
+                                ) {
+                                    Text(
+                                        text = c.displayTitle(),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            AdminActionsTray(
+                visible = isActionsExpanded,
+                motionEnabled = motionEnabled,
+                testTag = "group_actions_row_${group.id}"
+            ) {
+                AdminTrayActionButton(
+                    icon = Icons.Filled.GroupAdd,
+                    label = "Circuitos",
+                    contentDescription = "Circuitos del grupo ${group.name} (${assignedCircuits.size})",
+                    tooltip = "Gestionar circuitos del grupo (${assignedCircuits.size})",
+                    tint = MaterialTheme.colorScheme.primary,
+                    onClick = onEditMembers,
+                    modifier = Modifier.weight(1f),
+                    testTag = "group_members_button_${group.id}"
+                )
+                AdminTrayActionButton(
+                    icon = Icons.Filled.ContentCopy,
+                    label = "Duplicar",
+                    contentDescription = "Duplicar grupo ${group.name}",
+                    tooltip = "Duplicar grupo con sus circuitos",
+                    tint = MaterialTheme.colorScheme.primary,
+                    onClick = onDuplicate,
+                    modifier = Modifier.weight(1f),
+                    testTag = "group_duplicate_button_${group.id}"
+                )
+                AdminTrayActionButton(
+                    icon = Icons.Filled.Edit,
+                    label = "Editar",
+                    contentDescription = "Editar grupo ${group.name}",
+                    tooltip = "Editar nombre, descripción y fase del grupo",
+                    tint = MaterialTheme.colorScheme.primary,
+                    onClick = onEdit,
+                    modifier = Modifier.weight(1f),
+                    testTag = "group_edit_button_${group.id}"
+                )
+                AdminTrayActionButton(
+                    icon = Icons.Filled.Delete,
+                    label = "Eliminar",
+                    contentDescription = "Eliminar grupo ${group.name}",
+                    tooltip = "Eliminar grupo",
+                    tint = MaterialTheme.colorScheme.error,
+                    onClick = onDelete,
+                    modifier = Modifier.weight(1f),
+                    testTag = "group_delete_button_${group.id}"
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun FixedRuleCard(
     rule: FixedScheduleRule,
     use24h: Boolean,
+    isActionsExpanded: Boolean,
+    motionEnabled: Boolean,
+    onToggleActions: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -2144,59 +2427,100 @@ private fun FixedRuleCard(
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-        modifier = Modifier.fillMaxWidth()
+        border = BorderStroke(
+            width = if (isActionsExpanded) 1.5.dp else 1.dp,
+            color = if (isActionsExpanded) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+            }
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("fixed_card_${rule.id}")
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(14.dp)
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp)
             ) {
-                Text(
-                    text = "${rule.circuitCode} • ${ScheduleEngine.formatMinuteOfDay(rule.startMinuteOfDay, use24h)}\u2060–\u2060${ScheduleEngine.formatMinuteOfDay(rule.endMinuteOfDay, use24h)}",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = rule.label.ifBlank { "Horario fijo recurrente" },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    dayInitials.forEachIndexed { idx, letter ->
-                        val active = (rule.daysOfWeekMask and (1 shl idx)) != 0
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(26.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(
-                                    if (active) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.surfaceContainerHigh
+                    Text(
+                        text = "${rule.circuitCode} • ${ScheduleEngine.formatMinuteOfDay(rule.startMinuteOfDay, use24h)}\u2060–\u2060${ScheduleEngine.formatMinuteOfDay(rule.endMinuteOfDay, use24h)}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = rule.label.ifBlank { "Horario fijo recurrente" },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        dayInitials.forEachIndexed { idx, letter ->
+                            val active = (rule.daysOfWeekMask and (1 shl idx)) != 0
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(
+                                        if (active) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.surfaceContainerHigh
+                                    )
+                            ) {
+                                Text(
+                                    text = letter,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (active) MaterialTheme.colorScheme.onPrimary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
                                 )
-                        ) {
-                            Text(
-                                text = letter,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (active) MaterialTheme.colorScheme.onPrimary
-                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
-                            )
+                            }
                         }
                     }
                 }
+                AdminOptionsGearButton(
+                    expanded = isActionsExpanded,
+                    targetLabel = "regla de ${rule.circuitCode}",
+                    motionEnabled = motionEnabled,
+                    onClick = onToggleActions,
+                    testTag = "fixed_options_button_${rule.id}"
+                )
             }
-            IconButton(onClick = onEdit, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Filled.Edit, contentDescription = "Editar regla de ${rule.circuitCode}")
-            }
-            IconButton(onClick = onDelete, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Filled.Delete, contentDescription = "Eliminar regla de ${rule.circuitCode}", tint = MaterialTheme.colorScheme.error)
+
+            AdminActionsTray(
+                visible = isActionsExpanded,
+                motionEnabled = motionEnabled,
+                testTag = "fixed_actions_row_${rule.id}"
+            ) {
+                AdminTrayActionButton(
+                    icon = Icons.Filled.Edit,
+                    label = "Editar",
+                    contentDescription = "Editar regla de ${rule.circuitCode}",
+                    tooltip = "Editar horario fijo",
+                    tint = MaterialTheme.colorScheme.primary,
+                    onClick = onEdit,
+                    modifier = Modifier.weight(1f),
+                    testTag = "fixed_edit_button_${rule.id}"
+                )
+                AdminTrayActionButton(
+                    icon = Icons.Filled.Delete,
+                    label = "Eliminar",
+                    contentDescription = "Eliminar regla de ${rule.circuitCode}",
+                    tooltip = "Eliminar horario fijo",
+                    tint = MaterialTheme.colorScheme.error,
+                    onClick = onDelete,
+                    modifier = Modifier.weight(1f),
+                    testTag = "fixed_delete_button_${rule.id}"
+                )
             }
         }
     }
@@ -2209,6 +2533,9 @@ private fun CycleAdminCard(
     isCurrentlyGoverning: Boolean,
     subtitle: String,
     detail: String,
+    isActionsExpanded: Boolean,
+    motionEnabled: Boolean,
+    onToggleActions: () -> Unit,
     onToggleActive: () -> Unit,
     onDuplicate: () -> Unit,
     onEdit: () -> Unit,
@@ -2222,26 +2549,27 @@ private fun CycleAdminCard(
             MaterialTheme.colorScheme.surfaceContainer
         },
         border = BorderStroke(
-            width = if (isCurrentlyGoverning) 1.5.dp else 1.dp,
-            color = if (isCurrentlyGoverning) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+            width = if (isCurrentlyGoverning || isActionsExpanded) 1.5.dp else 1.dp,
+            color = when {
+                isCurrentlyGoverning -> MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                isActionsExpanded -> MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
             }
         ),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("cycle_card_${cycle.id}")
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp)
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     val largeFontScale = LocalDensity.current.fontScale >= 1.25f
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -2282,60 +2610,76 @@ private fun CycleAdminCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary
                     )
+                    if (detail.isNotBlank()) {
+                        Text(
+                            text = detail,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
-                Switch(
-                    checked = cycle.isActive,
-                    onCheckedChange = { onToggleActive() },
-                    modifier = Modifier
-                        .semantics {
-                            contentDescription = if (cycle.isActive) {
-                                "Desactivar ciclo ${cycle.name}"
-                            } else {
-                                "Activar ciclo ${cycle.name}"
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Switch(
+                        checked = cycle.isActive,
+                        onCheckedChange = { onToggleActive() },
+                        modifier = Modifier
+                            .semantics {
+                                contentDescription = if (cycle.isActive) {
+                                    "Desactivar ciclo ${cycle.name}"
+                                } else {
+                                    "Activar ciclo ${cycle.name}"
+                                }
                             }
-                        }
-                        .testTag("cycle_active_switch_${cycle.id}")
-                )
-            }
-            if (detail.isNotBlank()) {
-                Text(
-                    text = detail,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
-                IconButton(
-                    onClick = onDuplicate,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("cycle_duplicate_button_${cycle.id}")
-                ) {
-                    Icon(Icons.Filled.ContentCopy, contentDescription = "Duplicar ${cycle.name}")
-                }
-                IconButton(
-                    onClick = onEdit,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("cycle_edit_button_${cycle.id}")
-                ) {
-                    Icon(Icons.Filled.Edit, contentDescription = "Editar ${cycle.name}")
-                }
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("cycle_delete_button_${cycle.id}")
-                ) {
-                    Icon(
-                        Icons.Filled.Delete,
-                        contentDescription = "Eliminar ${cycle.name}",
-                        tint = MaterialTheme.colorScheme.error
+                            .testTag("cycle_active_switch_${cycle.id}")
+                    )
+                    AdminOptionsGearButton(
+                        expanded = isActionsExpanded,
+                        targetLabel = cycle.name,
+                        motionEnabled = motionEnabled,
+                        onClick = onToggleActions,
+                        testTag = "cycle_options_button_${cycle.id}"
                     )
                 }
+            }
+
+            AdminActionsTray(
+                visible = isActionsExpanded,
+                motionEnabled = motionEnabled,
+                testTag = "cycle_actions_row_${cycle.id}"
+            ) {
+                AdminTrayActionButton(
+                    icon = Icons.Filled.ContentCopy,
+                    label = "Duplicar",
+                    contentDescription = "Duplicar ${cycle.name}",
+                    tooltip = "Duplicar ciclo con copia de sus grupos",
+                    tint = MaterialTheme.colorScheme.primary,
+                    onClick = onDuplicate,
+                    modifier = Modifier.weight(1f),
+                    testTag = "cycle_duplicate_button_${cycle.id}"
+                )
+                AdminTrayActionButton(
+                    icon = Icons.Filled.Edit,
+                    label = "Editar",
+                    contentDescription = "Editar ${cycle.name}",
+                    tooltip = "Editar ciclo rotativo",
+                    tint = MaterialTheme.colorScheme.primary,
+                    onClick = onEdit,
+                    modifier = Modifier.weight(1f),
+                    testTag = "cycle_edit_button_${cycle.id}"
+                )
+                AdminTrayActionButton(
+                    icon = Icons.Filled.Delete,
+                    label = "Eliminar",
+                    contentDescription = "Eliminar ${cycle.name}",
+                    tooltip = "Eliminar ciclo rotativo",
+                    tint = MaterialTheme.colorScheme.error,
+                    onClick = onDelete,
+                    modifier = Modifier.weight(1f),
+                    testTag = "cycle_delete_button_${cycle.id}"
+                )
             }
         }
     }
@@ -2343,34 +2687,83 @@ private fun CycleAdminCard(
 
 @Composable
 private fun AdminItemCard(
+    itemIdPrefix: String,
+    itemId: String,
     title: String,
     subtitle: String,
     detail: String,
+    isActionsExpanded: Boolean,
+    motionEnabled: Boolean,
+    onToggleActions: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-        modifier = Modifier.fillMaxWidth()
+        border = BorderStroke(
+            width = if (isActionsExpanded) 1.5.dp else 1.dp,
+            color = if (isActionsExpanded) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+            }
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("${itemIdPrefix}_card_${itemId}")
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(14.dp)
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(text = title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                if (detail.isNotBlank()) {
-                    Text(text = detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(text = title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    if (detail.isNotBlank()) {
+                        Text(text = detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
+                AdminOptionsGearButton(
+                    expanded = isActionsExpanded,
+                    targetLabel = title,
+                    motionEnabled = motionEnabled,
+                    onClick = onToggleActions,
+                    testTag = "${itemIdPrefix}_options_button_${itemId}"
+                )
             }
-            IconButton(onClick = onEdit, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Filled.Edit, contentDescription = "Editar $title")
-            }
-            IconButton(onClick = onDelete, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Filled.Delete, contentDescription = "Eliminar $title", tint = MaterialTheme.colorScheme.error)
+
+            AdminActionsTray(
+                visible = isActionsExpanded,
+                motionEnabled = motionEnabled,
+                testTag = "${itemIdPrefix}_actions_row_${itemId}"
+            ) {
+                AdminTrayActionButton(
+                    icon = Icons.Filled.Edit,
+                    label = "Editar",
+                    contentDescription = "Editar $title",
+                    tooltip = "Editar elemento",
+                    tint = MaterialTheme.colorScheme.primary,
+                    onClick = onEdit,
+                    modifier = Modifier.weight(1f),
+                    testTag = "${itemIdPrefix}_edit_button_${itemId}"
+                )
+                AdminTrayActionButton(
+                    icon = Icons.Filled.Delete,
+                    label = "Eliminar",
+                    contentDescription = "Eliminar $title",
+                    tooltip = "Eliminar elemento",
+                    tint = MaterialTheme.colorScheme.error,
+                    onClick = onDelete,
+                    modifier = Modifier.weight(1f),
+                    testTag = "${itemIdPrefix}_delete_button_${itemId}"
+                )
             }
         }
     }

@@ -9,7 +9,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -18,10 +18,12 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,10 +36,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
@@ -82,7 +86,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -796,6 +803,31 @@ internal fun ExpressiveFloatingBottomBar(
     } else {
         MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.99f)
     }
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val selectedIndex = remember(tabs, isSelected) {
+        tabs.indexOfFirst { isSelected(it) }.coerceAtLeast(0)
+    }
+    val pillPosition = remember { Animatable(selectedIndex.toFloat()) }
+    var isDraggingBar by remember { mutableStateOf(false) }
+
+    LaunchedEffect(selectedIndex, isDraggingBar, motionEnabled) {
+        if (!isDraggingBar) {
+            val target = selectedIndex.toFloat()
+            if (motionEnabled) {
+                pillPosition.animateTo(
+                    targetValue = target,
+                    animationSpec = LuzIslaMotion.bouncySpring(true)
+                )
+            } else {
+                pillPosition.snapTo(target)
+            }
+        }
+    }
+
+    val swipeThresholdPx = with(density) { 48.dp.toPx() }
+    val lastIndex = (tabs.size - 1).coerceAtLeast(0)
+
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = barColor,
@@ -810,141 +842,202 @@ internal fun ExpressiveFloatingBottomBar(
             .widthIn(max = 520.dp)
             .testTag("main_bottom_bar")
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceEvenly,
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 6.dp, vertical = 6.dp)
-        ) {
-            tabs.forEach { tab ->
-                val selected = isSelected(tab)
-                val showUpdateDot = tab.route == SettingsRoute && hasAppUpdateAvailable
-                val interactionSource = remember { MutableInteractionSource() }
-                val indicatorBgTarget = if (selected) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    Color.Transparent
-                }
-                val iconTintTarget = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-                val labelColorTarget = if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-                val indicatorBg = if (motionEnabled) {
-                    animateColorAsState(
-                        targetValue = indicatorBgTarget,
-                        animationSpec = LuzIslaMotion.effectTween(true, 200),
-                        label = "nav_pill_bg_${tab.testTag}"
-                    ).value
-                } else {
-                    indicatorBgTarget
-                }
-                val iconTint = if (motionEnabled) {
-                    animateColorAsState(
-                        targetValue = iconTintTarget,
-                        animationSpec = LuzIslaMotion.effectTween(true, 180),
-                        label = "nav_icon_tint_${tab.testTag}"
-                    ).value
-                } else {
-                    iconTintTarget
-                }
-                val labelColor = if (motionEnabled) {
-                    animateColorAsState(
-                        targetValue = labelColorTarget,
-                        animationSpec = LuzIslaMotion.effectTween(true, 180),
-                        label = "nav_label_color_${tab.testTag}"
-                    ).value
-                } else {
-                    labelColorTarget
-                }
-                val iconScale = if (motionEnabled) {
-                    animateFloatAsState(
-                        targetValue = if (selected) 1.08f else 1f,
-                        animationSpec = LuzIslaMotion.bouncySpring(true),
-                        label = "nav_icon_scale_${tab.testTag}"
-                    ).value
-                } else {
-                    1f
-                }
-
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = 56.dp)
-                        .clip(RoundedCornerShape(22.dp))
-                        .expressivePressScale(interactionSource, pressedScale = 0.94f)
-                        .clickable(
-                            interactionSource = interactionSource,
-                            indication = ripple(bounded = true),
-                            onClick = { onSelectTab(tab.route) }
-                        )
-                        .semantics {
-                            this.selected = selected
-                            this.role = Role.Tab
-                        }
-                        .padding(vertical = 4.dp)
-                        .testTag(tab.testTag)
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .height(30.dp)
-                            .widthIn(min = 52.dp)
-                            .clip(RoundedCornerShape(15.dp))
-                            .background(indicatorBg)
-                            .padding(horizontal = 14.dp)
-                    ) {
-                        BadgedBox(
-                            badge = {
-                                if (showUpdateDot) {
-                                    Badge()
+                .pointerInput(tabs, selectedIndex, swipeThresholdPx, motionEnabled) {
+                    if (tabs.size <= 1) return@pointerInput
+                    val tabWidthPx = (size.width.toFloat() / tabs.size).coerceAtLeast(1f)
+                    var totalDragPx = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = {
+                            totalDragPx = 0f
+                            isDraggingBar = true
+                        },
+                        onDragCancel = {
+                            totalDragPx = 0f
+                            isDraggingBar = false
+                            scope.launch {
+                                if (motionEnabled) {
+                                    pillPosition.animateTo(
+                                        targetValue = selectedIndex.toFloat(),
+                                        animationSpec = LuzIslaMotion.bouncySpring(true)
+                                    )
+                                } else {
+                                    pillPosition.snapTo(selectedIndex.toFloat())
                                 }
                             }
-                        ) {
-                            Icon(
-                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                contentDescription = tab.label,
-                                tint = iconTint,
-                                modifier = Modifier
-                                    .size(21.dp)
-                                    .graphicsLayer {
-                                        scaleX = iconScale
-                                        scaleY = iconScale
+                        },
+                        onDragEnd = {
+                            val deltaPx = totalDragPx
+                            totalDragPx = 0f
+                            val targetIdx = when {
+                                abs(deltaPx) < swipeThresholdPx -> selectedIndex
+                                abs(deltaPx) >= tabWidthPx * 1.4f ->
+                                    (selectedIndex + (deltaPx / tabWidthPx).roundToInt())
+                                        .coerceIn(0, lastIndex)
+                                deltaPx > 0f -> (selectedIndex + 1).coerceAtMost(lastIndex)
+                                else -> (selectedIndex - 1).coerceAtLeast(0)
+                            }
+                            isDraggingBar = false
+                            if (targetIdx != selectedIndex) {
+                                onSelectTab(tabs[targetIdx].route)
+                            } else {
+                                scope.launch {
+                                    if (motionEnabled) {
+                                        pillPosition.animateTo(
+                                            targetValue = selectedIndex.toFloat(),
+                                            animationSpec = LuzIslaMotion.bouncySpring(true)
+                                        )
+                                    } else {
+                                        pillPosition.snapTo(selectedIndex.toFloat())
                                     }
+                                }
+                            }
+                        },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            totalDragPx += dragAmount
+                            val rawPos = selectedIndex.toFloat() + (totalDragPx / tabWidthPx)
+                            val dampedPos = when {
+                                rawPos < 0f -> -((abs(rawPos) * 0.22f).coerceAtMost(0.24f))
+                                rawPos > lastIndex.toFloat() ->
+                                    lastIndex.toFloat() + (((rawPos - lastIndex.toFloat()) * 0.22f).coerceAtMost(0.24f))
+                                else -> rawPos
+                            }
+                            scope.launch {
+                                pillPosition.snapTo(dampedPos)
+                            }
+                        }
+                    )
+                }
+        ) {
+            val tabCount = tabs.size.coerceAtLeast(1)
+            val tabWidthDp = maxWidth / tabCount
+            val pillWidthDp = 56.dp.coerceAtMost((tabWidthDp - 8.dp).coerceAtLeast(44.dp))
+            val tabWidthPx = with(density) { tabWidthDp.toPx() }
+            val pillWidthPx = with(density) { pillWidthDp.toPx() }
+            val pillOffsetYPx = with(density) { 4.dp.roundToPx() }
+
+            // Shared sliding indicator pill strictly positioned inside the bottom bar
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .offset {
+                        val centerShift = (tabWidthPx - pillWidthPx) / 2f
+                        IntOffset(
+                            x = (pillPosition.value * tabWidthPx + centerShift).roundToInt(),
+                            y = pillOffsetYPx
+                        )
+                    }
+                    .width(pillWidthDp)
+                    .height(30.dp)
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer)
+            )
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                tabs.forEachIndexed { index, tab ->
+                    val selected = isSelected(tab)
+                    val showUpdateDot = tab.route == SettingsRoute && hasAppUpdateAvailable
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val proximity = (1f - abs(pillPosition.value - index.toFloat())).coerceIn(0f, 1f)
+                    val iconTint = lerp(
+                        MaterialTheme.colorScheme.onSurfaceVariant,
+                        MaterialTheme.colorScheme.onPrimaryContainer,
+                        proximity
+                    )
+                    val labelColor = lerp(
+                        MaterialTheme.colorScheme.onSurfaceVariant,
+                        MaterialTheme.colorScheme.primary,
+                        proximity
+                    )
+                    val iconScale = if (motionEnabled) {
+                        animateFloatAsState(
+                            targetValue = if (selected || proximity > 0.55f) 1.08f else 1f,
+                            animationSpec = LuzIslaMotion.bouncySpring(true),
+                            label = "nav_icon_scale_${tab.testTag}"
+                        ).value
+                    } else {
+                        1f
+                    }
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 56.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .expressivePressScale(interactionSource, pressedScale = 0.94f)
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = ripple(bounded = true),
+                                onClick = { onSelectTab(tab.route) }
+                            )
+                            .semantics {
+                                this.selected = selected
+                                this.role = Role.Tab
+                            }
+                            .padding(vertical = 4.dp)
+                            .testTag(tab.testTag)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .height(30.dp)
+                                .widthIn(min = 52.dp)
+                                .padding(horizontal = 14.dp)
+                        ) {
+                            BadgedBox(
+                                badge = {
+                                    if (showUpdateDot) {
+                                        Badge()
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = if (selected || proximity > 0.55f) tab.selectedIcon else tab.unselectedIcon,
+                                    contentDescription = tab.label,
+                                    tint = iconTint,
+                                    modifier = Modifier
+                                        .size(21.dp)
+                                        .graphicsLayer {
+                                            scaleX = iconScale
+                                            scaleY = iconScale
+                                        }
+                                )
+                            }
+                        }
+                        val fontScale = density.fontScale
+                        val largeFontScale = fontScale >= 1.25f
+                        val adaptedLabelStyle = if (fontScale >= 1.4f) {
+                            MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 9.5.sp,
+                                lineHeight = 11.5.sp
+                            )
+                        } else {
+                            MaterialTheme.typography.labelSmall.copy(
+                                lineHeight = 12.5.sp
                             )
                         }
-                    }
-                    val fontScale = LocalDensity.current.fontScale
-                    val largeFontScale = fontScale >= 1.25f
-                    val adaptedLabelStyle = if (fontScale >= 1.4f) {
-                        MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 9.5.sp,
-                            lineHeight = 11.5.sp
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = tab.label,
+                            style = adaptedLabelStyle,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = labelColor,
+                            textAlign = TextAlign.Center,
+                            maxLines = if (largeFontScale) 2 else 1,
+                            softWrap = largeFontScale,
+                            overflow = TextOverflow.Ellipsis
                         )
-                    } else {
-                        MaterialTheme.typography.labelSmall.copy(
-                            lineHeight = 12.5.sp
-                        )
                     }
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = tab.label,
-                        style = adaptedLabelStyle,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        color = labelColor,
-                        textAlign = TextAlign.Center,
-                        maxLines = if (largeFontScale) 2 else 1,
-                        softWrap = largeFontScale,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
             }
         }
