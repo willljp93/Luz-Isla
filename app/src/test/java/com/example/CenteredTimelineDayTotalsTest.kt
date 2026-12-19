@@ -34,6 +34,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -195,6 +196,7 @@ class CenteredTimelineDayTotalsTest {
         val otherDaysMask = 0b1111111 and todayBit.inv()
 
         runBlocking<Unit> {
+            prefsRepo.setTimezonePreference(useSystem = false, manualTimezoneId = zone.id)
             prefsRepo.setCenterTimelineOnNow(true)
             prefsRepo.setEnableElectricAnimations(false)
             repository.upsertCircuit(
@@ -234,7 +236,9 @@ class CenteredTimelineDayTotalsTest {
         )[CalendarViewModel::class.java]
         viewModel.selectDate(today)
         val loadedState = runBlocking {
-            viewModel.uiState.first { !it.isLoading && it.circuitTimelines.isNotEmpty() && it.selectedDate == today && it.centerTimelineOnNow }
+            withTimeout(10_000) {
+                viewModel.uiState.first { !it.isLoading && it.circuitTimelines.isNotEmpty() && it.selectedDate == today && it.centerTimelineOnNow }
+            }
         }
         assertTrue(loadedState.centerTimelineOnNow)
         assertNotNull(loadedState.windowStartMillis)
@@ -286,6 +290,7 @@ class CenteredTimelineDayTotalsTest {
         val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
 
         runBlocking<Unit> {
+            prefsRepo.setTimezonePreference(useSystem = false, manualTimezoneId = zone.id)
             prefsRepo.setCenterTimelineOnNow(true)
             prefsRepo.setEnableElectricAnimations(false)
             repository.upsertCircuit(
@@ -315,7 +320,9 @@ class CenteredTimelineDayTotalsTest {
             CalendarViewModel.Factory(repository, prefsRepo)
         )[CalendarViewModel::class.java]
         runBlocking {
-            viewModel.uiState.first { !it.isLoading && it.circuitTimelines.isNotEmpty() }
+            withTimeout(10_000) {
+                viewModel.uiState.first { !it.isLoading && it.circuitTimelines.isNotEmpty() }
+            }
         }
 
         composeRule.setContent {

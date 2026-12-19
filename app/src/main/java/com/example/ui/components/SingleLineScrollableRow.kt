@@ -68,7 +68,7 @@ fun SingleLineScrollableRow(
 ) {
     val scrollState = rememberScrollState()
     val itemCoords = remember { mutableMapOf<Any, LayoutCoordinates>() }
-    var rowCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val rowCoordsHolder = remember { object { var coords: LayoutCoordinates? = null } }
 
     val motionEnabled = LocalExpressiveMotionEnabled.current
 
@@ -108,11 +108,11 @@ fun SingleLineScrollableRow(
             ) {
                 return@LaunchedEffect
             }
-            var rCoords = rowCoords
+            var rCoords = rowCoordsHolder.coords
             var iCoords = itemCoords[selectedKey]
             if (rCoords == null || !rCoords.isAttached || iCoords == null || !iCoords.isAttached) {
                 withFrameNanos { }
-                rCoords = rowCoords
+                rCoords = rowCoordsHolder.coords
                 iCoords = itemCoords[selectedKey]
             }
             if (rCoords != null && rCoords.isAttached && iCoords != null && iCoords.isAttached) {
@@ -138,7 +138,7 @@ fun SingleLineScrollableRow(
                     .widthIn(min = viewportWidthDp)
                     .onGloballyPositioned { coords ->
                         if (coords.isAttached) {
-                            rowCoords = coords
+                            rowCoordsHolder.coords = coords
                         }
                     },
                 horizontalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterHorizontally),
