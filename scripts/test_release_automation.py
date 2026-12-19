@@ -463,16 +463,112 @@ class WorkflowConfigurationTest(unittest.TestCase):
             "permission-contents: write",
             "permission-pull-requests: write",
             "python3 scripts/prepare_version_bump_pr.py",
+            "Create Pull Request to Sync CHANGELOG and CHANGELOG_LITE",
+            "python3 scripts/prepare_changelog_sync_pr.py",
         ):
             self.assertIn(required_step, self.rel_yml)
 
-        # Prohibido usar --admin o bypass en release.yml y prepare_version_bump_pr.py
+        self.assertIn("Validate Automated Changelog Sync", self.ci_yml)
+        self.assertIn("steps.changes.outputs.skip_reason == 'changelog_sync'", self.ci_yml)
+
+        # Prohibido usar --admin o bypass en release.yml, prepare_version_bump_pr.py y prepare_changelog_sync_pr.py
         self.assertNotIn("--admin", self.rel_yml)
-        with open(os.path.join(REPO_ROOT, "scripts/prepare_version_bump_pr.py"), "r", encoding="utf-8") as f:
-            non_comment_lines = [
-                ln for ln in f.read().splitlines() if not ln.lstrip().startswith("#")
-            ]
-        self.assertFalse(any("--admin" in ln for ln in non_comment_lines))
+        for rel_script in ("scripts/prepare_version_bump_pr.py", "scripts/prepare_changelog_sync_pr.py"):
+            with open(os.path.join(REPO_ROOT, rel_script), "r", encoding="utf-8") as f:
+                non_comment_lines = [
+                    ln for ln in f.read().splitlines() if not ln.lstrip().startswith("#")
+                ]
+            self.assertFalse(any("--admin" in ln for ln in non_comment_lines), f"--admin forbidden in {rel_script}")
+
+    def test_changelog_sync_classification_and_safety(self) -> None:
+        # Solo CHANGELOG.md y CHANGELOG_LITE.md en rama dedicada -> skip_reason=changelog_sync
+        skip, reason = vbp.classify_pr_changes(
+            event_name="pull_request",
+            base_ref="main",
+            head_ref="automation/sync-changelog-after-2026.12.19.1",
+            diff_entries=[("M", "CHANGELOG.md"), ("M", "CHANGELOG_LITE.md")],
+        )
+        self.assertTrue(skip)
+        self.assertEqual(reason, "changelog_sync")
+
+        # Si incluye cualquier archivo extra -> full_ci obligatorio
+        skip_extra, reason_extra = vbp.classify_pr_changes(
+            event_name="pull_request",
+            base_ref="main",
+            head_ref="automation/sync-changelog-after-2026.12.19.1",
+            diff_entries=[("M", "CHANGELOG.md"), ("M", "version.properties")],
+        )
+        self.assertFalse(skip_extra)
+        self.assertEqual(reason_extra, "full_ci")
+
+    def test_prepare_changelog_sync_pr_promotes_and_skips_when_already_synced(self) -> None:
+        import prepare_changelog_sync_pr as cl_prep
+
+        with tempfile.TemporaryDirectory() as tmp:
+            origin_cl = (
+                "# Changelog\n\n## [Unreleased]\n\n### Agregado\n- Novedad clara.\n\n---\n\n"
+                "## [2026.12.13.1] - 2026-12-13\n\n### Agregado\n- Anterior.\n"
+            )
+            calls = []
+
+            def fake_runner(cmd, _extra_env):
+                calls.append(cmd)
+                joined = " ".join(cmd)
+                if "show origin/main:CHANGELOG.md" in joined:
+                    return subprocess.CompletedProcess(cmd, 0, origin_cl, "")
+                if "show origin/main:CHANGELOG_LITE.md" in joined:
+                    return subprocess.CompletedProcess(cmd, 0, "", "")
+                if "ls-remote" in joined:
+                    return subprocess.CompletedProcess(cmd, 0, "", "")
+                if cmd[0] == "gh" and cmd[1:3] == ["pr", "list"]:
+                    return subprocess.CompletedProcess(cmd, 0, "[]", "")
+                if cmd[0] == "gh" and cmd[1:3] == ["pr", "create"]:
+                    return subprocess.CompletedProcess(cmd, 0, "https://github.com/org/repo/pull/99", "")
+                if cmd[0] == "gh" and cmd[1:3] == ["pr", "merge"]:
+                    return subprocess.CompletedProcess(cmd, 0, "", "")
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+
+            rc = cl_prep.prepare_and_merge_changelog_sync_pr(
+                repo_root=tmp,
+                repo_slug="willljp93/Luz-Isla",
+                released_vname="2026.12.19.1",
+                released_vcode="26121901",
+                release_tag="v2026.12.19.1-b26121901",
+                release_date="2026-12-19",
+                runner=fake_runner,
+            )
+            self.assertEqual(rc, 0)
+            self.assertTrue(any(c[0] == "gh" and c[1:3] == ["pr", "create"] for c in calls))
+            with open(os.path.join(tmp, "CHANGELOG.md"), "r", encoding="utf-8") as f:
+                written_cl = f.read()
+            with open(os.path.join(tmp, "CHANGELOG_LITE.md"), "r", encoding="utf-8") as f:
+                written_lite = f.read()
+            self.assertIn("## [2026.12.19.1] - 2026-12-19 (`Build 26121901`)", written_cl)
+            self.assertIn("## [2026.12.19.1] - 2026-12-19", written_lite)
+
+            # Si origin/main ya está sincronizado, no debe abrir PR ni hacer push
+            calls2 = []
+
+            def synced_runner(cmd, _extra_env):
+                calls2.append(cmd)
+                joined = " ".join(cmd)
+                if "show origin/main:CHANGELOG.md" in joined:
+                    return subprocess.CompletedProcess(cmd, 0, written_cl, "")
+                if "show origin/main:CHANGELOG_LITE.md" in joined:
+                    return subprocess.CompletedProcess(cmd, 0, written_lite, "")
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+
+            rc2 = cl_prep.prepare_and_merge_changelog_sync_pr(
+                repo_root=tmp,
+                repo_slug="willljp93/Luz-Isla",
+                released_vname="2026.12.19.1",
+                released_vcode="26121901",
+                release_tag="v2026.12.19.1-b26121901",
+                release_date="2026-12-19",
+                runner=synced_runner,
+            )
+            self.assertEqual(rc2, 0)
+            self.assertFalse(any(c[0] == "gh" and c[1:3] == ["pr", "create"] for c in calls2))
 
 
 if __name__ == "__main__":

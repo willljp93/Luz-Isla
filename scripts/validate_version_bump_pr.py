@@ -20,6 +20,8 @@ REQUIRED_KEYS = (
     "APP_VERSION_BUILD",
 )
 BRANCH_PREFIX = "automation/bump-version-after-"
+CHANGELOG_BRANCH_PREFIX = "automation/sync-changelog-after-"
+ALLOWED_CHANGELOG_FILES = ("CHANGELOG.md", "CHANGELOG_LITE.md")
 MIN_YEAR = 2024
 MAX_YEAR = 2099
 MIN_BUILD = 1
@@ -204,6 +206,14 @@ def classify_pr_changes(
         and entries[0][1] == "version.properties"
     ):
         return True, "version_bump"
+
+    if (
+        base_ref == "main"
+        and head_ref.startswith(CHANGELOG_BRANCH_PREFIX)
+        and entries
+        and all(st in ("M", "A") and p in ALLOWED_CHANGELOG_FILES for st, p in entries)
+    ):
+        return True, "changelog_sync"
 
     return False, "full_ci"
 

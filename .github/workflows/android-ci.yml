@@ -47,6 +47,12 @@ jobs:
             --base-sha "${{ github.event.pull_request.base.sha }}" \
             --head-sha "${{ github.event.pull_request.head.sha }}"
 
+      - name: Validate Automated Changelog Sync
+        if: github.event_name == 'pull_request' && steps.changes.outputs.skip_reason == 'changelog_sync'
+        run: |
+          python3 scripts/generate_changelog_lite.py --check
+          python3 scripts/test_generate_changelog_lite.py
+
       - name: Check CHANGELOG_LITE synchronization
         if: steps.changes.outputs.skip_build != 'true'
         run: python3 scripts/generate_changelog_lite.py --check

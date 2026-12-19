@@ -29,6 +29,14 @@ A continuación, el paso `Create Pull Request to Bump version.properties for Nex
 3. Reutiliza el PR abierto si ya existe para esa rama, o abre uno nuevo hacia `main`.
 4. Programa auto-merge respetando las reglas de protección (`gh pr merge <url> --auto --squash --delete-branch`), **sin usar `--admin`, sin empujar directo a `main` y sin omitir rulesets**.
 
+A continuación, en paralelo lógico y en un **PR separado**, el paso `Create Pull Request to Sync CHANGELOG and CHANGELOG_LITE` (`scripts/prepare_changelog_sync_pr.py`):
+
+1. Parte siempre de `origin/main`.
+2. Si `CHANGELOG.md` aún no tiene el encabezado `## [<versión_publicada>]`, promueve de forma idempotente `## [Unreleased]` usando la fecha del release (`YYYY-MM-DD`) y el `versionCode`, dejando `[Unreleased]` limpio con su comentario plantilla.
+3. Regenera `CHANGELOG_LITE.md` con `scripts/generate_changelog_lite.py` (formato por secciones breves `Agregado`, `Cambiado`, `Corregido`, `Eliminado`, máx. 4 puntos cortos por categoría).
+4. Si ambos archivos ya están al día, sale sin crear rama ni PR; de lo contrario abre o reutiliza el PR `automation/sync-changelog-after-<versión_publicada>` (modificando exclusivamente `CHANGELOG.md` y/o `CHANGELOG_LITE.md`) y solicita `--auto --squash --delete-branch` sin `--admin`.
+5. En Android CI, `skip_reason == 'changelog_sync'` ejecuta la validación ligera `Validate Automated Changelog Sync` (`generate_changelog_lite.py --check` y `test_generate_changelog_lite.py`) sin instalar JDK ni Gradle.
+
 ---
 
 ## 2. Validación ligera en Android CI (`.github/workflows/android-ci.yml`)
@@ -103,7 +111,7 @@ Si esos secretos no están configurados todavía, el paso post-release utiliza a
 ## 5. Checklist previo al Release Oficial
 
 1. **Configuración base embebida (`syncBundledConfig`)**: en cada compilación de CI y Release, Gradle copia automáticamente `ConfCircuitos/luz_isla_config.json` hacia `assets/luz_isla_config.json` (verificando su integridad). Confirma antes de lanzar que `ConfCircuitos/luz_isla_config.json` refleja la configuración deseada para instalaciones limpias.
-2. **Validación de `CHANGELOG_LITE.md`**: mantén sincronizado `CHANGELOG_LITE.md` con las secciones publicadas de `CHANGELOG.md` mediante `python3 scripts/generate_changelog_lite.py --check`. Los cambios pendientes permanecen en `## [Unreleased]` hasta el momento de publicar.
-3. **Al lanzar el release** *(no antes)*: promueve `## [Unreleased]` al encabezado `## [YYYY.MM.DD.N] - YYYY-MM-DD` correspondiente en `CHANGELOG.md`, regenera `CHANGELOG_LITE.md` con `python3 scripts/generate_changelog_lite.py`, verifica que los tests y `lintRelease` pasen, y ejecuta manualmente el workflow **Release Oficial** (que gestiona la versión y abre el PR posterior de `version.properties`).
+2. **Validación de `CHANGELOG_LITE.md`**: mantén sincronizado `CHANGELOG_LITE.md` con las secciones publicadas de `CHANGELOG.md` mediante `python3 scripts/generate_changelog_lite.py --check`. El nuevo formato usa hasta 4 puntos breves en lenguaje cotidiano por categoría (`Agregado`, `Cambiado`, `Corregido`, `Eliminado`).
+3. **Al lanzar el release**: si `## [Unreleased]` aún no se promovió manualmente antes de ejecutar **Release Oficial**, el paso post-release (`prepare_changelog_sync_pr.py`) se encarga de promover la versión en `CHANGELOG.md`, regenerar `CHANGELOG_LITE.md` y abrir su PR separado (sin interferir con el PR de `version.properties`). Si ya estaba versionado y sincronizado en `main`, ese paso no crea PR duplicado.
 4. **Optimización Release (R8)**: recuerda que `buildTypes.release` aplica `isMinifyEnabled = true` y `isShrinkResources = true` con `app/proguard-rules.pro`; conviene probar el APK firmado (incluido widgets, sincronización HTTPS, respaldo/importación y alertas en segundo plano) antes de anunciar la publicación.
 

@@ -2,62 +2,264 @@
 
 <!-- Archivo generado automáticamente desde CHANGELOG.md. No editar manualmente. -->
 
+## [2026.12.19.1] - 2026-12-19
+
+### Agregado
+- Configuración base incluida en la app para usarla sin conexión desde el inicio.
+- Deslizamiento lateral en la barra inferior y entre Edición y Programación.
+- Ayudas rápidas en verde suave al mantener pulsados botones y filtros.
+- Resumen claro de cambios y aviso único de estado en Inicio.
+
+### Cambiado
+- Tarjetas de Edición y Programación con tuerquita y bandeja desplegable de acciones.
+- Filtro Personalizados y avisos inferiores en verde suave acordes al tema.
+- Formato de 24 horas por defecto en la app y en los widgets.
+- Widgets más legibles, sin textos recortados y con botón de actualizar arriba.
+
+### Corregido
+- Mejoras de estabilidad en tareas en segundo plano y al actualizar la pantalla.
+- Correcciones de accesibilidad y textos en controles de filtro.
+- Mayor fluidez en pruebas y animaciones de desplazamiento.
+
+### Eliminado
+- Archivos, recursos e importaciones sin uso para aligerar la aplicación.
+
 ## [2026.12.13.1] - 2026-12-13
-Filtro Solo vigentes, fecha mínima del calendario, duplicación y borrado de ciclos, y mejoras del motor.
+
+### Agregado
+- Interruptor Solo vigentes en Ciclos y Grupos para ocultar elementos antiguos.
+- Límite automático en el calendario para no retroceder antes del primer ciclo.
+- Opción para borrar grupos exclusivos al eliminar un ciclo no vigente.
+- Botones para duplicar ciclos y grupos sin modificar los originales.
+
+### Cambiado
+- Ciclos ordenados mostrando primero el vigente y guías de uso actualizadas.
+
+### Corregido
+- Cálculos más precisos en cambios que cruzan la medianoche y en relaciones.
 
 ## [2026.12.08.1] - 2026-12-08
-Actualización a Room 2.8.5 y Serialization 1.13.0, limpieza integral del proyecto y corrección del flujo Release.
+
+### Agregado
+- Validación automática más rápida cuando solo cambia el número de versión.
+
+### Cambiado
+- Actualización de librerías internas y documentación lista para publicar.
+
+### Corregido
+- Arreglado el flujo automático de publicación de nuevas versiones.
+
+### Eliminado
+- Limpieza de componentes, archivos y recursos que ya no se usaban.
 
 ## [2026.12.07.2] - 2026-12-07
-Grupos filtrados por ciclo vigente en Rotativos, indicador de ciclo en fecha y barra de vistas más limpia.
+
+### Agregado
+- Indicador del ciclo vigente en la barra de fechas del calendario.
+
+### Cambiado
+- Controles del calendario más limpios y claros en la vista de rotativos.
+
+### Corregido
+- Rotativos muestra solo los grupos del ciclo activo en la fecha elegida.
 
 ## [2026.12.07.1] - 2026-12-07
-Semanas reales configurables en Calendario, Modo Lite de rendimiento y canal oficial en Apklis.
+
+### Agregado
+- Semanas naturales configurables en el calendario (automático, domingo o lunes).
+- Modo Lite en Apariencia para ahorrar batería y mejorar fluidez.
+- Acceso directo al canal oficial de descarga en Apklis.
+
+### Cambiado
+- Ajustes reorganizados y etiquetas de estado en una sola línea legible.
+
+### Corregido
+- Sincronización exacta del botón Hoy y la rueda de días en calendario.
+- Horarios diarios completos aunque esté activa la vista centrada.
 
 ## [2026.12.06.2] - 2026-12-06
-Separación visual de la línea de tiempo, estabilidad offline en CI de Robolectric y auditoría integral de textos UX.
+
+### Agregado
+- Revisión completa de textos para que sean más claros y cotidianos.
+
+### Cambiado
+- Los totales del día siempre calculan las 24 horas completas.
+
+### Corregido
+- Mayor estabilidad al ejecutar las comprobaciones automáticas.
 
 ## [2026.12.06.1] - 2026-12-06
-Rediseño integral a Material 3 Expressive, grupos rotativos por ciclo y sincronización por URL mejorada.
+
+### Agregado
+- Rediseño completo con estilo Material 3 Expressive y animaciones suaves.
+- Diálogos, menús y avisos con diseño unificado y botones más cómodos.
+- Un circuito puede pertenecer a grupos de ciclos diferentes.
+- Revisión previa al sincronizar para conservar o reemplazar nombres propios.
+
+### Cambiado
+- Fuente oficial simplificada como Dirección predeterminada en Ajustes.
+- Mejor adaptación visual en pantallas pequeñas y grandes.
+
+### Corregido
+- Evitados solapamientos y recortes en ventanas con textos largos.
 
 ## [2026.12.03.2] - 2026-12-03
-Corrección de carga de widgets, ajuste automático de texto y tamaño y nuevo widget de Todos los favoritos.
+
+### Agregado
+- Nuevo widget compacto para ver todos tus circuitos favoritos juntos.
+
+### Cambiado
+- Widgets más adaptables con saltos de línea para evitar recortes.
+
+### Corregido
+- Solución al error de carga de los widgets tras actualizar la app.
 
 ## [2026.12.03.1] - 2026-12-03
-Buscador unificado, orden por código oficial, historial Lite, totales 24 h exactos y CI optimizado.
+
+### Agregado
+- Orden predeterminado por código oficial en la lista de circuitos.
+- Historial resumido de novedades dentro de Acerca de Luz Isla.
+
+### Cambiado
+- Buscador y filtros más uniformes en Inicio y Circuitos.
+- Tarjeta de novedades más limpia con etiqueta de origen visible.
+
+### Corregido
+- Totales diarios exactos de 24 horas al centrar la vista en la hora actual.
+
+### Eliminado
+- Retirado el antiguo archivo auxiliar de historial.
 
 ## [2026.12.01.4] - 2026-12-01
-Alineación del identificador Android para publicar la aplicación en Google Play.
+
+### Cambiado
+- Ajuste del identificador oficial de la app para su publicación.
 
 ## [2026.12.01.3] - 2026-12-01
-Canales oficiales de Telegram y WhatsApp y mejoras en la publicación y verificación de firmas.
+
+### Agregado
+- Accesos directos a los canales oficiales de Telegram y WhatsApp.
+
+### Corregido
+- Publicación de versiones más estable y mejor verificación de firmas.
 
 ## [2026.12.01.2] - 2026-12-01
-Incorporación de los canales oficiales en Telegram y WhatsApp y refuerzo de validación APK.
+
+### Agregado
+- Enlaces activos a los canales oficiales de Telegram y WhatsApp.
+
+### Corregido
+- Reforzada la verificación automática del instalador antes de publicar.
 
 ## [2026.12.01.1] - 2026-12-01
-Fuentes externas independientes, paso horario configurable, orden en Circuitos y avisos discretos.
+
+### Agregado
+- Control independiente para horarios, ciclo solar y actualizaciones.
+- Opción para mostrar etiquetas de hora cada 2, 3 o 4 horas.
+- Selector para ordenar los circuitos por nombre, modalidad u orden manual.
+- Interruptor para activar o silenciar avisos de nuevas versiones.
+
+### Cambiado
+- Avisos más discretos en Inicio y punto indicador en Actualizaciones.
+- Etiquetas más compactas en Rotativos y Fijos dentro del calendario.
+
+### Corregido
+- Corregido el desfase de 1 minuto en el resumen diario centrado.
+- Cambio seguro del ícono dinámico cuando la app pasa a segundo plano.
+
+### Eliminado
+- Retirado el interruptor global antiguo de comprobación.
 
 ## [2026.11.27.16] - 2026-11-30
-Flujos separados de compilación y lanzamiento e historial dinámico con caché sin conexión.
+
+### Agregado
+- Separación entre pruebas automáticas y publicación oficial de versiones.
+- Historial de novedades actualizado desde Internet con copia sin conexión.
+
+### Cambiado
+- Acerca de Luz Isla muestra origen, última consulta y botón de recarga.
 
 ## [2026.11.27.12] - 2026-11-29
-Avisos de actualización, descarga directa del instalador, resumen diario de horas y rueda 3D.
+
+### Agregado
+- Aviso y notificación cuando hay una versión más reciente disponible.
+- Descarga directa del instalador compatible desde la app.
+- Resumen diario con el total de horas con y sin servicio.
+- Sección de créditos e historial de novedades en Ajustes.
+
+### Cambiado
+- Fecha completa sin recortes en la cabecera de Inicio.
+- Rueda de días adaptada automáticamente a tema claro y oscuro.
+
+### Corregido
+- Corregidos recortes y saltos de línea en formularios y detalles del día.
 
 ## [2026.11.26.1] - 2026-11-26
-Menús desplegables Material 3, ajustes en cuadrícula 2×2 y conteos regresivos más legibles.
+
+### Agregado
+- Menús desplegables claros para antelación de avisos y sincronización.
+- Mejoras automáticas en la publicación de instaladores oficiales.
+
+### Cambiado
+- Pestañas de Ajustes organizadas en cuadrícula 2×2 más cómoda.
+- Mejor contraste nocturno y contadores más fáciles de leer.
+
+### Corregido
+- Eliminada la franja vacía al ocultar la barra inferior plegable.
 
 ## [2026.11.25.2] - 2026-11-25
-Nueva ruta comunitaria de horarios, marcas cada hora en la barra de 24 h y conteos Quedan/Faltan.
+
+### Agregado
+- Carpeta comunitaria de horarios y guía completa de uso.
+- Marcas cada hora en la barra de 24 horas con cambio de día visible.
+
+### Cambiado
+- Contadores claros con Quedan cuando hay luz y Faltan cuando no hay.
+- Nombres de instaladores más simples y claros al descargar.
+
+### Corregido
+- Retirada la opción duplicada de centrar la línea de tiempo.
+
+### Eliminado
+- Ocultado temporalmente el enlace de tienda aún no disponible.
 
 ## [2026.11.25.1] - 2026-11-25
-Sincronización entre calendario y rueda 3D, barra fija en Circuitos y detalle en relaciones.
+
+### Agregado
+- Sincronización entre el selector de fecha y la rueda de días.
+- Barra de fechas fija en Circuitos y ayuda clara para cada relación.
+- Íconos sencillos en todos los filtros de la app.
+
+### Cambiado
+- Botón renombrado a Detalles y filtro simplificado a Todos.
+
+### Corregido
+- Eliminada la franja negra superior en Circuitos y Ajustes.
 
 ## [2026.11.24.1] - 2026-11-24
-Ciclo solar real de Nueva Gerona, excepciones por rango de fechas, filtros y modo ±12 h.
+
+### Agregado
+- Cielo día/noche sincronizado con los horarios solares de Nueva Gerona.
+- Excepciones manuales por rango de fechas (Desde / Hasta).
+- Opción para centrar la vista de 24 horas en el momento actual.
+- Nuevos filtros con íconos en Calendario y chip Fijos en Circuitos.
+
+### Cambiado
+- Ocultación automática de filtros vacíos en Inicio.
+
+### Corregido
+- Las relaciones sincronizadas tienen prioridad sobre grupos y horarios fijos.
 
 ## [2026.11.23.1] - 2026-11-23
-Versionado diario unificado y detección de nuevas versiones disponibles en GitHub.
+
+### Agregado
+- Sistema de versiones diarias y detección de actualizaciones disponibles.
+- Comprobación automática al abrir la app de horarios, ciclo solar y versión.
 
 ## [1.0.0] - Lanzamiento inicial
-Catálogo inicial de circuitos, grupos rotativos, horarios fijos, excepciones, alertas y widgets.
+
+### Agregado
+- Catálogo inicial de circuitos de la Isla de la Juventud y cálculo sin conexión.
+- Pantallas de Inicio, Calendario, Circuitos, Ajustes y guía inicial.
+- Exportación e importación de horarios con respaldo previo automático.
+- Alertas locales anticipadas, widgets e ícono dinámico para Mi vivienda.

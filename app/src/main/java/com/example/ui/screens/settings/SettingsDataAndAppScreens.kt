@@ -2181,13 +2181,92 @@ fun LazyListScope.aboutDetailItems(
                                     )
                                 }
                             }
-                            Text(
-                                text = release.summary,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = if (entryLargeFont) 4 else 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            if (release.sections.isNotEmpty()) {
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    release.sections.forEach { section ->
+                                        val (pillBg, pillFg, symbol) = when (section.title.lowercase()) {
+                                            "agregado" -> Triple(
+                                                statusColors.serviceContainer,
+                                                statusColors.onServiceContainer,
+                                                "+"
+                                            )
+                                            "cambiado" -> Triple(
+                                                MaterialTheme.colorScheme.secondaryContainer,
+                                                MaterialTheme.colorScheme.onSecondaryContainer,
+                                                "↻"
+                                            )
+                                            "corregido" -> Triple(
+                                                MaterialTheme.colorScheme.tertiaryContainer,
+                                                MaterialTheme.colorScheme.onTertiaryContainer,
+                                                "✓"
+                                            )
+                                            "eliminado" -> Triple(
+                                                statusColors.outageContainer,
+                                                statusColors.onOutageContainer,
+                                                "−"
+                                            )
+                                            else -> Triple(
+                                                MaterialTheme.colorScheme.surfaceContainerHighest,
+                                                MaterialTheme.colorScheme.onSurfaceVariant,
+                                                "•"
+                                            )
+                                        }
+                                        Column(
+                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(6.dp),
+                                                color = pillBg
+                                            ) {
+                                                Text(
+                                                    text = "$symbol ${section.title}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = pillFg,
+                                                    maxLines = if (entryLargeFont) 2 else 1,
+                                                    softWrap = entryLargeFont,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                            section.items.forEach { bulletText ->
+                                                Row(
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    verticalAlignment = Alignment.Top,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(start = 4.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "•",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = pillFg
+                                                    )
+                                                    Text(
+                                                        text = bulletText,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        softWrap = true,
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                Text(
+                                    text = release.summary,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = if (entryLargeFont) 4 else 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
 

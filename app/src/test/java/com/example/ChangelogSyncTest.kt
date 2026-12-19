@@ -60,7 +60,7 @@ class ChangelogSyncTest {
     }
 
     @Test
-    fun `parseChangelogLiteMarkdown parses Lite format, ignores unreleased and stray markers, and formats dates`() {
+    fun `parseChangelogLiteMarkdown parses sectioned format and stays backwards compatible with single line entries`() {
         val sampleLite = """
             # Historial resumido — Luz Isla
 
@@ -69,33 +69,54 @@ class ChangelogSyncTest {
             ## [Unreleased]
             No debe aparecer aquí.
 
-            ## [2026.12.01.4] - 2026-12-01
-            Alineación del identificador Android para publicar la aplicación en Google Play.
+            ## [2026.12.19.1] - 2026-12-19
 
-            ## [2026.12.01.3] - 2026-12-01
-            Canales oficiales de Telegram y WhatsApp y mejoras en la publicación y verificación de firmas.
+            ### Agregado
+            - Configuración base incluida en la app.
+
+            ### Cambiado
+            - Tarjetas con tuerquita y bandeja desplegable.
+
+            ### Corregido
+            - Mejoras de estabilidad.
+
+            ### Eliminado
+            - Archivos sin uso.
+
+            ## [2026.12.01.4] - 2026-12-01
+            Alineación del identificador Android para publicar la aplicación.
             --
 
             ## [1.0.0] - Lanzamiento inicial
-            Catálogo inicial de circuitos, grupos rotativos, horarios fijos, excepciones, alertas y widgets.
+            Catálogo inicial de circuitos, grupos rotativos y alertas.
         """.trimIndent()
 
         val parsed = AppChangelogCatalog.parseChangelogLiteMarkdown(sampleLite)
         assertEquals(3, parsed.size)
-        assertEquals("v2026.12.01.4", parsed[0].version)
-        assertEquals("01/12/2026", parsed[0].dateLabel)
+
+        // Nuevo formato por secciones
+        assertEquals("v2026.12.19.1", parsed[0].version)
+        assertEquals("19/12/2026", parsed[0].dateLabel)
+        assertEquals(4, parsed[0].sections.size)
+        assertEquals("Agregado", parsed[0].sections[0].title)
+        assertEquals(listOf("Configuración base incluida en la app."), parsed[0].sections[0].items)
+        assertEquals("Eliminado", parsed[0].sections[3].title)
+        assertEquals("", parsed[0].summary)
+
+        // Formato heredado de una sola línea
+        assertEquals("v2026.12.01.4", parsed[1].version)
+        assertTrue(parsed[1].sections.isEmpty())
         assertEquals(
-            "Alineación del identificador Android para publicar la aplicación en Google Play.",
-            parsed[0].summary
+            "Alineación del identificador Android para publicar la aplicación.",
+            parsed[1].summary
         )
-        assertEquals("v2026.12.01.3", parsed[1].version)
         assertFalse(parsed[1].summary.contains("--"))
         assertEquals("v1.0.0", parsed[2].version)
         assertEquals("Inicial", parsed[2].dateLabel)
     }
 
     @Test
-    fun `bundledLiteHistory matches repository CHANGELOG_LITE_md entries and stays concise`() {
+    fun `bundledLiteHistory matches repository CHANGELOG_LITE_md entries and obeys section limits`() {
         val repoCandidates = listOf(
             File("CHANGELOG_LITE.md"),
             File("../CHANGELOG_LITE.md")
@@ -103,14 +124,23 @@ class ChangelogSyncTest {
         val repoFile = repoCandidates.firstOrNull { it.exists() }
         val bundled = AppChangelogCatalog.bundledLiteHistory()
         assertTrue(bundled.isNotEmpty())
+        assertEquals("v2026.12.19.1", bundled.first().version)
         bundled.forEach { entry ->
-            assertTrue("Summary too long for ${entry.version}: ${entry.summary.length}", entry.summary.length <= 120)
-            assertFalse(entry.summary.contains("•"))
+            assertTrue("Expected sections for ${entry.version}", entry.sections.isNotEmpty())
+            entry.sections.forEach { section ->
+                assertTrue("Empty section ${section.title} in ${entry.version}", section.items.isNotEmpty())
+                assertTrue("Too many bullets in ${entry.version}/${section.title}", section.items.size <= 4)
+                section.items.forEach { item ->
+                    assertTrue("Bullet too long for ${entry.version}: ${item.length}", item.length <= 95)
+                    assertFalse("No backticks allowed in ${entry.version}: $item", item.contains("`"))
+                }
+            }
         }
         if (repoFile != null) {
             val parsedFromRepo = AppChangelogCatalog.parseChangelogLiteMarkdown(repoFile.readText())
             assertEquals(parsedFromRepo.map { it.version }, bundled.map { it.version })
-            assertEquals(parsedFromRepo.map { it.summary }, bundled.map { it.summary })
+            assertEquals(parsedFromRepo.map { it.dateLabel }, bundled.map { it.dateLabel })
+            assertEquals(parsedFromRepo.map { it.sections }, bundled.map { it.sections })
         }
     }
 

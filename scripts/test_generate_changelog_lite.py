@@ -19,88 +19,93 @@ VALID_CHANGELOG = """# Changelog – Luz Isla
 
 ## [Unreleased]
 <!--
-### Resumen breve
-Resumen de ejemplo comentado.
+Plantilla para futuras versiones:
+## [YYYY.MM.DD.N] - YYYY-MM-DD (`Build YYMMDDNN`)
 -->
 
 ---
 
-## [2026.12.01.1] - 2026-12-01 (`Build 26120101`)
-
-### Resumen breve
-Fuentes externas independientes, paso horario configurable y orden en Circuitos.
+## [2026.12.20.1] - 2026-12-20 (`Build 26122001`)
 
 ### Agregado
-- Nueva funcionalidad.
+- **Ayudas rápidas (`LuzIslaTooltipBox`)**: muestra consejos breves en `FilterControls.kt`.
+- Punto dos.
+- Punto tres.
+- Punto cuatro.
+- Punto cinco que debe quedar fuera por el límite.
+
+### Corregido
+- **Estabilidad en corrutinas**: corregido cierre inesperado en `SettingsViewModel.kt`.
 
 ---
 
 ## [1.0.0] - Lanzamiento inicial
 
-### Resumen breve
-Catálogo inicial de circuitos, horarios y alertas.
-
 ### Agregado
-- Versión base.
+- Catálogo inicial de circuitos y alertas.
 """
 
 
 class GenerateChangelogLiteTest(unittest.TestCase):
-    def test_generate_and_check_succeed_and_ignore_unreleased_sorted_newest_first(self) -> None:
+    def test_generate_sectioned_format_caps_bullets_and_omits_empty_sections(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             changelog_path = os.path.join(tmp, "CHANGELOG.md")
             lite_path = os.path.join(tmp, "CHANGELOG_LITE.md")
             with open(changelog_path, "w", encoding="utf-8") as f:
                 f.write(VALID_CHANGELOG)
 
-            rc_gen = gen.main(["--changelog", changelog_path, "--output", lite_path])
+            rc_gen = gen.main(["--ignore-curated", "--changelog", changelog_path, "--output", lite_path])
             self.assertEqual(rc_gen, 0)
 
             with open(lite_path, "r", encoding="utf-8") as f:
                 content = f.read()
 
             self.assertNotIn("Unreleased", content)
-            self.assertLess(content.index("## [2026.12.01.1]"), content.index("## [1.0.0]"))
-            self.assertIn("Fuentes externas independientes", content)
+            self.assertLess(content.index("## [2026.12.20.1]"), content.index("## [1.0.0]"))
+            self.assertIn("### Agregado", content)
+            self.assertIn("### Corregido", content)
+            self.assertNotIn("### Cambiado", content)
+            self.assertNotIn("### Eliminado", content)
+            self.assertNotIn("Punto cinco", content)
+            self.assertNotIn("LuzIslaTooltipBox", content)
+            self.assertNotIn("SettingsViewModel", content)
+            self.assertNotIn("`", content)
 
-            rc_check = gen.main(["--check", "--changelog", changelog_path, "--output", lite_path])
+            rc_check = gen.main(["--check", "--ignore-curated", "--changelog", changelog_path, "--output", lite_path])
             self.assertEqual(rc_check, 0)
 
-    def test_fails_when_resumen_breve_missing(self) -> None:
+    def test_fails_when_no_valid_sections_exist(self) -> None:
         bad = """# Changelog
-## [2026.12.01.1] - 2026-12-01
+## [2026.12.20.1] - 2026-12-20
+Texto suelto sin categorías.
+"""
+        with self.assertRaises(ValueError):
+            gen.parse_changelog_entries(bad, use_curated=False)
+
+    def test_validate_lite_structure_rejects_too_many_bullets_or_empty_section(self) -> None:
+        too_many = """# Historial resumido — Luz Isla
+## [2026.12.20.1] - 2026-12-20
+
 ### Agregado
-- Cambio sin resumen breve.
+- Uno.
+- Dos.
+- Tres.
+- Cuatro.
+- Cinco.
 """
         with self.assertRaises(ValueError):
-            gen.parse_changelog_entries(bad)
+            gen.validate_lite_structure(too_many)
 
-    def test_fails_when_resumen_breve_exceeds_max_chars(self) -> None:
-        long_summary = "x" * (gen.MAX_SUMMARY_CHARS + 1)
-        bad = f"""# Changelog
-## [2026.12.01.1] - 2026-12-01
-### Resumen breve
-{long_summary}
-"""
-        with self.assertRaises(ValueError):
-            gen.parse_changelog_entries(bad)
+        empty_sec = """# Historial resumido — Luz Isla
+## [2026.12.20.1] - 2026-12-20
 
-    def test_fails_when_resumen_breve_has_multiple_sentences_or_repeats_version(self) -> None:
-        two_sentences = """# Changelog
-## [2026.12.01.1] - 2026-12-01
-### Resumen breve
-Primera frase corta. Segunda frase prohibida.
-"""
-        with self.assertRaises(ValueError):
-            gen.parse_changelog_entries(two_sentences)
+### Agregado
+- Uno.
 
-        repeats_version = """# Changelog
-## [2026.12.01.1] - 2026-12-01
-### Resumen breve
-Lanzamiento de la versión 2026.12.01.1 con ajustes visuales.
+### Cambiado
 """
         with self.assertRaises(ValueError):
-            gen.parse_changelog_entries(repeats_version)
+            gen.validate_lite_structure(empty_sec)
 
     def test_check_fails_when_lite_is_out_of_sync_or_has_extra_version(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -109,30 +114,67 @@ Lanzamiento de la versión 2026.12.01.1 con ajustes visuales.
             with open(changelog_path, "w", encoding="utf-8") as f:
                 f.write(VALID_CHANGELOG)
 
-            # Missing output
             self.assertEqual(
-                gen.main(["--check", "--changelog", changelog_path, "--output", lite_path]),
+                gen.main(["--check", "--ignore-curated", "--changelog", changelog_path, "--output", lite_path]),
                 1,
             )
 
-            # Out of sync / extra version
-            gen.main(["--changelog", changelog_path, "--output", lite_path])
+            gen.main(["--ignore-curated", "--changelog", changelog_path, "--output", lite_path])
             with open(lite_path, "a", encoding="utf-8") as f:
-                f.write("\n## [9.9.9] - 2026-12-31\nExtra no existente.\n")
+                f.write("\n## [9.9.9] - 2026-12-31\n\n### Agregado\n- Extra no existente.\n")
 
             self.assertEqual(
-                gen.main(["--check", "--changelog", changelog_path, "--output", lite_path]),
+                gen.main(["--check", "--ignore-curated", "--changelog", changelog_path, "--output", lite_path]),
                 1,
             )
 
-    def test_repo_changelog_lite_is_in_sync(self) -> None:
+    def test_promote_unreleased_is_idempotent_and_preserves_template_comment(self) -> None:
+        raw = """# Changelog – Luz Isla
+
+## [Unreleased]
+<!--
+Plantilla de ejemplo
+-->
+
+### Agregado
+- Nueva función visible.
+
+---
+
+## [2026.12.13.1] - 2026-12-13 (`Build 26121301`)
+
+### Agregado
+- Anterior.
+"""
+        promoted, changed = gen.promote_unreleased_section(
+            raw, version_name="2026.12.19.1", release_date="2026-12-19", build_code="26121901"
+        )
+        self.assertTrue(changed)
+        self.assertIn("## [2026.12.19.1] - 2026-12-19 (`Build 26121901`)", promoted)
+        self.assertIn("Plantilla de ejemplo", promoted)
+        self.assertIn("### Agregado\n- Nueva función visible.", promoted)
+
+        # Segunda ejecución idempotente: sin cambios
+        promoted_again, changed_again = gen.promote_unreleased_section(
+            promoted, version_name="2026.12.19.1", release_date="2026-12-19", build_code="26121901"
+        )
+        self.assertFalse(changed_again)
+        self.assertEqual(promoted_again, promoted)
+
+    def test_repo_changelog_lite_is_in_sync_and_contains_2026_12_19_1(self) -> None:
         repo_root = os.path.dirname(SCRIPT_DIR)
+        lite_path = os.path.join(repo_root, "CHANGELOG_LITE.md")
         rc = gen.main([
             "--check",
             "--changelog", os.path.join(repo_root, "CHANGELOG.md"),
-            "--output", os.path.join(repo_root, "CHANGELOG_LITE.md"),
+            "--output", lite_path,
         ])
         self.assertEqual(rc, 0)
+        with open(lite_path, "r", encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("## [2026.12.19.1] - 2026-12-19", text)
+        self.assertNotIn("Unreleased", text)
+        self.assertNotIn("`", text)
 
 
 if __name__ == "__main__":

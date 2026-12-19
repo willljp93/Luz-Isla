@@ -45,6 +45,7 @@ jobs:
     outputs:
       version_name: ${{ steps.app_version.outputs.version_name }}
       version_code: ${{ steps.app_version.outputs.version_code }}
+      release_date: ${{ steps.app_version.outputs.release_date }}
       release_tag: ${{ steps.app_version.outputs.release_tag }}
       prev_tag: ${{ steps.app_version.outputs.prev_tag }}
       next_year: ${{ steps.app_version.outputs.next_year }}
@@ -354,9 +355,11 @@ jobs:
               next_date = datetime.date(v_year, v_month, v_day) + timedelta(days=1)
               next_build = 1
 
+          release_date_iso = f"{v_year:04d}-{v_month:02d}-{v_day:02d}"
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
               out.write(f"version_name={vname}\n")
               out.write(f"version_code={vcode}\n")
+              out.write(f"release_date={release_date_iso}\n")
               out.write(f"release_tag={release_tag}\n")
               out.write(f"prev_tag={prev_tag}\n")
               out.write(f"next_year={next_date.year}\n")
@@ -692,3 +695,17 @@ jobs:
           RELEASED_VNAME: ${{ needs.build-release.outputs.version_name }}
           RELEASE_TAG: ${{ needs.build-release.outputs.release_tag }}
         run: python3 scripts/prepare_version_bump_pr.py
+
+      - name: Create Pull Request to Sync CHANGELOG and CHANGELOG_LITE
+        if: github.ref_type == 'tag' || inputs.sync_version_properties
+        env:
+          GH_TOKEN: ${{ steps.app_token_client.outputs.token || steps.app_token_appid.outputs.token || secrets.GITHUB_TOKEN }}
+          PR_AUTH_TOKEN: ${{ steps.app_token_client.outputs.token || steps.app_token_appid.outputs.token || '' }}
+          PR_TOKEN_SOURCE: ${{ (steps.app_token_client.outputs.token || steps.app_token_appid.outputs.token) != '' && 'github_app' || 'github_token' }}
+          REPO_SLUG: ${{ github.repository }}
+          RELEASED_VNAME: ${{ needs.build-release.outputs.version_name }}
+          RELEASED_VCODE: ${{ needs.build-release.outputs.version_code }}
+          RELEASE_DATE: ${{ needs.build-release.outputs.release_date }}
+          RELEASE_TAG: ${{ needs.build-release.outputs.release_tag }}
+          PREV_TAG: ${{ needs.build-release.outputs.prev_tag }}
+        run: python3 scripts/prepare_changelog_sync_pr.py

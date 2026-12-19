@@ -27,6 +27,10 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 - ...
 -->
 
+---
+
+## [2026.12.19.1] - 2026-12-19 (`Build 26121901`)
+
 ### Agregado
 - **Configuración base embebida en el APK (`BundledConfigProvider`, `SyncBundledConfigTask`)**: Gradle copia automáticamente `ConfCircuitos/luz_isla_config.json` (`configVersion 26121901` / `2026.12.19.1`, **18 circuitos, 13 grupos, 3 ciclos incluido el nuevo `3h/9h`, 3 reglas fijas y 1 relación**) a los `assets` generados en cada build. En una instalación limpia la app ya incluye todos los datos (conservando `Los Paneles` como principal y `Camilo` como favorito) sin necesidad de descargar ni tener conexión, registrando de forma silenciosa los metadatos base en DataStore sin emitir banner ni notificación de cambios.
 - **Navegación por deslizamiento horizontal**:

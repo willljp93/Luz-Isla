@@ -126,7 +126,7 @@ También puedes consultar nuevas versiones desde **Ajustes → Actualizaciones y
 | [Privacidad](PRIVACY.md) | Datos locales, conexiones HTTPS opcionales y permisos declarados. |
 | [Seguridad](SECURITY.md) | Reporte de vulnerabilidades y verificación criptográfica de APK oficiales. |
 | [Changelog](CHANGELOG.md) | Historial completo de cambios del proyecto. |
-| [Changelog Lite](CHANGELOG_LITE.md) | Historial resumido sincronizado automáticamente para lectura dentro de la app. |
+| [Changelog Lite](CHANGELOG_LITE.md) | Historial resumido por secciones (*Agregado*, *Cambiado*, *Corregido*, *Eliminado*, máx. 4 puntos breves c/u) sincronizado automáticamente para la app. |
 | [Automatización de Releases](docs/RELEASE_AUTOMATION.md) | Validación ligera de `version.properties`, idempotencia de PR, auto-merge y configuración de GitHub App. |
 | [Configuración comunitaria](ConfCircuitos/luz_isla_config.json) | JSON de configuración utilizado como fuente predeterminada de sincronización. |
 | [Todas las versiones](https://github.com/willljp93/Luz-Isla/releases) | APK, checksums y notas de cada publicación. |
