@@ -7,8 +7,14 @@ El proyecto sigue el esquema de versionado **`YYYY.MM.DD.N`** definido en `versi
 
 ## [Unreleased]
 
-<!--
-Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al publicar):
+---
+
+## [2026.12.19.3] - 2026-12-19 (`Build 26121903`)
+
+### Cambiado
+- Feat(changelog): add v2026.12.19.2 and improve sync automation.
+
+---
 
 ## [YYYY.MM.DD.N] - YYYY-MM-DD (`Build YYMMDDNN`)
 ### Resumen breve
