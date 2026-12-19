@@ -28,6 +28,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.util.Locale
 import java.util.UUID
 
 enum class CircuitsPrimaryTab(val label: String) {
@@ -905,7 +906,7 @@ class CircuitsViewModel(
         fun formatMinute24h(minuteOfDay: Int): String {
             val clamped = minuteOfDay.coerceIn(0, 1440)
             if (clamped == 1440) return "24:00"
-            return String.format("%02d:%02d", clamped / 60, clamped % 60)
+            return String.format(Locale.US, "%02d:%02d", clamped / 60, clamped % 60)
         }
 
         fun formatEpochDateStr(epochMillis: Long, zoneId: ZoneId = ScheduleEngine.HAVANA_ZONE): String =

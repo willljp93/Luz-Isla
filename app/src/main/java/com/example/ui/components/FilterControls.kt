@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.LocalElectricStatusColors
@@ -138,7 +139,7 @@ fun AllFavoritesSegmentedSwitch(
                         color = thumbColor,
                         border = BorderStroke(1.dp, thumbBorder),
                         modifier = Modifier
-                            .offset(x = thumbOffset)
+                            .offset { IntOffset(x = thumbOffset.roundToPx(), y = 0) }
                             .width(activeThumbWidth)
                             .height(innerHeight)
                     ) {}

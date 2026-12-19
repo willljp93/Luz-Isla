@@ -3,6 +3,7 @@ package com.example.sync
 import com.example.data.preferences.UserPreferencesRepository
 import com.example.domain.version.AppChangelogCatalog
 import com.example.domain.version.AppReleaseLiteSummary
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -52,6 +53,8 @@ class ChangelogSyncService(
                         )
                     }
                 }
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (_: Exception) {
                 // Network fallback below
             }

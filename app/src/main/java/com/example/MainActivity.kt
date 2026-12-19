@@ -145,7 +145,6 @@ import com.example.ui.theme.LuzIslaTheme
 import com.example.ui.theme.expressiveAtmosphericBlur
 import com.example.ui.theme.expressiveHairlineBorder
 import com.example.ui.theme.expressivePressScale
-import com.example.ui.theme.expressiveSurfaceOverlayColor
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable

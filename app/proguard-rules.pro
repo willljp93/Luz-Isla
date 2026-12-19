@@ -16,11 +16,17 @@
 # debugging stack traces.
 #-keepattributes SourceFile,LineNumberTable
 
-# Preserve kotlinx.serialization metadata for JSON config & navigation routes
+# Preserve kotlinx.serialization metadata for JSON config, sync DTOs & navigation routes
 -keepattributes *Annotation*, InnerClasses
 -dontnote kotlinx.serialization.SerializationKt
 -keep,includedescriptorclasses class com.example.domain.model.**$$serializer { *; }
+-keep,includedescriptorclasses class com.example.domain.version.**$$serializer { *; }
+-keep,includedescriptorclasses class com.example.sync.**$$serializer { *; }
 -keep,includedescriptorclasses class com.example.transfer.**$$serializer { *; }
+-keep class com.example.HomeRoute { *; }
+-keep class com.example.CalendarRoute { *; }
+-keep class com.example.CircuitsRoute { *; }
+-keep class com.example.SettingsRoute { *; }
 -keepclassmembers class kotlinx.serialization.json.** {
     *** Companion;
 }

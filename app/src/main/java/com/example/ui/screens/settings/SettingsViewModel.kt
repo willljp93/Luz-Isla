@@ -8,6 +8,7 @@ import android.os.Environment
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import com.example.BuildConfig
 import com.example.data.preferences.UserPreferences
 import com.example.data.preferences.UserPreferencesRepository
@@ -290,6 +291,8 @@ class SettingsViewModel(
         try {
             val result = changelogSyncService.getOrFetchLiteChangelog(forceRefresh)
             changelogResult.value = result
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (_: Exception) {
         } finally {
             isChangelogRefreshing.value = false
@@ -726,6 +729,8 @@ class SettingsViewModel(
                     decoded = decoded,
                     summary = ConfigCodec.buildSummary(decoded)
                 )
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 feedbackMessage.value = e.message ?: "El código ingresado no es válido."
             }
@@ -742,6 +747,8 @@ class SettingsViewModel(
                     } ?: throw IllegalArgumentException("No se pudo abrir el archivo seleccionado.")
                 }
                 inspectManualJsonText(rawJson)
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 feedbackMessage.value = e.message ?: "No se pudo leer el archivo JSON seleccionado."
             }
@@ -765,6 +772,8 @@ class SettingsViewModel(
                 errorMessage = mismatch.message
                     ?: "El hash SHA-256 no coincide con el contenido del archivo."
             )
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             feedbackMessage.value = e.message ?: "Archivo JSON inválido."
         }
@@ -787,6 +796,8 @@ class SettingsViewModel(
                 decoded = decoded,
                 summary = ConfigCodec.buildSummary(decoded)
             )
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             feedbackMessage.value = e.message ?: "No se pudo abrir el archivo modificado."
         }
@@ -806,6 +817,8 @@ class SettingsViewModel(
                     } ?: throw IllegalStateException("No se pudo escribir en el archivo.")
                 }
                 feedbackMessage.value = "Archivo JSON exportado correctamente."
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 feedbackMessage.value = "Error al guardar JSON: ${e.message}"
             }
@@ -906,6 +919,8 @@ class SettingsViewModel(
                 ScheduleNotificationManager.rescheduleUpcomingNotifications(appContext)
                 WidgetUpdateHelper.refreshAllWidgets(appContext)
                 feedbackMessage.value = "Respaldo v$restoredLabel restaurado (${backup.reason})."
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 feedbackMessage.value = "No se pudo restaurar el respaldo: ${e.message}"
             }

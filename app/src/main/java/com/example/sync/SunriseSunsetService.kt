@@ -1,6 +1,7 @@
 package com.example.sync
 
 import com.example.data.preferences.UserPreferencesRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -160,6 +161,8 @@ class SunriseSunsetService(
                 timesChanged = timesChanged,
                 isNewDay = isNewDay
             )
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             val hasStaleCache = prefs.solarCachedRawJson.isNotBlank() && prefs.solarCachedDate.isNotBlank()
             val fallbackSunrise = if (prefs.autoSolarSyncEnabled && hasStaleCache) {

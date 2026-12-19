@@ -3,6 +3,7 @@ package com.example.sync
 import android.os.Build
 import com.example.BuildConfig
 import com.example.data.preferences.UserPreferencesRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -262,6 +263,8 @@ class AppUpdateService(
                     releasePageUrl = releasePage
                 )
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             val status = if (prefs.latestKnownTag.isNotBlank()) {
                 "Sin conexión; última versión conocida: ${prefs.latestKnownTag}"
