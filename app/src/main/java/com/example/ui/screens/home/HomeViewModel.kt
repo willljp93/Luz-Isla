@@ -152,6 +152,7 @@ class HomeViewModel(
     private val selectedDetailCode = MutableStateFlow<String?>(null)
     private val autoHiddenBannerIds = MutableStateFlow<Set<String>>(emptySet())
     private val isConfigChangeSummaryOpen = MutableStateFlow(false)
+    private val seedCompleted = MutableStateFlow(false)
     private var lastSyncedIconState: Pair<Boolean, ScheduledState?>? = null
 
     private val tickerFlow = flow {
@@ -178,6 +179,7 @@ class HomeViewModel(
         viewModelScope.launch {
             prefsRepo.ensureMigrated()
             repository.ensureSeeded()
+            seedCompleted.value = true
             ScheduleNotificationManager.rescheduleUpcomingNotifications(appContext)
             WidgetUpdateHelper.refreshAllWidgets(appContext)
             if (runStartupRefresh) {
@@ -207,7 +209,8 @@ class HomeViewModel(
         selectedFilter,
         selectedDetailCode,
         bannerStateFlow,
-        isConfigChangeSummaryOpen
+        isConfigChangeSummaryOpen,
+        seedCompleted
     ) { values ->
         val nowMillis = values[0] as Long
         val snapshot = values[1] as ScheduleSnapshot
@@ -218,6 +221,7 @@ class HomeViewModel(
         @Suppress("UNCHECKED_CAST")
         val bannerTriple = values[6] as Triple<HomeStatusBanner?, Int, UpdateCheckResult.UpdateAvailable?>
         val summarySheetOpen = values[7] as Boolean
+        val isSeeded = values[8] as Boolean
 
         val zoneId = ScheduleEngine.effectiveZone(prefs.useSystemTimezone, prefs.manualTimezoneId)
         val nowInstant = Instant.ofEpochMilli(nowMillis)
@@ -295,7 +299,7 @@ class HomeViewModel(
         } else null
 
         HomeUiState(
-            isLoading = false,
+            isLoading = !isSeeded && snapshot.circuits.isEmpty(),
             nowMillis = nowMillis,
             lastUpdateMillis = prefs.lastForecastUpdateEpochMillis,
             searchQuery = query,

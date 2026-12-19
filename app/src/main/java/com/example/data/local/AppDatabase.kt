@@ -7,10 +7,13 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.data.preferences.UserPreferencesRepository
 import com.example.domain.model.ScheduleType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.util.Collections
+import java.util.WeakHashMap
 
 @Database(
     entities = [
@@ -39,6 +42,11 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         @Volatile
         private var INSTANCE: AppDatabase? = null
+
+        private val databaseContexts: MutableMap<AppDatabase, Context> =
+            Collections.synchronizedMap(WeakHashMap())
+
+        fun attachedContext(database: AppDatabase): Context? = databaseContexts[database]
 
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -246,8 +254,12 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         fun getInstance(context: Context): AppDatabase {
+            val appContext = context.applicationContext
             return INSTANCE ?: synchronized(this) {
-                INSTANCE ?: buildDatabase(context.applicationContext).also { INSTANCE = it }
+                INSTANCE ?: buildDatabase(appContext).also {
+                    databaseContexts[it] = appContext
+                    INSTANCE = it
+                }
             }
         }
 
@@ -262,31 +274,80 @@ abstract class AppDatabase : RoomDatabase() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)
                         CoroutineScope(Dispatchers.IO).launch {
-                            seedIfEmpty(getInstance(appContext))
+                            seedIfEmpty(
+                                database = getInstance(appContext),
+                                context = appContext,
+                                prefsRepo = UserPreferencesRepository(appContext)
+                            )
                         }
                     }
                 })
                 .build()
         }
 
-        suspend fun seedIfEmpty(database: AppDatabase) {
-            database.withTransaction {
+        suspend fun seedIfEmpty(
+            database: AppDatabase,
+            context: Context? = attachedContext(database),
+            prefsRepo: UserPreferencesRepository? = null
+        ) {
+            val resolvedContext = context?.applicationContext ?: attachedContext(database)
+            val seededBundled: BundledConfigData? = database.withTransaction {
                 val existingCircuits = database.circuitDao().getAllOnce()
                 val existingGroups = database.scheduleGroupDao().getAllOnce()
                 val existingCycles = database.rotationCycleDao().getAllOnce()
                 val existingFixedRules = database.fixedScheduleRuleDao().getAllOnce()
-                if (
-                    existingCircuits.isEmpty() &&
+                val isEmpty = existingCircuits.isEmpty() &&
                     existingGroups.isEmpty() &&
                     existingCycles.isEmpty() &&
                     existingFixedRules.isEmpty()
-                ) {
+                if (!isEmpty) {
+                    return@withTransaction null
+                }
+
+                val bundled = resolvedContext?.let { BundledConfigProvider.loadOrNull(it) }
+                if (bundled != null) {
+                    val snap = bundled.decoded.snapshot
+                    database.scheduleGroupDao().upsertAll(
+                        snap.groups.map { ScheduleGroupEntity.fromDomain(it, origin = RecordOrigin.REMOTE) }
+                    )
+                    database.rotationCycleDao().upsertAll(
+                        snap.cycles.map { RotationCycleEntity.fromDomain(it, origin = RecordOrigin.REMOTE) }
+                    )
+                    database.circuitDao().upsertAll(
+                        snap.circuits.map { CircuitEntity.fromDomain(it, origin = RecordOrigin.REMOTE) }
+                    )
+                    database.fixedScheduleRuleDao().upsertAll(
+                        snap.fixedRules.map { FixedScheduleRuleEntity.fromDomain(it, origin = RecordOrigin.REMOTE) }
+                    )
+                    database.explicitForecastDao().upsertAll(
+                        snap.explicitForecasts.map { ExplicitForecastEntity.fromDomain(it, origin = RecordOrigin.REMOTE) }
+                    )
+                    database.manualExceptionDao().upsertAll(
+                        snap.manualExceptions.map { ManualExceptionEntity.fromDomain(it, origin = RecordOrigin.REMOTE) }
+                    )
+                    database.circuitRelationDao().upsertAll(
+                        snap.relations.map { CircuitRelationEntity.fromDomain(it, origin = RecordOrigin.REMOTE) }
+                    )
+                    bundled
+                } else {
                     val now = System.currentTimeMillis()
                     database.scheduleGroupDao().upsertAll(SeedDataProvider.initialGroups())
                     database.rotationCycleDao().upsertAll(SeedDataProvider.initialCycles())
                     database.circuitDao().upsertAll(SeedDataProvider.initialCircuits(now))
                     database.fixedScheduleRuleDao().upsertAll(SeedDataProvider.initialFixedRules())
+                    null
                 }
+            }
+
+            if (seededBundled != null) {
+                val targetPrefs = prefsRepo ?: resolvedContext?.let { UserPreferencesRepository(it) }
+                targetPrefs?.recordBundledBaselineIfUnset(
+                    version = seededBundled.decoded.payload.configVersion,
+                    timestampMillis = seededBundled.generatedTimestampMillis,
+                    versionName = seededBundled.displayVersionName,
+                    rawSha256 = seededBundled.rawSha256,
+                    source = BundledConfigProvider.CONFIG_SOURCE_LABEL
+                )
             }
         }
     }

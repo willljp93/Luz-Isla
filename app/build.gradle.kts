@@ -1,3 +1,4 @@
+import java.io.File
 import java.time.DateTimeException
 import java.time.LocalDate
 import java.util.Locale
@@ -105,6 +106,31 @@ abstract class RobolectricOfflineArgumentProvider : CommandLineArgumentProvider 
     "-Drobolectric.offline=true",
     "-Drobolectric.dependency.dir=${sdkDir.get().asFile.absolutePath}",
   )
+}
+
+abstract class SyncBundledConfigTask : DefaultTask() {
+  @get:InputFile
+  @get:PathSensitive(PathSensitivity.NONE)
+  abstract val sourceFile: RegularFileProperty
+
+  @get:OutputDirectory
+  abstract val outputDir: DirectoryProperty
+
+  @TaskAction
+  fun copyConfig() {
+    val src = sourceFile.get().asFile
+    if (!src.exists() || src.length() == 0L) {
+      throw GradleException("Falta ConfCircuitos/luz_isla_config.json o está vacío; no se puede empaquetar la configuración embebida.")
+    }
+    val destDir = outputDir.get().asFile
+    destDir.mkdirs()
+    src.copyTo(File(destDir, "luz_isla_config.json"), overwrite = true)
+  }
+}
+
+val syncBundledConfig = tasks.register<SyncBundledConfigTask>("syncBundledConfig") {
+  sourceFile.set(rootProject.layout.projectDirectory.file("ConfCircuitos/luz_isla_config.json"))
+  outputDir.set(layout.buildDirectory.dir("generated/bundledConfig/assets"))
 }
 
 val gradleObjects = objects
@@ -237,6 +263,12 @@ android {
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
+  }
+}
+
+androidComponents {
+  onVariants { variant ->
+    variant.sources.assets?.addGeneratedSourceDirectory(syncBundledConfig, SyncBundledConfigTask::outputDir)
   }
 }
 

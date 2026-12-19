@@ -79,7 +79,11 @@ class LuzIslaRepository(
     val backupsFlow: Flow<List<ConfigBackupEntity>> = backupDao.observeRecent()
 
     suspend fun ensureSeeded() {
-        AppDatabase.seedIfEmpty(database)
+        AppDatabase.seedIfEmpty(
+            database = database,
+            context = AppDatabase.attachedContext(database),
+            prefsRepo = prefsRepo
+        )
     }
 
     suspend fun getCurrentSnapshot(): ScheduleSnapshot {

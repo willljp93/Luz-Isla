@@ -191,11 +191,14 @@ class HttpsSyncManager(
                 val remoteVersionName = decoded.payload.displayVersion(ts)
 
                 val exactSameBodyHash = prefs.lastRemoteJsonHash.isNotBlank() && bodyHash == prefs.lastRemoteJsonHash
+                val olderThanBaseline = prefs.lastRemoteConfigVersion > 0 &&
+                    decoded.payload.configVersion < prefs.lastRemoteConfigVersion
                 val sameNumeric = decoded.payload.configVersion <= prefs.lastRemoteConfigVersion
                 val sameName = decoded.payload.configVersionName.isBlank() ||
                     decoded.payload.configVersionName == prefs.lastRemoteConfigVersionName
                 val sameContent = prefs.lastRemoteJsonHash.isBlank() || bodyHash == prefs.lastRemoteJsonHash
                 val isAlreadyUpToDate = exactSameBodyHash ||
+                    olderThanBaseline ||
                     (prefs.lastRemoteConfigVersion > 0 && sameNumeric && sameName && sameContent)
                 val activeRemoteLabel = prefs.lastRemoteConfigVersionName.ifBlank {
                     if (prefs.lastRemoteConfigVersion > 0) "v${prefs.lastRemoteConfigVersion}" else remoteVersionName

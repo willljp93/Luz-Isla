@@ -642,6 +642,43 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         }
     }
 
+    /**
+     * Records metadata for the bundled base configuration seeded on a fresh install.
+     * Never overwrites an existing remote/active configuration and never sets change banners.
+     */
+    suspend fun recordBundledBaselineIfUnset(
+        version: Int,
+        timestampMillis: Long,
+        versionName: String,
+        rawSha256: String,
+        source: String
+    ) {
+        val resolvedName = AppVersionConfig.formatConfigVersionDisplay(
+            numericVersion = version,
+            versionName = versionName,
+            fallbackTimestampMillis = timestampMillis
+        )
+        dataStore.edit { prefs ->
+            val hasExistingRemote = (prefs[Keys.LAST_REMOTE_VERSION] ?: 0) > 0 ||
+                !prefs[Keys.LAST_REMOTE_JSON_HASH].isNullOrBlank()
+            val hasExistingActive = (prefs[Keys.ACTIVE_CONFIG_VERSION] ?: 0) > 0 ||
+                !prefs[Keys.ACTIVE_CONFIG_SOURCE].isNullOrBlank()
+            if (hasExistingRemote || hasExistingActive) return@edit
+
+            prefs[Keys.ACTIVE_CONFIG_VERSION] = version.coerceAtLeast(1)
+            prefs[Keys.ACTIVE_CONFIG_VERSION_NAME] = resolvedName
+            prefs[Keys.ACTIVE_CONFIG_TIMESTAMP] = timestampMillis
+            prefs[Keys.ACTIVE_CONFIG_SOURCE] = source.trim().ifEmpty { "Configuración embebida (Luz Isla)" }
+            prefs[Keys.LAST_REMOTE_VERSION] = version.coerceAtLeast(1)
+            prefs[Keys.LAST_REMOTE_VERSION_NAME] = resolvedName
+            if (rawSha256.isNotBlank()) {
+                prefs[Keys.LAST_REMOTE_JSON_HASH] = rawSha256
+            }
+            // Ensure no "new changes" banner is shown for the initial bundled baseline.
+            prefs[Keys.PENDING_CONFIG_CHANGE_BANNER_VERSION] = ""
+        }
+    }
+
     suspend fun recordDailyExport(
         isoDate: String,
         dayBuild: Int,
