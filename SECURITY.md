@@ -6,7 +6,7 @@ Las correcciones de seguridad y estabilidad se publican sobre la versión oficia
 
 | Versión | Estado |
 |---|---|
-| `2026.12.06.1` y posteriores (`2026.12.13.1` actual) | Soportada |
+| `2026.12.06.1` y posteriores (último Release publicado) | Soportada |
 | Anteriores a `2026.12.06.1` | Sin soporte activo (actualizar al último Release) |
 
 ---
@@ -51,6 +51,7 @@ Verifica que `Signer #1 certificate SHA-256 digest` coincida exactamente con `a9
 
 ## 4. Controles de seguridad implementados en la aplicación
 
-- **Sincronización estrictamente HTTPS:** `HttpsSyncManager` rechaza URLs no HTTPS, desactiva redirecciones de HTTPS hacia HTTP (`followSslRedirects(false)`), valida toda la cadena de redirección y limita el tamaño descargado a **2 MB** (`ConfigCodec.MAX_CONFIG_BYTES`).
-- **Integridad de configuraciones JSON y `LUZ1-`:** verificación SHA-256 estricta para descargas remotas (`verifySha256 = true`) y verificación de los primeros 4 bytes SHA-256 en códigos compactos `LUZ1-`.
+- **Sincronización estrictamente HTTPS y protección contra *downgrade*:** `HttpsSyncManager` rechaza URLs no HTTPS, desactiva redirecciones de HTTPS hacia HTTP (`followSslRedirects(false)`), valida toda la cadena de redirección, limita el tamaño descargado a **2 MB** (`ConfigCodec.MAX_CONFIG_BYTES`) y, en sincronización automática (`forceApply = false`), ignora configuraciones remotas con `configVersion` inferior a `lastRemoteConfigVersion`.
+- **Integridad de configuraciones JSON, embebida y `LUZ1-`:** verificación SHA-256 estricta tanto para descargas remotas como para la configuración embebida cargada desde `assets` (`BundledConfigProvider`, `verifySha256 = true`), y verificación de los primeros 4 bytes SHA-256 en códigos compactos `LUZ1-`.
+- **Endurecimiento de compilaciones `release` con R8:** `buildTypes.release` activa `isMinifyEnabled = true` e `isShrinkResources = true` junto con reglas `keep` específicas (`app/proguard-rules.pro`) para serialización, enums persistidos, Room, WorkManager y componentes del manifiesto.
 - **Sin secretos incrustados:** la llave oficial de firma (`my-upload-key.jks`) no forma parte del código fuente; en CI/CD se inyecta únicamente en tiempo de compilación desde secretos protegidos de GitHub Actions y se elimina del runner al finalizar.

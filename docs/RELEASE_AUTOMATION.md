@@ -97,3 +97,13 @@ Para emitir la rama y el PR con una **GitHub App** dedicada (sin usar un Classic
 Si esos secretos no están configurados todavía, el paso post-release utiliza automáticamente `secrets.GITHUB_TOKEN` como respaldo sin interrumpir la publicación del Release oficial.
 
 > **Importante:** El comportamiento real de activación automática sin *Approve workflows to run* ni intervención manual depende de los rulesets, políticas de forks/colaboradores y ajustes de GitHub Actions activos en el repositorio en GitHub; debe comprobarse tras configurar la GitHub App y ejecutar un Release real.
+
+---
+
+## 5. Checklist previo al Release Oficial
+
+1. **Configuración base embebida (`syncBundledConfig`)**: en cada compilación de CI y Release, Gradle copia automáticamente `ConfCircuitos/luz_isla_config.json` hacia `assets/luz_isla_config.json` (verificando su integridad). Confirma antes de lanzar que `ConfCircuitos/luz_isla_config.json` refleja la configuración deseada para instalaciones limpias.
+2. **Validación de `CHANGELOG_LITE.md`**: mantén sincronizado `CHANGELOG_LITE.md` con las secciones publicadas de `CHANGELOG.md` mediante `python3 scripts/generate_changelog_lite.py --check`. Los cambios pendientes permanecen en `## [Unreleased]` hasta el momento de publicar.
+3. **Al lanzar el release** *(no antes)*: promueve `## [Unreleased]` al encabezado `## [YYYY.MM.DD.N] - YYYY-MM-DD` correspondiente en `CHANGELOG.md`, regenera `CHANGELOG_LITE.md` con `python3 scripts/generate_changelog_lite.py`, verifica que los tests y `lintRelease` pasen, y ejecuta manualmente el workflow **Release Oficial** (que gestiona la versión y abre el PR posterior de `version.properties`).
+4. **Optimización Release (R8)**: recuerda que `buildTypes.release` aplica `isMinifyEnabled = true` y `isShrinkResources = true` con `app/proguard-rules.pro`; conviene probar el APK firmado (incluido widgets, sincronización HTTPS, respaldo/importación y alertas en segundo plano) antes de anunciar la publicación.
+

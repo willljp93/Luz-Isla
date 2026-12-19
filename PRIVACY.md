@@ -21,16 +21,17 @@ Toda tu configuración operativa se guarda exclusivamente en el almacenamiento p
 La aplicación **no envía datos personales, identificadores de dispositivo, ubicación GPS ni listas de circuitos del usuario** a ningún servidor. Todas las conexiones de red son consultas **HTTPS** de solo lectura que puedes activar, espaciar o desactivar de forma independiente desde **Ajustes**:
 
 1. **Configuración comunitaria JSON (`ConfCircuitos/luz_isla_config.json` o URL HTTPS personalizada)**
-   - **Cuándo ocurre:** al abrir la app (si está configurada en *Al abrir la app*), de forma periódica con `WorkManager` (*Cada 1 h* o *Cada 24 h*) o manualmente desde *Ajustes → Sincronización*.
-   - **Qué se descarga:** definición pública de circuitos, grupos, ciclos, reglas fijas, excepciones y relaciones, verificando límite máximo de 2 MB y suma **SHA-256** cuando está presente.
+   - **Nota sobre el primer arranque:** el APK incluye una copia embebida exacta de `ConfCircuitos/luz_isla_config.json` en sus `assets`, por lo que la app funciona completamente sin conexión desde el primer inicio.
+   - **Cuándo ocurre la descarga opcional:** al abrir la app (si la sincronización automática está activada), de forma periódica con `WorkManager` (*Solo al abrir*, *1 h*, *3 h*, *6 h*, *12 h* o *24 h*) o manualmente desde *Ajustes → Sincronización*.
+   - **Qué se descarga:** definición pública de circuitos, grupos, ciclos, reglas fijas, excepciones y relaciones, verificando límite máximo de 2 MB, suma **SHA-256** cuando está presente y evitando retroceder a versiones más antiguas que la activa/remota registrada.
 2. **Horarios solares (`api.sunrisesunset.io`)**
-   - **Cuándo ocurre:** como máximo una vez al día si está activado *Actualizar horarios solares automáticamente*, o manualmente desde *Ajustes → Sincronización*.
+   - **Cuándo ocurre:** al abrir la app si falta la caché diaria, cada 24 h si está activado *Actualizar automáticamente*, o manualmente desde *Ajustes → Sincronización*.
    - **Qué se envía en la consulta:** únicamente las coordenadas públicas fijas de Nueva Gerona (`lat=21.8867`, `lng=-82.8056`), la fecha y tu identificador de zona horaria configurado (p. ej. `America/Havana`). No utiliza GPS ni ubicación del dispositivo.
 3. **Historial de novedades resumido (`raw.githubusercontent.com/.../CHANGELOG_LITE.md`)**
    - **Cuándo ocurre:** en segundo plano con caché de 6 horas o manualmente desde *Acerca de Luz Isla*.
 4. **Comprobación de actualizaciones y descargas (`api.github.com/repos/willljp93/Luz-Isla/releases`)**
-   - **Cuándo ocurre:** según la frecuencia configurada (`12 h`, `24 h`, `48 h` o *Solo manual*).
-   - **Qué se envía:** cabecera estándar `User-Agent` con la versión instalada de la app (p. ej. `Luz-Isla-Android/2026.12.13.1`) para consultar la última versión publicada. Si activas la descarga directa del APK, Android `DownloadManager` descarga el instalador oficial en tu carpeta de Descargas.
+   - **Cuándo ocurre:** según la frecuencia configurada (*Solo al abrir*, *6 h*, *12 h*, *24 h* o *48 h*).
+   - **Qué se envía:** cabecera estándar `User-Agent` con la versión instalada de la app (`Luz-Isla-Android/<versión>`) para consultar la última versión publicada. Si activas la descarga directa del APK, Android `DownloadManager` descarga el instalador oficial en tu carpeta de Descargas.
 
 *(Los enlaces externos en Ajustes hacia Apklis, Telegram o WhatsApp solo se abren cuando los pulsas explícitamente en tu navegador. Como en cualquier conexión HTTPS estándar, los proveedores de alojamiento externos como GitHub o SunriseSunset.io pueden registrar temporalmente la dirección IP técnica de la petición conforme a sus propias políticas de privacidad).*
 

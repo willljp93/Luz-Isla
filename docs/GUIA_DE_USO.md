@@ -21,8 +21,8 @@ Manual completo de todas las pantallas, controles y herramientas de **Luz Isla �
 Al abrir la app por primera vez (o cuando eliges **Repetir asistente inicial** en Ajustes), verás una guía rápida de 3 pasos:
 
 1. **Bienvenida y apariencia**: selecciona tema *Sistema*, *Claro* u *Oscuro* y consulta el resumen de capacidades offline.
-2. **Zona horaria y formato de hora**: elige detección automática del sistema o zona horaria manual (por ejemplo `America/Havana`) y formato **12 horas (AM/PM)** o **24 horas**.
-3. **Confirmación**: acceso directo a la pantalla principal con los circuitos iniciales ya listos.
+2. **Zona horaria y formato de hora**: elige detección automática del sistema o zona horaria manual (por ejemplo `America/Havana`) y formato **24 horas** (predeterminado) o **12 horas (AM/PM)**.
+3. **Confirmación**: acceso directo a la pantalla principal con la configuración base ya incluida dentro de la app, lista para funcionar sin conexión y sin mostrar un falso aviso de cambios en la primera apertura.
 
 ---
 
@@ -30,18 +30,21 @@ Al abrir la app por primera vez (o cuando eliges **Repetir asistente inicial** e
 
 La pantalla **Inicio** está diseñada para saber en segundos qué circuitos tienen electricidad y cuánto falta para el próximo cambio:
 
-- **Cabecera día/noche**: muestra la hora actual en vivo, la fecha completa sin recortes, el indicador de cielo día/noche según los horarios solares configurados y el emblema reactivo de la Isla de la Juventud.
-- **Banner único de estado**: muestra un único aviso compacto de una línea según prioridad (*Error* > *Éxito* > *Información*) —por ejemplo `"Sin conexión · datos locales"`, `"Circuitos actualizados · vX"` con acceso `[Ver cambios]`, `"Horarios solares actualizados"` o `"Nueva versión disponible: vX"` con `[Ver]`—, cierre manual con `[✕]` y autocierre configurable en Ajustes (`10 s` por defecto).
+- **Cabecera día/noche**: muestra la hora actual en vivo, la fecha completa sin recortes, el indicador `GMT-X` alineado a la derecha con el mismo estilo compacto que la píldora del ciclo activo (`↻ Xh ● / Yh ●`), el cielo día/noche según los horarios solares configurados y el emblema reactivo de la Isla de la Juventud.
+- **Banner único de estado**: muestra un único aviso compacto de una línea según prioridad (*Error* > *Éxito* > *Información*) —por ejemplo `"Sin conexión · datos locales"`, `"Circuitos actualizados · vX"` con acceso `[Ver cambios]`, `"Horarios solares actualizados"` o `"Nueva versión disponible: vX"` con `[Ver]`—, cierre manual con `[✕]` (*Cerrar aviso*) y autocierre configurable en Ajustes (`10 s` por defecto).
 - **Resumen general**: conteo rápido de circuitos *Con servicio*, *Sin servicio* y *Sin prog.*
 - **Búsqueda y filtros inteligentes**:
   - Barra de búsqueda por código oficial (ej. `A210`), nombre personalizado o localidad.
-  - Chips con íconos (*Todos*, *Favoritos*, *Con servicio*, *Sin servicio*, *Sin info*). Los filtros que no tienen circuitos coincidentes se ocultan automáticamente para mantener limpia la interfaz.
+  - Botón de globo para *Todos* y chips con íconos (*Favoritos*, *Con servicio*, *Sin servicio*, *Sin info*). Los filtros que no tienen circuitos coincidentes se ocultan automáticamente para mantener limpia la interfaz.
+  - Mantén pulsados los filtros y controles principales para ver una etiqueta breve de ayuda (*tooltip* Material 3 en verde suave).
 - **Tarjetas de circuito**:
   - **Mi vivienda** y los circuitos marcados como **Favoritos** aparecen primero.
+  - En la vista de 2 columnas, la etiqueta de estado (*Con servicio* / *Sin servicio*) aparece centrada para facilitar la lectura rápida.
   - **Con servicio programado**: muestra **`Quedan HH:MM:SS`** hasta la próxima afectación.
   - **Sin servicio programado**: muestra **`Faltan HH:MM:SS`** hasta el próximo restablecimiento.
   - Toca cualquier tarjeta para abrir su hoja de **Detalles**.
 - **Barra de navegación inferior**:
+  - Puedes deslizar horizontalmente sobre la barra inferior para cambiar rápidamente entre pestañas principales.
   - Puede configurarse en **Automático (scroll)** o como **Píldora plegable** translúcida que se oculta y deja una flecha discreta para recuperar el espacio vertical.
 
 ---
@@ -84,12 +87,13 @@ La pestaña **Calendario** permite planificar por fecha o por circuito:
 
 ## 5. Circuitos y Programación
 
-La pestaña **Circuitos** mantiene fija su barra superior al hacer scroll y se divide en dos áreas:
+La pestaña **Circuitos** mantiene fija su barra superior al hacer scroll y se divide en dos áreas (**Edición** y **Programación**) entre las que puedes cambiar con un toque o **deslizando horizontalmente**:
 
 ### A. Edición (circuitos)
 - Crea circuitos nuevos o edita existentes: código oficial, nombre personalizado, comentario/localidad, estado activo, favorito y **Mi vivienda** (circuito principal).
-- Filtra rápidamente con los chips centrados (*Todos*, grupos existentes y *Fijos*).
+- Filtra rápidamente en una sola línea desplazable (con degradado lateral e indicador cuando hay más opciones) entre *Todos*, **Fijos**, **Rotativos**, **Personalizados** (circuitos origen que tienen una relación o excepción propia), **Favoritos** y los grupos existentes; los filtros vacíos se ocultan automáticamente.
 - Ordena la lista mediante el selector **Orden** (*Código oficial (A–Z)* predeterminado, *Orden manual*, *Nombre (A–Z)* o *Modalidad*); al elegir cualquier criterio automático, el reordenamiento manual queda deshabilitado para respetar el orden activo.
+- **Tarjeta renovada con tuerquita**: cada circuito muestra la estrella de favorito a la izquierda, el texto completo sin recortes y el botón de **tuerquita** a la derecha. Al pulsarlo se despliega una bandeja inferior exclusiva de esa tarjeta con accesos y etiquetas breves: *Subir*, *Bajar*, *Ocultar/Ver*, *Editar* y *Eliminar* (mantén pulsado cualquier botón para ver su ayuda en tooltip verde suave).
 - Asigna la modalidad de programación:
   - **Fijo**: sigue reglas semanales fijas.
   - **Rotativo**: pertenece a un grupo dentro de un ciclo rotativo.
@@ -97,10 +101,10 @@ La pestaña **Circuitos** mantiene fija su barra superior al hacer scroll y se d
   - **Sin prog.**: sin horario base asignado.
 
 ### B. Programación
-Contiene 5 subsecciones (incluyendo el interruptor persistente **Solo vigentes** en *Ciclos* y *Grupos* para ocultar elementos históricos, programados o inactivos y mostrar cuántos quedaron ocultos sin borrar nada):
+Contiene 5 subsecciones (incluyendo el interruptor persistente **Solo vigentes** en *Ciclos* y *Grupos* para ocultar elementos históricos, programados o inactivos y mostrar cuántos quedaron ocultos sin borrar nada). Todas las tarjetas usan la misma **tuerquita** con bandeja inferior desplegable y etiquetas breves bajo cada ícono para mantener la pantalla ordenada y consistente con *Edición*:
 
-1. **Ciclos**: define la duración con servicio, la duración sin servicio, el estado **Ciclo activo**, la fecha/hora de inicio y el orden de los grupos; el sistema calcula automáticamente el desfase de cada grupo y muestra primero el ciclo vigente ahora. Permite **Duplicar** un ciclo existente (creando una copia inactiva con grupos propios clonados sin alterar los originales) y, al **Eliminar** un ciclo no vigente, marcar opcionalmente la eliminación de sus grupos exclusivos (con respaldo local previo y conservando intactos los grupos compartidos con otros ciclos).
-2. **Grupos**: crea, edita o **duplica** grupos rotativos (conservando circuitos, duraciones y desfase en *"Sin ciclo"* para no afectar al grupo original) y asigna varios circuitos a la vez. Un circuito puede participar en distintos grupos si pertenecen a **ciclos diferentes**, bloqueando únicamente duplicados dentro del mismo ciclo.
+1. **Ciclos**: define la duración con servicio, la duración sin servicio, el estado **Ciclo activo**, la fecha/hora de inicio y el orden de los grupos; el sistema calcula automáticamente el desfase de cada grupo y muestra primero el ciclo vigente ahora. Dentro de su tuerquita permite **Duplicar** un ciclo existente (creando una copia inactiva con grupos propios clonados sin alterar los originales) y, al **Eliminar** un ciclo no vigente, marcar opcionalmente la eliminación de sus grupos exclusivos (con respaldo local previo y conservando intactos los grupos compartidos con otros ciclos).
+2. **Grupos**: crea, edita o **duplica** grupos rotativos (conservando circuitos, duraciones y desfase en *"Sin ciclo"* para no afectar al grupo original) y gestiona **Circuitos del grupo** desde la propia tuerquita para asignar varios circuitos a la vez. Un circuito puede participar en distintos grupos si pertenecen a **ciclos diferentes**, bloqueando únicamente duplicados dentro del mismo ciclo.
 3. **Fijos**: reglas por días de la semana (`L M X J V S D`), hora de inicio/fin (incluyendo cruce de medianoche) y vigencia opcional por rango de fechas.
 4. **Excepciones**: anulaciones puntuales de **1 día** o por **rango de fechas (Desde / Hasta)** como un registro único, indicando si el circuito estará *Con servicio* o *Sin servicio* y el motivo.
 5. **Relaciones**: vincula un **circuito dependiente** con un **circuito referencia**. Existen 5 tipos:
@@ -121,9 +125,11 @@ Contiene 5 subsecciones (incluyendo el interruptor persistente **Solo vigentes**
 
 - **Panel de Ajustes**: organiza en diseño adaptable Material 3 Expressive *Apariencia e interfaz*, *Zona horaria y formato*, *Sincronización*, *Importar, exportar y respaldos*, *Notificaciones*, *Actualizaciones y descargas* y *Acerca de Luz Isla*, con diálogos, selectores y menús unificados.
 - **Apariencia e interfaz**: tema Claro/Oscuro/Sistema, color dinámico (Android 12+), opción *Centrar la vista en la hora actual* (ventana ±12 h), selector de **etiquetas de horas cada 2 h / 3 h / 4 h**, **Modo Lite (rendimiento)** para desactivar animaciones, rebotes y desenfoques en dispositivos de bajos recursos, animación de los estados eléctricos, barra inferior (*Automático* o *Píldora plegable*), estilo visual de los widgets (*Automático*, *Claro*, *Oscuro*, *Transparente*), ícono dinámico del lanzador y acceso para repetir el asistente inicial.
-- **Zona horaria y formato**: detección automática del sistema o selección manual (GMT / ciudades), formato de reloj de **12 h (AM/PM)** o **24 h** e **Inicio de semana del calendario** (*Automático (Android)*, *Domingo* o *Lunes (ISO 8601)*).
+- **Avisos unificados en toda la app**: las notificaciones rápidas (*snackbars*) al guardar, editar, borrar o sincronizar usan el mismo estilo verde suave con borde sutil de los *tooltips* (adaptado automáticamente a tema claro y oscuro) e incluyen el botón *Cerrar aviso* (`✕`).
+- **Zona horaria y formato**: detección automática del sistema o selección manual (GMT / ciudades), formato de reloj de **24 h** (predeterminado también tras actualizar la app) o **12 h (AM/PM)** e **Inicio de semana del calendario** (*Automático (Android)*, *Domingo* o *Lunes (ISO 8601)*).
+- **Configuración base incluida offline**: la app incorpora dentro del propio APK la configuración base de circuitos, grupos y ciclos (incluyendo el ciclo de rotación `3h/9h`) para funcionar desde el primer instante sin necesitar Internet. Nunca sobrescribe tus cambios personales ni una versión más reciente que ya hayas descargado.
 - **Sincronización** *(fuentes independientes de datos y ciclo solar)*:
-  - **Configuración JSON por HTTPS**: comprueba novedades automáticamente al abrir la app cuando está activada, además de sincronización periódica configurable (*Solo al abrir*, *Cada 1 h*, *Cada 3 h*, *Cada 6 h*, *Cada 12 h* o *Cada 24 h*) y reintento automático al recuperar la conexión. La fuente oficial se muestra de forma limpia como **«Dirección predeterminada»** sin exponer la URL de GitHub, con botones para **Personalizar** una URL alternativa (convierte enlaces `github.com/.../blob/...` a `raw` y codifica espacios) y **Usar dirección predeterminada** para restablecerla en un toque.
+  - **Configuración JSON por HTTPS**: comprueba novedades automáticamente al abrir la app cuando está activada, además de sincronización periódica configurable (*Solo al abrir*, *Cada 1 h*, *Cada 3 h*, *Cada 6 h*, *Cada 12 h* o *Cada 24 h*) y reintento automático al recuperar la conexión. La fuente oficial se muestra de forma limpia como **«Dirección predeterminada»** sin exponer la URL de GitHub, con botones para **Personalizar** una URL alternativa (convierte enlaces `github.com/.../blob/...` a `raw` y codifica espacios) y **Usar dirección predeterminada** para restablecerla en un toque. Si la URL devuelve una versión anterior a la que ya tienes activa, se ignora para evitar retrocesos accidentales.
   - **Resumen de cambios y banner de Inicio**: guarda el último resumen comparativo (`ConfigChangeSummarySheet`, accesible desde *Ver último resumen de cambios* en Ajustes, el botón `[Ver cambios]` en Inicio o al tocar la notificación del sistema), muestra estado discreto por fuente (*Última sincronización: hace … · Versión X*), permite elegir el tiempo de **Autocierre de banners en Inicio** (*Nunca*, *5 s*, *10 s*, *30 s*, *1 min*) y al sincronizar manualmente abre **Resumen de sincronización** para elegir entre *Combinar*, *Reemplazar solo configuración* o *Reemplazar todo* y marcar **«Reemplazar nombres y descripciones personalizadas»** sin afectar favoritos ni *Mi vivienda*.
   - **Horarios solares (Nueva Gerona)**: sincronización automática al abrir si falta la caché del día y actualización diaria cada 24 h en segundo plano en `sunrisesunset.io` (con estado discreto propio) o ajuste manual de amanecer y atardecer.
 - **Importar, exportar y respaldos**: exporta archivos `.json` con versionado diario (`YYYY.MM.DD.N`) o códigos compactos `LUZ1-...` compartibles por WhatsApp o Telegram, e incluye **Restaurar respaldo anterior** para revertir el último cambio.
@@ -135,7 +141,7 @@ Contiene 5 subsecciones (incluyendo el interruptor persistente **Solo vigentes**
 
 ## 7. Widgets e ícono dinámico
 
-- **Widget Favorito / Mi vivienda**: muestra automáticamente el estado de tu vivienda principal o primer favorito, ajustando su tipografía y separando en nuevas líneas el código, nombre y descripción cuando el espacio es reducido.
+- **Widget Favorito / Mi vivienda**: muestra automáticamente el estado de tu vivienda principal o primer favorito, ajustando el tamaño del texto de forma adaptable para evitar recortes en cualquier tamaño (incluido `1×1` micro), con etiqueta compacta `Próx.: <hora>` y el botón de actualizar y la hora siempre arriba a la derecha.
 - **Widget Configurable**: al añadirlo a la pantalla de inicio te permite elegir el circuito específico y el estilo visual de tarjeta (*Automático*, *Claro*, *Oscuro*, *Transparente*).
-- **Widget Todos los favoritos**: muestra en una sola tarjeta compacta y sencilla todos tus circuitos favoritos con su estado y tiempo restante, permitiendo tocar cualquier fila para abrir directamente ese circuito.
+- **Widget Todos los favoritos**: muestra en una sola tarjeta compacta todos tus circuitos favoritos en filas combinadas legibles con su estado, tiempo restante y `Próx.: <hora>`, permitiendo tocar cualquier fila para abrir directamente ese circuito.
 - **Ícono dinámico del lanzador**: cuando está activado en *Ajustes → Apariencia e interfaz*, cambia el ícono de la app según el estado actual de *Mi vivienda* (con servicio, sin servicio o neutral). Los cambios de alias se difieren de forma segura hasta que la aplicación pasa a segundo plano para evitar cierres inesperados mientras estás dentro de la app.

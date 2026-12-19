@@ -15,18 +15,19 @@ app/src/main/java/com/example/
 │   ├── engine/        # ScheduleEngine puro en Kotlin y CalendarWeekUtils (semanas naturales y numeración regional/ISO)
 │   └── version/       # AppVersionConfig (YYYY.MM.DD.N / YYMMDDNN) y AppChangelogCatalog (créditos e historial)
 ├── data/
-│   ├── local/         # Room AppDatabase (v7), DAOs, Entities, RecordOrigin y SeedDataProvider
-│   ├── preferences/   # DataStore Preferences (apariencia, Modo Lite, zona, inicio de semana, ciclo solar, sync HTTPS, actualizaciones, widgets)
+│   ├── local/         # Room AppDatabase (v7), DAOs, Entities, RecordOrigin, SeedDataProvider y BundledConfigProvider (assets/luz_isla_config.json)
+│   ├── preferences/   # DataStore Preferences (apariencia, Modo Lite, zona, inicio de semana, ciclo solar, sync HTTPS, migración v4, actualizaciones, widgets)
 │   └── repository/    # LuzIslaRepository (transacciones atómicas, fusión segura, respaldos y ciclos por membresía)
 ├── transfer/          # ConfigCodec (JSON + firma SHA-256) y CrockfordBase32 (códigos LUZ1-)
-├── sync/              # HttpsSyncManager, ConfigDiffAnalyzer, StartupRefreshCoordinator, ForecastSyncWorker, SolarSyncWorker, AppUpdateWorker, SyncReconnectScheduler, SunriseSunsetService, AppUpdateService, ChangelogSyncService
+├── sync/              # HttpsSyncManager (con guardia anti-retroceso), ConfigDiffAnalyzer, StartupRefreshCoordinator, ForecastSyncWorker, SolarSyncWorker, AppUpdateWorker, SyncReconnectScheduler, SunriseSunsetService, AppUpdateService, ChangelogSyncService
 ├── notifications/     # ScheduleNotificationManager (alertas de horario y avisos deduplicados de versión/cambios) y BroadcastReceivers
-├── widget/            # PrimaryFavoriteWidgetProvider, ConfigurableCircuitWidgetProvider, FavoritesSummaryWidgetProvider, FavoritesWidgetRenderer, LauncherIconManager
+├── widget/            # PrimaryFavoriteWidgetProvider, ConfigurableCircuitWidgetProvider, FavoritesSummaryWidgetProvider, WidgetUpdateHelper (fitTextSizeSp), FavoritesWidgetRenderer, LauncherIconManager
 └── ui/
     ├── theme/         # Tema Material 3 Expressive, LuzIslaMotion, LocalLiteMode, fuentes locales (Space Grotesk, Plus Jakarta Sans, JetBrains Mono) y tokens
-    ├── components/    # ExpressiveDialogs, ExpressiveMenuTokens, ExpressiveSnackbarHost, ConfigChangeSummarySheet, Timeline24hBar, Continuous3DTickerTimeline, DayNightBackdrop, IslaEmblemBadge
-    └── screens/       # Onboarding, Home, Calendar, Circuits y Settings (hub + subpantallas)
+    ├── components/    # ExpressiveDialogs, ExpressiveMenuTokens, ExpressiveSnackbarHost (verde suave + borde), LuzIslaTooltipBox, SingleLineScrollableRow, ConfigChangeSummarySheet, Timeline24hBar, Continuous3DTickerTimeline, DayNightBackdrop, IslaEmblemBadge
+    └── screens/       # Onboarding, Home, Calendar, Circuits (HorizontalPager Edición/Programación + bandejas de acción con tuerquita) y Settings (hub + subpantallas)
 ```
+> La barra de navegación inferior (`ExpressiveFloatingBottomBar` en `MainActivity.kt`) soporta navegación por deslizamiento horizontal entre destinos principales.
 
 ---
 
@@ -70,17 +71,25 @@ La base de datos Room (`luz_isla.db`) se encuentra en **versión 7** con esquema
 - **v2 → v3**: migración de preservación sin eliminación de registros del usuario.
 - **v3 → v4**: añade `endDateEpochDay` a `manual_exceptions` para rangos continuos (`Desde` / `Hasta`).
 - **v4 → v5**: limpieza referencial de reglas, excepciones, relaciones, pronósticos y ciclos huérfanos.
-- **v5 → v6**: añade la columna `dataOrigin` (`RecordOrigin`: `SEED`, `REMOTE_SYNC`, `USER_CUSTOM`, `LEGACY`) para reconciliar sincronizaciones remotas sin sobrescribir personalizaciones locales del usuario.
+- **v5 → v6**: añade la columna `dataOrigin` (`RecordOrigin`: `LOCAL`, `REMOTE`, `LEGACY`) para reconciliar sincronizaciones remotas sin sobrescribir personalizaciones locales del usuario.
 - **v6 → v7**: añade `memberCodesCsv` en `schedule_groups` y migra los códigos de `circuits.groupId` para soportar membresía de circuitos en múltiples ciclos rotativos manteniendo unicidad dentro de cada ciclo.
+
+### Configuración base embebida, migración de preferencias y componentes UI
+- **`SyncBundledConfigTask` + `BundledConfigProvider`**: en cada compilación Gradle copia automáticamente `ConfCircuitos/luz_isla_config.json` hacia `assets/luz_isla_config.json` (`variant.sources.assets.addGeneratedSourceDirectory`). En una instalación limpia, `BundledConfigProvider` valida su firma SHA-256, siembra la base offline sin disparar banner de cambios y registra metadatos silenciosos de línea base (`lastRemoteConfigVersion` / `lastRemoteConfigVersionName`). `HomeViewModel` espera la señal `seedCompleted` antes de evaluar el estado inicial.
+- **Guardia anti-retroceso (`HttpsSyncManager`)**: rechaza respuestas remotas cuyo `configVersion` sea estrictamente menor que `lastRemoteConfigVersion` para impedir degradaciones accidentales respecto a la base embebida o a una sincronización más reciente.
+- **Migración de preferencias (`CURRENT_PREFS_MIGRATION_VERSION = 4`)**: unifica el formato de reloj predeterminado a **24 horas** (`DEFAULT_SYNC_INTERVAL_HOURS = 6`).
+- **Componentes expresivos unificados**: `ExpressiveSnackbarHost` aplica la paleta verde suave (`primaryContainer` / `onPrimaryContainer`, borde de `1.dp` con `primary.copy(alpha = 0.35f)` y `RoundedCornerShape(16.dp)`) en claro y oscuro; `LuzIslaTooltipBox` unifica las ayudas emergentes por pulsación larga; `SingleLineScrollableRow` añade desplazamiento horizontal en una sola línea con desvanecimiento lateral; y `CircuitsScreen` emplea `HorizontalPager` entre *Edición* y *Programación*.
 
 ---
 
 ## 3. Formato JSON (`ConfCircuitos/luz_isla_config.json`)
 
-La carpeta pública [`ConfCircuitos/`](../ConfCircuitos/) contiene la configuración comunitaria predeterminada sincronizada por la app:
+La carpeta pública [`ConfCircuitos/`](../ConfCircuitos/) contiene la configuración comunitaria predeterminada que además se embebe automáticamente en `assets/luz_isla_config.json` durante cada compilación y se sincroniza por HTTPS desde:
 `https://raw.githubusercontent.com/willljp93/Luz-Isla/main/ConfCircuitos/luz_isla_config.json`
 
-### Esquema (`schemaVersion = 1`)
+A la fecha de esta revisión documental, la base embebida actual (`configVersion = 26121901` / `2026.12.19.1`) contiene **18 circuitos**, **13 grupos**, **3 ciclos** (incluido `3h/9h`), **3 reglas fijas** y **1 relación**.
+
+### Esquema ilustrativo (`schemaVersion = 1`)
 
 ```json
 {
@@ -194,7 +203,7 @@ La carpeta pública [`ConfCircuitos/`](../ConfCircuitos/) contiene la configurac
 
 | Servicio | Política y frecuencia | Comportamiento offline |
 | :--- | :--- | :--- |
-| **GitHub Raw (`ConfCircuitos/luz_isla_config.json`)** | Comprobación al abrir la app si está activa + `ForecastSyncWorker` configurable (`Solo al abrir`, `1 h`, `3 h`, `6 h` [defecto tras migración v2], `12 h`, `24 h`). | Conserva programación local, registra fallo técnico en Ajustes, muestra banner simple `"Sin conexión · datos locales"` y agenda reintento al reconectar. |
+| **GitHub Raw (`ConfCircuitos/luz_isla_config.json`)** | Comprobación al abrir la app si está activa + `ForecastSyncWorker` configurable (`Solo al abrir`, `1 h`, `3 h`, `6 h` [defecto], `12 h`, `24 h`). Guardia anti-retroceso frente a `lastRemoteConfigVersion`. | Conserva programación local (incluida la base embebida), registra fallo técnico en Ajustes, muestra banner simple `"Sin conexión · datos locales"` y agenda reintento al reconectar. |
 | **GitHub Raw (`CHANGELOG_LITE.md`)** | Caché local aislada en DataStore válida por `6 h` + refresco manual desde *Acerca de Luz Isla* (`scripts/generate_changelog_lite.py` lo sincroniza desde `CHANGELOG.md`). | Muestra la última copia cacheada (*GitHub • Sincronizado*) o el historial resumido incluido en `AppChangelogCatalog` (*Incluido en la app*). |
 | **GitHub Releases API** (`willljp93/Luz-Isla`) | Comprobación al abrir la app si `notifyAppUpdates` está activo + `AppUpdateWorker` (`Solo al abrir`, `6 h`, `12 h`, `24 h`, `48 h`). Banner informativo descartable por versión (`lastDismissedUpdateTag`). | Devuelve el último estado cacheado y agenda reintento al recuperar conectividad sin bloquear la app. |
 | **SunriseSunset.io** | Al abrir la app si falta la caché diaria de Nueva Gerona (`21.8867, -82.8056`) + `SolarSyncWorker` cada `24 h`. Emite banner de éxito en Inicio solo si cambian las horas calculadas (sin notificación del sistema). | Usa la caché más reciente o los valores locales configurados (`06:30`–`18:30` por defecto) y agenda reintento al reconectar. |
@@ -205,9 +214,17 @@ La carpeta pública [`ConfCircuitos/`](../ConfCircuitos/) contiene la configurac
 
 ### Versionado único (`version.properties`)
 `version.properties` centraliza el versionado diario `YYYY.MM.DD.N`:
-- Formato compacto `versionCode = (YY * 1_000_000) + (MM * 10_000) + (DD * 100) + N` (por ejemplo `2026.12.13.1` → `26121301`).
+- Formato compacto `versionCode = (YY * 1_000_000) + (MM * 10_000) + (DD * 100) + N` (ejemplo genérico: `YYYY.MM.DD.N` → `YYMMDDNN`).
 
 `app/build.gradle.kts` lee directamente `version.properties` como fuente predeterminada (con validación estricta de fecha real de calendario `LocalDate` y `APP_VERSION_BUILD` en `1..99`, fallando si falta o es inválido) y acepta sobrescritura validada mediante `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId` (manteniendo `com.aistudio.luzisla.ijvapp` como predeterminado de desarrollo local y exigiendo `com.threeare.luzisla` en Releases oficiales).
+
+### Optimización Release (R8) y dependencias principales
+El tipo de compilación `release` habilita **`isMinifyEnabled = true`** y **`isShrinkResources = true`** con reglas específicas en `app/proguard-rules.pro` (serialización `kotlinx.serialization`, entidades/DAOs/base de datos Room, `WorkManager`, widgets y receptores del manifiesto, DataStore y acceso reflectivo necesario).
+
+Versiones estables alineadas en `gradle/libs.versions.toml` (`compileSdk 36.1`):
+- `activity-compose`: `1.13.1` · `lifecycle-*`: `2.10.0` · `navigation-compose`: `2.9.8`
+- `room-*`: `2.8.5` · `datastore-preferences`: `1.3.0` · `work-runtime-ktx`: `2.12.0`
+- `kotlinx-coroutines-*`: `1.11.0` · `kotlinx-serialization-json`: `1.13.0` · `desugar_jdk_libs`: `2.1.5` · `androidx.test:core`: `1.7.0`
 
 ### Workflows independientes de GitHub Actions
 1. **CI automático sin Releases (`.github/workflows/android-ci.yml`)**:

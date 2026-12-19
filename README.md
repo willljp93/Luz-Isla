@@ -46,13 +46,16 @@ Luz Isla es una aplicación Android *offline-first* para consultar, organizar y 
 
 ### Administrar la programación
 - Crear y editar circuitos, nombres, comentarios y favoritos, con ordenamiento predeterminado por **Código oficial (`A–Z`)**, además de **Orden manual**, **Nombre** o **Modalidad**.
+- Filtrar en **Edición** por **Fijos**, **Rotativos**, **Personalizados** (circuitos origen en relaciones o excepciones) y **Favoritos** en una barra deslizable que oculta los filtros vacíos.
+- Tarjetas de **Edición** y **Programación** con texto completo sin recortes, estrella visible a la izquierda y botón de **tuerquita** a la derecha que despliega con animación una fila inferior de acciones con etiqueta (*Eliminar*, *Editar*, *Ocultar/Ver*, *Subir*, *Bajar* y *Circuitos del grupo* en Grupos).
 - Definir **grupos rotativos por ciclo** (reutilizando circuitos en ciclos distintos sin duplicarlos dentro de un mismo ciclo) y ciclos con duración de servicio/afectación, estado activo y desfases, **duplicación de ciclos y grupos**, borrado opcional de grupos exclusivos con respaldo previo e interruptor persistente **Solo vigentes**.
 - Configurar **horarios fijos** por días de la semana y rangos de vigencia.
 - Añadir **excepciones manuales** para fechas concretas o períodos.
 - Establecer relaciones entre circuitos, como mismo horario, horario inverso o dependiente.
 
 ### Sincronizar, importar y compartir
-- Control independiente de fuentes externas: **Configuración JSON comunitaria** por HTTPS (mostrada como **Dirección predeterminada** con opción de personalizar y restaurar en un toque), **horarios solares de Nueva Gerona** y **actualizaciones en GitHub Releases**, con comprobación automática al abrir la app cuando están activadas, intervalos configurables en segundo plano y reintento al recuperar la conexión.
+- **Base inicial embebida lista sin internet:** la configuración comunitaria actual (`ConfCircuitos/luz_isla_config.json`) se incluye automáticamente en el APK al compilar, de modo que la app funciona desde el primer arranque sin requerir descarga ni sobrescribir nunca datos de usuarios existentes ni disparar avisos falsos en instalaciones limpias.
+- Control independiente de fuentes externas: **Configuración JSON comunitaria** por HTTPS (mostrada como **Dirección predeterminada** con opción de personalizar y restaurar en un toque), **horarios solares de Nueva Gerona** y **actualizaciones en GitHub Releases**, con comprobación automática al abrir la app cuando están activadas, intervalos configurables en segundo plano, protección contra versiones remotas más antiguas y reintento al recuperar la conexión.
 - Revisión previa unificada (**Resumen de sincronización**) tanto al importar archivos JSON como al sincronizar manualmente por URL, con opción dedicada para conservar o **reemplazar nombres y descripciones personalizadas** sin afectar favoritos ni *Mi vivienda*.
 - **Banner único de estado en Inicio** con prioridad (`Error > Éxito > Info`), autocierre configurable (`10 s` por defecto), **resumen de cambios de circuitos** consultable desde el banner, Ajustes o la notificación (resaltando *Mi vivienda* y favoritos) y descarte por versión en avisos de nueva app.
 - Importar y exportar archivos JSON con suma de verificación SHA-256.
@@ -62,14 +65,16 @@ Luz Isla es una aplicación Android *offline-first* para consultar, organizar y 
 ### Recibir avisos y consultar widgets
 - Configurar notificaciones locales relacionadas con los cambios de servicio programados y elegir si recibir avisos de nuevas versiones de la app.
 - Elegir la anticipación de los avisos y si se aplican a todos los circuitos o solo a favoritos.
-- Añadir widgets para consultar un circuito favorito, elegir cualquier circuito o ver **todos los favoritos en un solo widget compacto**, con ajuste automático al tamaño y salto de línea.
+- Añadir widgets adaptativos para consultar un circuito favorito, elegir cualquier circuito o ver **todos los favoritos en un solo widget compacto**, con ajuste automático al tamaño y sin recortes.
 - Utilizar el icono dinámico del lanzador asociado al estado programado de Mi vivienda, con aplicación segura al pasar a segundo plano.
 
 ### Personalizar la experiencia
 - Interfaz basada en **Material Design 3 Expressive** con movimiento físico por resortes, escala táctil al pulsar, tipografía modular (`Space Grotesk`, `Plus Jakarta Sans`, `JetBrains Mono`), tema claro, oscuro o del sistema y colores dinámicos en Android 12+.
+- **Navegación por deslizamiento horizontal**: desliza sobre la barra inferior para cambiar de sección principal y dentro de **Circuitos** para alternar entre **Edición** y **Programación**.
+- **Tooltips de pulsación larga y snackbars unificados**: etiquetas de ayuda verde suave con borde sutil del tema al mantener pulsado un botón de icono y avisos emergentes con el mismo estilo Material 3 en claro y oscuro.
 - **Modo Lite (rendimiento)** para dispositivos de bajos recursos que desactiva animaciones, rebotes, desenfoques, elevaciones y pulsos eléctricos.
 - Diálogos, hojas de detalles, selectores de fecha/hora/zona horaria, menús desplegables y snackbars unificados bajo componentes M3 Expressive.
-- Preferencias de zona horaria, formato de 12 o 24 horas, inicio de semana del calendario, ventana centrada **±12 h** en Hoy y paso configurable de etiquetas horarias (**2 h**, **3 h** o **4 h**) en la línea de tiempo.
+- Preferencias de zona horaria, formato **24 horas** predeterminado (con opción de cambiar a **12 horas**), inicio de semana del calendario, ventana centrada **±12 h** en Hoy y paso configurable de etiquetas horarias (**2 h**, **3 h** o **4 h**) en la línea de tiempo.
 - Pantallas adaptables a diferentes tamaños y resoluciones (`NavigationBar` flotante / `NavigationRail`).
 
 ---
@@ -130,10 +135,11 @@ También puedes consultar nuevas versiones desde **Ajustes → Actualizaciones y
 
 - **Kotlin** y **Jetpack Compose** (`Compose BOM 2026.06.01`).
 - **Material Design 3 Expressive** (`graphics-shapes`, animaciones por resortes y fuentes locales integradas).
-- Arquitectura **MVVM** y flujos reactivos con Coroutines / StateFlow.
-- **Room** (v7) para persistencia local.
-- **DataStore** para preferencias.
-- **WorkManager** y alarmas para tareas y notificaciones programadas.
+- Arquitectura **MVVM** y flujos reactivos con Coroutines `1.11.0` / StateFlow.
+- **Room** `2.8.5` (esquema v7) para persistencia local y semilla embebida validada por SHA-256.
+- **DataStore Preferences** `1.3.0` para preferencias.
+- **WorkManager** `2.12.0` y alarmas para tareas y notificaciones programadas.
+- **R8** (`isMinifyEnabled = true`, `isShrinkResources = true`) en compilaciones `release` oficiales.
 - **Gradle** y **GitHub Actions** para pruebas, compilaciones y publicaciones.
 
 ## Compilar desde el código fuente
@@ -144,7 +150,7 @@ También puedes consultar nuevas versiones desde **Ajustes → Actualizaciones y
 - Gradle Wrapper incluido en el repositorio (`Gradle 9.9.3`).
 
 ### Versionado y Package ID
-La fuente única de verdad es [`version.properties`](version.properties) con formato `YYYY.MM.DD.N` y `versionCode` compacto `YYMMDDNN` (por ejemplo, `2026.12.13.1` → `26121301`). `app/build.gradle.kts` valida calendario y rango `1..99` directamente desde `version.properties`, usa `com.aistudio.luzisla.ijvapp` como `applicationId` predeterminado de desarrollo local y acepta `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId` (`com.threeare.luzisla` en Releases oficiales).
+La fuente única de verdad es [`version.properties`](version.properties) con formato `YYYY.MM.DD.N` y `versionCode` compacto `YYMMDDNN`. `app/build.gradle.kts` valida calendario y rango `1..99` directamente desde `version.properties`, incrusta automáticamente `ConfCircuitos/luz_isla_config.json` en `assets` en cada compilación, usa `com.aistudio.luzisla.ijvapp` como `applicationId` predeterminado de desarrollo local y acepta `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId` (`com.threeare.luzisla` en Releases oficiales).
 
 ### Comandos
 
