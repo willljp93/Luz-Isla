@@ -18,7 +18,9 @@ import generate_changelog_lite as gcl  # noqa: E402
 import validate_version_bump_pr as vbp  # noqa: E402
 
 Runner = Callable[[Sequence[str], Optional[dict[str, str]]], subprocess.CompletedProcess]
-ALLOWED_CHANGELOG_FILES = ("CHANGELOG.md", "CHANGELOG_LITE.md")
+ALLOWED_CHANGELOG_FILES = vbp.ALLOWED_CHANGELOG_FILES
+APP_CATALOG_REL_PATH = gcl.DEFAULT_APP_CATALOG_PATH
+CHANGELOG_TEST_REL_PATH = gcl.DEFAULT_CHANGELOG_TEST_PATH
 
 
 def default_runner(
@@ -154,6 +156,14 @@ def prepare_and_merge_changelog_sync_pr(
         main_lite_res = run_git(["show", "origin/main:CHANGELOG_LITE.md"], check=False)
         main_lite_text = main_lite_res.stdout if main_lite_res.returncode == 0 else ""
 
+        main_cat_res = run_git(["show", f"origin/main:{APP_CATALOG_REL_PATH}"], check=False)
+        has_main_catalog = main_cat_res.returncode == 0 and bool(main_cat_res.stdout.strip())
+        main_cat_text = main_cat_res.stdout if has_main_catalog else ""
+
+        main_test_res = run_git(["show", f"origin/main:{CHANGELOG_TEST_REL_PATH}"], check=False)
+        has_main_test = main_test_res.returncode == 0 and bool(main_test_res.stdout.strip())
+        main_test_text = main_test_res.stdout if has_main_test else ""
+
         fallback_body = _build_fallback_body_from_git(run_git, prev_tag)
         updated_cl_text, cl_changed = gcl.promote_unreleased_section(
             changelog_text=main_cl_text,
@@ -166,10 +176,21 @@ def prepare_and_merge_changelog_sync_pr(
         expected_lite_text = gcl.render_lite_markdown(entries)
         gcl.validate_lite_structure(expected_lite_text)
 
+        updated_cat_text, cat_changed = (
+            gcl.update_app_changelog_catalog_text(main_cat_text, entries)
+            if has_main_catalog
+            else ("", False)
+        )
+        updated_test_text, test_changed = (
+            gcl.update_changelog_sync_test_text(main_test_text, entries[0].version)
+            if has_main_test
+            else ("", False)
+        )
+
         lite_changed = main_lite_text != expected_lite_text
-        if not cl_changed and not lite_changed:
+        if not cl_changed and not lite_changed and not cat_changed and not test_changed:
             print(
-                f"origin/main ya tiene CHANGELOG.md ({norm_ver}) y CHANGELOG_LITE.md sincronizados; no se requiere PR."
+                f"origin/main ya tiene CHANGELOG.md ({norm_ver}), CHANGELOG_LITE.md y catálogo Android sincronizados; no se requiere PR."
             )
             append_summary(
                 summary_path,
@@ -217,7 +238,7 @@ def prepare_and_merge_changelog_sync_pr(
             if unexpected:
                 msg = (
                     f"::error::La rama remota '{branch_name}' ya existe y contiene cambios inesperados "
-                    f"fuera de CHANGELOG.md/CHANGELOG_LITE.md ({', '.join(unexpected)}). "
+                    f"fuera de los archivos permitidos de changelog ({', '.join(unexpected)}). "
                     "Se aborta para evitar sobrescribir trabajo."
                 )
                 print(msg, file=sys.stderr)
@@ -230,16 +251,34 @@ def prepare_and_merge_changelog_sync_pr(
 
             rem_cl = run_git(["show", f"origin/{branch_name}:CHANGELOG.md"], check=False)
             rem_lite = run_git(["show", f"origin/{branch_name}:CHANGELOG_LITE.md"], check=False)
+            rem_cat = (
+                run_git(["show", f"origin/{branch_name}:{APP_CATALOG_REL_PATH}"], check=False)
+                if has_main_catalog
+                else None
+            )
+            rem_test = (
+                run_git(["show", f"origin/{branch_name}:{CHANGELOG_TEST_REL_PATH}"], check=False)
+                if has_main_test
+                else None
+            )
+            cat_matches = (not has_main_catalog) or (
+                rem_cat is not None and rem_cat.returncode == 0 and rem_cat.stdout == updated_cat_text
+            )
+            test_matches = (not has_main_test) or (
+                rem_test is not None and rem_test.returncode == 0 and rem_test.stdout == updated_test_text
+            )
             if (
                 rem_cl.returncode == 0
                 and rem_lite.returncode == 0
                 and rem_cl.stdout == updated_cl_text
                 and rem_lite.stdout == expected_lite_text
+                and cat_matches
+                and test_matches
             ):
                 branch_already_up_to_date = True
                 print(
-                    f"La rama remota '{branch_name}' ya contiene exactamente CHANGELOG.md y "
-                    "CHANGELOG_LITE.md actualizados; se omite commit/push duplicado."
+                    f"La rama remota '{branch_name}' ya contiene exactamente CHANGELOG.md, "
+                    "CHANGELOG_LITE.md y el catálogo Android actualizados; se omite commit/push duplicado."
                 )
 
         # 3. Crear o actualizar la rama únicamente si hace falta
@@ -252,6 +291,24 @@ def prepare_and_merge_changelog_sync_pr(
             with open(lite_path, "w", encoding="utf-8") as f:
                 f.write(expected_lite_text)
 
+            files_to_add = []
+            if cl_changed:
+                files_to_add.append("CHANGELOG.md")
+            if lite_changed:
+                files_to_add.append("CHANGELOG_LITE.md")
+            if has_main_catalog and cat_changed:
+                cat_path = os.path.join(repo_root, APP_CATALOG_REL_PATH)
+                os.makedirs(os.path.dirname(cat_path), exist_ok=True)
+                with open(cat_path, "w", encoding="utf-8") as f:
+                    f.write(updated_cat_text)
+                files_to_add.append(APP_CATALOG_REL_PATH)
+            if has_main_test and test_changed:
+                test_path = os.path.join(repo_root, CHANGELOG_TEST_REL_PATH)
+                os.makedirs(os.path.dirname(test_path), exist_ok=True)
+                with open(test_path, "w", encoding="utf-8") as f:
+                    f.write(updated_test_text)
+                files_to_add.append(CHANGELOG_TEST_REL_PATH)
+
             actor_name = (
                 "luz-isla-release-bot[bot]"
                 if token_source == "github_app"
@@ -261,11 +318,6 @@ def prepare_and_merge_changelog_sync_pr(
             run_git(["config", "user.name", actor_name])
             run_git(["config", "user.email", actor_email])
 
-            files_to_add = []
-            if cl_changed:
-                files_to_add.append("CHANGELOG.md")
-            if lite_changed:
-                files_to_add.append("CHANGELOG_LITE.md")
             run_git(["add", *files_to_add])
 
             commit_msg = f"docs: sync CHANGELOG and CHANGELOG_LITE after release v{norm_ver}"
@@ -286,11 +338,13 @@ def prepare_and_merge_changelog_sync_pr(
         # 4. Crear o reutilizar PR (idempotente)
         pr_title = f"docs: actualizar CHANGELOG y CHANGELOG_LITE tras {release_tag}"
         pr_body = (
-            f"Promueve `[Unreleased]` (si aún estaba pendiente) a `[{norm_ver}]` en `CHANGELOG.md` "
-            f"y regenera `CHANGELOG_LITE.md` tras la publicación oficial de `{release_tag}`.\n\n"
-            "Este Pull Request modifica exclusivamente `CHANGELOG.md` y/o `CHANGELOG_LITE.md`, "
-            "respeta las reglas de protección de `main` y ejecuta la validación automática ligera "
-            "(`generate_changelog_lite.py --check` y `test_generate_changelog_lite.py`)."
+            f"Promueve `[Unreleased]` (si aún estaba pendiente) a `[{norm_ver}]` en `CHANGELOG.md`, "
+            f"regenera `CHANGELOG_LITE.md` y sincroniza `AppChangelogCatalog.bundledLiteHistory()` y "
+            f"`ChangelogSyncTest` tras la publicación oficial de `{release_tag}`.\n\n"
+            "Este Pull Request modifica exclusivamente archivos de historial y sus regiones administradas "
+            "de paridad Android, respeta las reglas de protección de `main` y ejecuta la validación "
+            "automática ligera (`validate-changelog-sync`, `generate_changelog_lite.py --check --check-app` "
+            "y `test_generate_changelog_lite.py`)."
         )
         compare_url = (
             f"https://github.com/{repo_slug}/compare/main...{branch_name}?expand=1"

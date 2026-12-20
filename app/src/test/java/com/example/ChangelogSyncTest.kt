@@ -124,7 +124,7 @@ class ChangelogSyncTest {
         val repoFile = repoCandidates.firstOrNull { it.exists() }
         val bundled = AppChangelogCatalog.bundledLiteHistory()
         assertTrue(bundled.isNotEmpty())
-        assertEquals("v2026.12.19.2", bundled.first().version)
+        assertEquals("v2026.12.19.3", bundled.first().version)
         bundled.forEach { entry ->
             assertTrue("Expected sections for ${entry.version}", entry.sections.isNotEmpty())
             entry.sections.forEach { section ->

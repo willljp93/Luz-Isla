@@ -21,7 +21,12 @@ REQUIRED_KEYS = (
 )
 BRANCH_PREFIX = "automation/bump-version-after-"
 CHANGELOG_BRANCH_PREFIX = "automation/sync-changelog-after-"
-ALLOWED_CHANGELOG_FILES = ("CHANGELOG.md", "CHANGELOG_LITE.md")
+ALLOWED_CHANGELOG_FILES = (
+    "CHANGELOG.md",
+    "CHANGELOG_LITE.md",
+    "app/src/main/java/com/example/domain/version/AppChangelogCatalog.kt",
+    "app/src/test/java/com/example/ChangelogSyncTest.kt",
+)
 MIN_YEAR = 2024
 MAX_YEAR = 2099
 MIN_BUILD = 1
@@ -343,6 +348,64 @@ def validate_version_bump_pr(
     }
 
 
+def validate_changelog_sync_pr(
+    *,
+    repo_root: str,
+    base_ref: str,
+    head_ref: str,
+    base_sha: str,
+    head_sha: str,
+) -> dict:
+    """Verifica que un PR automation/sync-changelog-after-* solo toque archivos permitidos y regiones administradas Kotlin."""
+    if base_ref != "main":
+        raise VersionBumpValidationError(
+            f"Rama destino inválida para changelog_sync: se esperaba 'main', se recibió '{base_ref}'."
+        )
+    if not head_ref.startswith(CHANGELOG_BRANCH_PREFIX):
+        raise VersionBumpValidationError(
+            f"La rama origen '{head_ref}' no comienza por '{CHANGELOG_BRANCH_PREFIX}'."
+        )
+    diff_entries = get_git_diff_entries(repo_root, base_sha, head_sha)
+    if not diff_entries:
+        raise VersionBumpValidationError("El diff del PR de sincronización de changelog está vacío.")
+    unexpected = [
+        f"{st}:{p}"
+        for st, p in diff_entries
+        if not (st in ("M", "A") and p in ALLOWED_CHANGELOG_FILES)
+    ]
+    if unexpected:
+        raise VersionBumpValidationError(
+            f"El PR de changelog modifica archivos no permitidos: {', '.join(unexpected)}"
+        )
+
+    import generate_changelog_lite as gcl  # noqa: E402
+
+    managed_checks = (
+        ("app/src/main/java/com/example/domain/version/AppChangelogCatalog.kt", "catalog"),
+        ("app/src/test/java/com/example/ChangelogSyncTest.kt", "test"),
+    )
+    changed_paths = {p for _, p in diff_entries}
+    for rel_path, kind in managed_checks:
+        if rel_path not in changed_paths:
+            continue
+        base_text = read_git_file_at_commit(repo_root, base_sha, rel_path)
+        head_text = read_git_file_at_commit(repo_root, head_sha, rel_path)
+        if base_text is None or head_text is None:
+            raise VersionBumpValidationError(
+                f"No se pudo leer base/head para '{rel_path}' durante la validación de changelog_sync."
+            )
+        if gcl.strip_managed_region(base_text, kind) != gcl.strip_managed_region(head_text, kind):
+            raise VersionBumpValidationError(
+                f"'{rel_path}' contiene cambios fuera de la región administrada de historial."
+            )
+
+    return {
+        "base_ref": base_ref,
+        "head_ref": head_ref,
+        "changed_files": [p for _, p in diff_entries],
+    }
+
+
 def write_step_output(path: str, pairs: Iterable[Tuple[str, str]]) -> None:
     if not path:
         return
@@ -412,6 +475,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "--github-step-summary", default=os.environ.get("GITHUB_STEP_SUMMARY", "")
     )
 
+    p_cl = sub.add_parser(
+        "validate-changelog-sync",
+        help="Verifica que un PR de sync de changelog solo altere archivos y regiones permitidas",
+    )
+    p_cl.add_argument("--base-ref", required=True)
+    p_cl.add_argument("--head-ref", required=True)
+    p_cl.add_argument("--base-sha", required=True)
+    p_cl.add_argument("--head-sha", required=True)
+    p_cl.add_argument("--repo-root", default=".")
+
     args = parser.parse_args(argv)
 
     if args.command == "classify":
@@ -463,6 +536,24 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             f"(versionCode={info['new_version_code']})"
         )
         append_step_summary(args.github_step_summary, build_success_summary(info))
+        return 0
+
+    if args.command == "validate-changelog-sync":
+        try:
+            info = validate_changelog_sync_pr(
+                repo_root=args.repo_root,
+                base_ref=args.base_ref,
+                head_ref=args.head_ref,
+                base_sha=args.base_sha,
+                head_sha=args.head_sha,
+            )
+        except (VersionBumpValidationError, ValueError) as exc:
+            print(f"::error::{exc}", file=sys.stderr)
+            return 1
+        print(
+            "Validación ligera de changelog_sync satisfactoria: "
+            + ", ".join(info["changed_files"])
+        )
         return 0
 
     return 2

@@ -150,8 +150,12 @@ Texto suelto sin categorías.
         raw = """# Changelog – Luz Isla
 
 ## [Unreleased]
+
 <!--
-Plantilla de ejemplo
+Plantilla de ejemplo:
+## [YYYY.MM.DD.N] - YYYY-MM-DD (`Build YYMMDDNN`)
+### Agregado
+- ...
 -->
 
 ### Agregado
@@ -169,8 +173,11 @@ Plantilla de ejemplo
         )
         self.assertTrue(changed)
         self.assertIn("## [2026.12.19.1] - 2026-12-19 (`Build 26121901`)", promoted)
-        self.assertIn("Plantilla de ejemplo", promoted)
+        self.assertIn("<!--\nPlantilla de ejemplo:\n## [YYYY.MM.DD.N] - YYYY-MM-DD (`Build YYMMDDNN`)\n### Agregado\n- ...\n-->", promoted)
         self.assertIn("### Agregado\n- Nueva función visible.", promoted)
+        # La plantilla comentada nunca debe fugarse fuera del comentario ni aparecer en LITE
+        entries = gen.parse_changelog_entries(promoted, use_curated=False)
+        self.assertEqual([e.version for e in entries], ["2026.12.19.1", "2026.12.13.1"])
 
         # Segunda ejecución idempotente: sin cambios
         promoted_again, changed_again = gen.promote_unreleased_section(
@@ -179,19 +186,108 @@ Plantilla de ejemplo
         self.assertFalse(changed_again)
         self.assertEqual(promoted_again, promoted)
 
+    def test_placeholder_template_is_ignored_and_rejected_in_lite(self) -> None:
+        uncommented_template = """# Changelog
+## [2026.12.19.3] - 2026-12-19
+
+### Cambiado
+- Ajuste menor.
+
+## [YYYY.MM.DD.N] - YYYY-MM-DD
+
+### Cambiado
+- Plantilla.
+"""
+        entries = gen.parse_changelog_entries(uncommented_template, use_curated=False)
+        self.assertEqual([e.version for e in entries], ["2026.12.19.3"])
+
+        bad_lite = """# Historial resumido — Luz Isla
+## [YYYY.MM.DD.N] - YYYY-MM-DD
+
+### Cambiado
+- Plantilla.
+"""
+        with self.assertRaises(ValueError):
+            gen.validate_lite_structure(bad_lite)
+
+    def test_sync_app_updates_catalog_and_test_idempotently(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cl_path = os.path.join(tmp, "CHANGELOG.md")
+            lite_path = os.path.join(tmp, "CHANGELOG_LITE.md")
+            cat_path = os.path.join(tmp, "AppChangelogCatalog.kt")
+            test_path = os.path.join(tmp, "ChangelogSyncTest.kt")
+
+            with open(cl_path, "w", encoding="utf-8") as f:
+                f.write(VALID_CHANGELOG)
+            with open(cat_path, "w", encoding="utf-8") as f:
+                f.write(
+                    "object AppChangelogCatalog {\n"
+                    "    fun bundledLiteHistory(currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME): List<AppReleaseLiteSummary> = listOf(\n"
+                    "        AppReleaseLiteSummary(\n"
+                    '            version = "v1.0.0",\n'
+                    '            dateLabel = "Inicial",\n'
+                    "            sections = listOf()\n"
+                    "        )\n"
+                    "    )\n"
+                    "}\n"
+                )
+            with open(test_path, "w", encoding="utf-8") as f:
+                f.write('assertEquals("v1.0.0", bundled.first().version)\n')
+
+            # Debe fallar --check-app antes de sincronizar
+            gen.main(["--ignore-curated", "--changelog", cl_path, "--output", lite_path])
+            self.assertEqual(
+                gen.main([
+                    "--check", "--check-app", "--ignore-curated",
+                    "--changelog", cl_path, "--output", lite_path,
+                    "--app-catalog", cat_path, "--changelog-test", test_path,
+                ]),
+                1,
+            )
+
+            # Sincronizar y verificar
+            self.assertEqual(
+                gen.main([
+                    "--sync-app", "--ignore-curated",
+                    "--changelog", cl_path, "--output", lite_path,
+                    "--app-catalog", cat_path, "--changelog-test", test_path,
+                ]),
+                0,
+            )
+            self.assertEqual(
+                gen.main([
+                    "--check", "--check-app", "--ignore-curated",
+                    "--changelog", cl_path, "--output", lite_path,
+                    "--app-catalog", cat_path, "--changelog-test", test_path,
+                ]),
+                0,
+            )
+            with open(cat_path, "r", encoding="utf-8") as f:
+                cat_text = f.read()
+            with open(test_path, "r", encoding="utf-8") as f:
+                test_text = f.read()
+            self.assertIn('version = "v2026.12.20.1"', cat_text)
+            self.assertIn('dateLabel = "20/12/2026"', cat_text)
+            self.assertIn('assertEquals("v2026.12.20.1", bundled.first().version)', test_text)
+
     def test_repo_changelog_lite_is_in_sync_and_contains_2026_12_19_1(self) -> None:
         repo_root = os.path.dirname(SCRIPT_DIR)
         lite_path = os.path.join(repo_root, "CHANGELOG_LITE.md")
         rc = gen.main([
             "--check",
+            "--check-app",
             "--changelog", os.path.join(repo_root, "CHANGELOG.md"),
             "--output", lite_path,
+            "--app-catalog", os.path.join(repo_root, gen.DEFAULT_APP_CATALOG_PATH),
+            "--changelog-test", os.path.join(repo_root, gen.DEFAULT_CHANGELOG_TEST_PATH),
         ])
         self.assertEqual(rc, 0)
         with open(lite_path, "r", encoding="utf-8") as f:
             text = f.read()
+        self.assertIn("## [2026.12.19.3] - 2026-12-19", text)
         self.assertIn("## [2026.12.19.2] - 2026-12-19", text)
         self.assertIn("## [2026.12.19.1] - 2026-12-19", text)
+        self.assertNotIn("YYYY.MM.DD.N", text)
         self.assertNotIn("Unreleased", text)
         self.assertNotIn("`", text)
 

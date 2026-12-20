@@ -15,6 +15,8 @@ MAX_BULLETS_PER_SECTION = 4
 MAX_BULLET_CHARS = 95
 ALLOWED_SECTIONS: Tuple[str, ...] = ("Agregado", "Cambiado", "Corregido", "Eliminado")
 DEFAULT_MAINTENANCE_BULLET = "Mejoras internas y correcciones menores de estabilidad."
+DEFAULT_APP_CATALOG_PATH = "app/src/main/java/com/example/domain/version/AppChangelogCatalog.kt"
+DEFAULT_CHANGELOG_TEST_PATH = "app/src/test/java/com/example/ChangelogSyncTest.kt"
 
 LITE_HEADER = (
     "# Historial resumido — Luz Isla\n\n"
@@ -23,6 +25,12 @@ LITE_HEADER = (
 
 SECTION_HEADER_RE = re.compile(r"^##\s+\[([^\]]+)\](.*)$", re.MULTILINE)
 SUBSECTION_RE = re.compile(r"^###\s+(.+?)\s*$", re.MULTILINE)
+BUNDLED_HISTORY_SIG_RE = re.compile(
+    r"(?m)^(?P<indent>[ \t]*)fun\s+bundledLiteHistory\s*\([^)]*\)\s*:\s*List<AppReleaseLiteSummary>\s*=\s*listOf\("
+)
+TEST_FIRST_VERSION_RE = re.compile(
+    r'(assertEquals\(\s*")([^"]+)("\s*,\s*bundled\.first\(\)\.version\s*\))'
+)
 ISO_DATE_RE = re.compile(r"\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b")
 URL_RE = re.compile(r"https?://\S+")
 MD_LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]+\)")
@@ -348,6 +356,24 @@ def strip_html_comments(text: str) -> str:
     return re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
 
 
+def mask_html_comments(text: str) -> str:
+    """Reemplaza el contenido de comentarios HTML por espacios preservando índices y saltos de línea."""
+    def _blank(match: re.Match[str]) -> str:
+        return re.sub(r"[^\n]", " ", match.group(0))
+
+    return re.sub(r"<!--.*?-->", _blank, text, flags=re.DOTALL)
+
+
+def is_placeholder_version(version: str) -> bool:
+    """Detecta encabezados de plantilla como 'YYYY.MM.DD.N' que nunca deben tratarse como releases reales."""
+    norm = version.strip().lstrip("vV")
+    if not norm:
+        return True
+    if norm.upper() == "YYYY.MM.DD.N":
+        return True
+    return bool(re.search(r"\b(?:YYYY|MM|DD)\b", norm))
+
+
 def version_sort_key(version: str) -> Tuple[int, ...]:
     nums = [int(part) for part in re.findall(r"\d+", version)]
     if len(nums) == 4 and nums[0] >= 2000:
@@ -588,7 +614,7 @@ def parse_changelog_entries(changelog_text: str, use_curated: bool = True) -> Li
     for idx, match in enumerate(matches):
         raw_version = match.group(1).strip()
         header_rest = match.group(2).strip()
-        if not raw_version or raw_version.lower() == "unreleased":
+        if not raw_version or raw_version.lower() == "unreleased" or is_placeholder_version(raw_version):
             continue
 
         norm_version = raw_version.lstrip("vV")
@@ -643,6 +669,8 @@ def validate_lite_structure(lite_text: str) -> None:
         ver = match.group(1).strip().lstrip("vV")
         if ver.lower() == "unreleased":
             raise ValueError("CHANGELOG_LITE.md no debe contener la sección [Unreleased].")
+        if is_placeholder_version(ver):
+            raise ValueError(f"CHANGELOG_LITE.md no debe contener la plantilla [{ver}].")
 
         start = match.end()
         end = matches[idx + 1].start() if idx + 1 < len(matches) else len(clean)
@@ -720,17 +748,15 @@ def promote_unreleased_section(
     if existing_ver_re.search(clean):
         return changelog_text, False
 
-    unrel_re = re.compile(
-        r"(?ms)(^##\s+\[Unreleased\][^\n]*\n)(.*?)(?=^##\s+\[|\Z)",
-        re.IGNORECASE,
-    )
-    match = unrel_re.search(changelog_text)
+    masked = mask_html_comments(changelog_text)
+    unrel_header_re = re.compile(r"^##\s+\[Unreleased\][^\n]*\n", re.MULTILINE | re.IGNORECASE)
+    unrel_header_match = unrel_header_re.search(masked)
     header_suffix = f" (`Build {build_code}`)" if build_code else ""
     new_version_header = f"## [{norm_ver}] - {release_date}{header_suffix}"
 
-    if not match:
+    if not unrel_header_match:
         body_to_insert = fallback_body.strip() or f"### Cambiado\n- {DEFAULT_MAINTENANCE_BULLET}"
-        first_ver = re.search(r"^##\s+\[", changelog_text, re.MULTILINE)
+        first_ver = re.search(r"^##\s+\[", masked, re.MULTILINE)
         block = f"## [Unreleased]\n\n---\n\n{new_version_header}\n\n{body_to_insert}\n\n---\n\n"
         if first_ver:
             updated = changelog_text[: first_ver.start()] + block + changelog_text[first_ver.start() :]
@@ -738,8 +764,14 @@ def promote_unreleased_section(
             updated = changelog_text.rstrip() + "\n\n" + block
         return updated, True
 
-    unrel_header = match.group(1)
-    unrel_raw_body = match.group(2)
+    match_start = unrel_header_match.start()
+    header_end = unrel_header_match.end()
+    # Buscar el siguiente encabezado real '## [' fuera de comentarios HTML para no cortar la plantilla
+    next_header_match = re.search(r"^##\s+\[", masked[header_end:], re.MULTILINE)
+    match_end = header_end + next_header_match.start() if next_header_match else len(changelog_text)
+
+    unrel_header = changelog_text[match_start:header_end]
+    unrel_raw_body = changelog_text[header_end:match_end]
 
     comment_match = re.match(r"(\s*<!--.*?-->\s*)", unrel_raw_body, flags=re.DOTALL)
     preserved_comment = comment_match.group(1).strip() if comment_match else ""
@@ -774,8 +806,137 @@ def promote_unreleased_section(
     clean_unreleased_parts.extend(["", "---", "", new_version_header, "", cleaned_body, "", "---", ""])
     replacement = "\n".join(clean_unreleased_parts) + "\n"
 
-    updated = changelog_text[: match.start()] + replacement + changelog_text[match.end() :].lstrip("\n")
+    updated = changelog_text[:match_start] + replacement + changelog_text[match_end:].lstrip("\n")
     return updated, True
+
+
+def format_lite_date_label(raw_date: str) -> str:
+    """Replica AppChangelogCatalog.formatLiteDateLabel para mantener paridad exacta."""
+    trimmed = raw_date.strip()
+    if not trimmed:
+        return "Lanzamiento"
+    if trimmed.lower() in ("lanzamiento inicial", "inicial"):
+        return "Inicial"
+    iso_match = re.match(r"^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$", trimmed)
+    if iso_match:
+        year, month, day = iso_match.groups()
+        return f"{day.zfill(2)}/{month.zfill(2)}/{year}"
+    return trimmed
+
+
+def escape_kotlin_string(text: str) -> str:
+    return text.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$")
+
+
+def render_bundled_lite_history_kotlin(entries: Sequence[LiteEntry], indent: str = "    ") -> str:
+    """Renderiza el cuerpo de listOf(...) de AppChangelogCatalog.bundledLiteHistory()."""
+    if not entries:
+        raise ValueError("No hay entradas para renderizar en bundledLiteHistory().")
+    i1 = indent
+    i2 = indent + "    "
+    i3 = indent + "        "
+    i4 = indent + "            "
+    i5 = indent + "                "
+    i6 = indent + "                    "
+
+    lines = [
+        f"{i1}fun bundledLiteHistory(currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME): List<AppReleaseLiteSummary> = listOf("
+    ]
+    for e_idx, entry in enumerate(entries):
+        ver_label = entry.version if entry.version.lower().startswith("v") else f"v{entry.version}"
+        date_label = format_lite_date_label(entry.date_label)
+        lines.append(f"{i2}AppReleaseLiteSummary(")
+        lines.append(f'{i3}version = "{escape_kotlin_string(ver_label)}",')
+        lines.append(f'{i3}dateLabel = "{escape_kotlin_string(date_label)}",')
+        lines.append(f"{i3}sections = listOf(")
+        for s_idx, section in enumerate(entry.sections):
+            lines.append(f"{i4}AppReleaseLiteSection(")
+            lines.append(f'{i5}title = "{escape_kotlin_string(section.title)}",')
+            lines.append(f"{i5}items = listOf(")
+            for b_idx, item in enumerate(section.items):
+                comma = "," if b_idx + 1 < len(section.items) else ""
+                lines.append(f'{i6}"{escape_kotlin_string(item)}"{comma}')
+            lines.append(f"{i5})")
+            sec_comma = "," if s_idx + 1 < len(entry.sections) else ""
+            lines.append(f"{i4}){sec_comma}")
+        lines.append(f"{i3})")
+        entry_comma = "," if e_idx + 1 < len(entries) else ""
+        lines.append(f"{i2}){entry_comma}")
+    lines.append(f"{i1})")
+    return "\n".join(lines)
+
+
+def _find_bundled_history_span(catalog_text: str) -> Tuple[int, int, str]:
+    match = BUNDLED_HISTORY_SIG_RE.search(catalog_text)
+    if not match:
+        raise ValueError("No se encontró la función bundledLiteHistory(...) = listOf( en AppChangelogCatalog.kt.")
+    start = match.start()
+    indent = match.group("indent")
+    open_paren = match.end() - 1
+    depth = 0
+    in_string = False
+    escaped = False
+    pos = open_paren
+    length = len(catalog_text)
+    while pos < length:
+        ch = catalog_text[pos]
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+        else:
+            if ch == '"':
+                in_string = True
+            elif ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    return start, pos + 1, indent
+        pos += 1
+    raise ValueError("Paréntesis sin cerrar en bundledLiteHistory(...) de AppChangelogCatalog.kt.")
+
+
+def update_app_changelog_catalog_text(
+    catalog_text: str, entries: Sequence[LiteEntry]
+) -> Tuple[str, bool]:
+    start, end, indent = _find_bundled_history_span(catalog_text)
+    replacement = render_bundled_lite_history_kotlin(entries, indent=indent)
+    if catalog_text[start:end] == replacement:
+        return catalog_text, False
+    return catalog_text[:start] + replacement + catalog_text[end:], True
+
+
+def update_changelog_sync_test_text(test_text: str, latest_version: str) -> Tuple[str, bool]:
+    norm = latest_version.strip()
+    expected = norm if norm.lower().startswith("v") else f"v{norm}"
+    matches = list(TEST_FIRST_VERSION_RE.finditer(test_text))
+    if len(matches) != 1:
+        raise ValueError(
+            "No se encontró de forma única assertEquals(\"v...\", bundled.first().version) en ChangelogSyncTest.kt."
+        )
+    m = matches[0]
+    if m.group(2) == expected:
+        return test_text, False
+    updated = test_text[: m.start(2)] + expected + test_text[m.end(2) :]
+    return updated, True
+
+
+def strip_managed_region(text: str, kind: str) -> str:
+    """Elimina la región administrada para comprobar que un PR automático no tocó otra lógica Kotlin."""
+    if kind == "catalog":
+        start, end, _ = _find_bundled_history_span(text)
+        return text[:start] + "<MANAGED_BUNDLED_HISTORY>" + text[end:]
+    if kind == "test":
+        matches = list(TEST_FIRST_VERSION_RE.finditer(text))
+        if len(matches) != 1:
+            raise ValueError("No se encontró la aserción única de versión en ChangelogSyncTest.kt.")
+        m = matches[0]
+        return text[: m.start(2)] + "<MANAGED_VERSION>" + text[m.end(2) :]
+    raise ValueError(f"Tipo de archivo desconocido: {kind}")
 
 
 def main(argv: List[str] | None = None) -> int:
@@ -816,6 +977,26 @@ def main(argv: List[str] | None = None) -> int:
         "--ignore-curated",
         action="store_true",
         help="Fuerza la simplificación automática sin usar los textos curados integrados (útil en pruebas).",
+    )
+    parser.add_argument(
+        "--sync-app",
+        action="store_true",
+        help="Sincroniza también AppChangelogCatalog.kt (bundledLiteHistory) y ChangelogSyncTest.kt.",
+    )
+    parser.add_argument(
+        "--check-app",
+        action="store_true",
+        help="Verifica paridad de AppChangelogCatalog.kt y ChangelogSyncTest.kt con CHANGELOG.md.",
+    )
+    parser.add_argument(
+        "--app-catalog",
+        default=DEFAULT_APP_CATALOG_PATH,
+        help="Ruta a AppChangelogCatalog.kt.",
+    )
+    parser.add_argument(
+        "--changelog-test",
+        default=DEFAULT_CHANGELOG_TEST_PATH,
+        help="Ruta a ChangelogSyncTest.kt.",
     )
     args = parser.parse_args(argv)
 
@@ -865,15 +1046,56 @@ def main(argv: List[str] | None = None) -> int:
             existing_lite = f.read()
         try:
             validate_existing_lite(existing_lite, entries, expected_lite)
+            if args.check_app:
+                for p in (args.app_catalog, args.changelog_test):
+                    if not os.path.exists(p):
+                        raise ValueError(f"No existe el archivo requerido '{p}'.")
+                with open(args.app_catalog, "r", encoding="utf-8") as f:
+                    catalog_text = f.read()
+                _, cat_diff = update_app_changelog_catalog_text(catalog_text, entries)
+                if cat_diff:
+                    raise ValueError(
+                        f"{args.app_catalog} está desincronizado respecto a {args.changelog}. "
+                        "Ejecuta 'python3 scripts/generate_changelog_lite.py --sync-app'."
+                    )
+                with open(args.changelog_test, "r", encoding="utf-8") as f:
+                    test_text = f.read()
+                _, test_diff = update_changelog_sync_test_text(test_text, entries[0].version)
+                if test_diff:
+                    raise ValueError(
+                        f"{args.changelog_test} no espera la versión más reciente 'v{entries[0].version}'. "
+                        "Ejecuta 'python3 scripts/generate_changelog_lite.py --sync-app'."
+                    )
         except ValueError as exc:
             print(f"Error de sincronización en {args.output}: {exc}", file=sys.stderr)
             return 1
-        print(f"OK: {args.output} está sincronizado con {args.changelog} ({len(entries)} versiones).")
+        extra_msg = " y catálogo/test Android" if args.check_app else ""
+        print(f"OK: {args.output}{extra_msg} está sincronizado con {args.changelog} ({len(entries)} versiones).")
         return 0
 
     with open(args.output, "w", encoding="utf-8") as f:
         f.write(expected_lite)
     print(f"Generado {args.output} correctamente ({len(entries)} versiones).")
+
+    if args.sync_app:
+        try:
+            with open(args.app_catalog, "r", encoding="utf-8") as f:
+                catalog_text = f.read()
+            new_catalog, cat_changed = update_app_changelog_catalog_text(catalog_text, entries)
+            if cat_changed:
+                with open(args.app_catalog, "w", encoding="utf-8") as f:
+                    f.write(new_catalog)
+                print(f"Actualizado {args.app_catalog} ({len(entries)} versiones).")
+            with open(args.changelog_test, "r", encoding="utf-8") as f:
+                test_text = f.read()
+            new_test, test_changed = update_changelog_sync_test_text(test_text, entries[0].version)
+            if test_changed:
+                with open(args.changelog_test, "w", encoding="utf-8") as f:
+                    f.write(new_test)
+                print(f"Actualizado {args.changelog_test} (versión esperada: v{entries[0].version}).")
+        except (OSError, ValueError) as exc:
+            print(f"Error al sincronizar archivos Android: {exc}", file=sys.stderr)
+            return 1
     return 0
 
 

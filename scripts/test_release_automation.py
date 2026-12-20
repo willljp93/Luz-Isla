@@ -470,6 +470,8 @@ class WorkflowConfigurationTest(unittest.TestCase):
 
         self.assertIn("Validate Automated Changelog Sync", self.ci_yml)
         self.assertIn("steps.changes.outputs.skip_reason == 'changelog_sync'", self.ci_yml)
+        self.assertIn("validate-changelog-sync", self.ci_yml)
+        self.assertIn("--check-app", self.ci_yml)
 
         # Prohibido usar --admin o bypass en release.yml, prepare_version_bump_pr.py y prepare_changelog_sync_pr.py
         self.assertNotIn("--admin", self.rel_yml)
@@ -491,6 +493,21 @@ class WorkflowConfigurationTest(unittest.TestCase):
         self.assertTrue(skip)
         self.assertEqual(reason, "changelog_sync")
 
+        # 4 archivos administrados en rama dedicada -> skip_reason=changelog_sync
+        skip_4, reason_4 = vbp.classify_pr_changes(
+            event_name="pull_request",
+            base_ref="main",
+            head_ref="automation/sync-changelog-after-2026.12.19.3",
+            diff_entries=[
+                ("M", "CHANGELOG.md"),
+                ("M", "CHANGELOG_LITE.md"),
+                ("M", "app/src/main/java/com/example/domain/version/AppChangelogCatalog.kt"),
+                ("M", "app/src/test/java/com/example/ChangelogSyncTest.kt"),
+            ],
+        )
+        self.assertTrue(skip_4)
+        self.assertEqual(reason_4, "changelog_sync")
+
         # Si incluye cualquier archivo extra -> full_ci obligatorio
         skip_extra, reason_extra = vbp.classify_pr_changes(
             event_name="pull_request",
@@ -501,6 +518,15 @@ class WorkflowConfigurationTest(unittest.TestCase):
         self.assertFalse(skip_extra)
         self.assertEqual(reason_extra, "full_ci")
 
+        skip_kt, reason_kt = vbp.classify_pr_changes(
+            event_name="pull_request",
+            base_ref="main",
+            head_ref="automation/sync-changelog-after-2026.12.19.3",
+            diff_entries=[("M", "CHANGELOG.md"), ("M", "app/src/main/java/com/example/MainActivity.kt")],
+        )
+        self.assertFalse(skip_kt)
+        self.assertEqual(reason_kt, "full_ci")
+
     def test_prepare_changelog_sync_pr_promotes_and_skips_when_already_synced(self) -> None:
         import prepare_changelog_sync_pr as cl_prep
 
@@ -509,6 +535,18 @@ class WorkflowConfigurationTest(unittest.TestCase):
                 "# Changelog\n\n## [Unreleased]\n\n### Agregado\n- Novedad clara.\n\n---\n\n"
                 "## [2026.12.13.1] - 2026-12-13\n\n### Agregado\n- Anterior.\n"
             )
+            origin_cat = (
+                "object AppChangelogCatalog {\n"
+                "    fun bundledLiteHistory(currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME): List<AppReleaseLiteSummary> = listOf(\n"
+                "        AppReleaseLiteSummary(\n"
+                '            version = "v2026.12.13.1",\n'
+                '            dateLabel = "13/12/2026",\n'
+                "            sections = listOf()\n"
+                "        )\n"
+                "    )\n"
+                "}\n"
+            )
+            origin_test = 'assertEquals("v2026.12.13.1", bundled.first().version)\n'
             calls = []
 
             def fake_runner(cmd, _extra_env):
@@ -518,6 +556,10 @@ class WorkflowConfigurationTest(unittest.TestCase):
                     return subprocess.CompletedProcess(cmd, 0, origin_cl, "")
                 if "show origin/main:CHANGELOG_LITE.md" in joined:
                     return subprocess.CompletedProcess(cmd, 0, "", "")
+                if f"show origin/main:{cl_prep.APP_CATALOG_REL_PATH}" in joined:
+                    return subprocess.CompletedProcess(cmd, 0, origin_cat, "")
+                if f"show origin/main:{cl_prep.CHANGELOG_TEST_REL_PATH}" in joined:
+                    return subprocess.CompletedProcess(cmd, 0, origin_test, "")
                 if "ls-remote" in joined:
                     return subprocess.CompletedProcess(cmd, 0, "", "")
                 if cmd[0] == "gh" and cmd[1:3] == ["pr", "list"]:
@@ -543,8 +585,14 @@ class WorkflowConfigurationTest(unittest.TestCase):
                 written_cl = f.read()
             with open(os.path.join(tmp, "CHANGELOG_LITE.md"), "r", encoding="utf-8") as f:
                 written_lite = f.read()
+            with open(os.path.join(tmp, cl_prep.APP_CATALOG_REL_PATH), "r", encoding="utf-8") as f:
+                written_cat = f.read()
+            with open(os.path.join(tmp, cl_prep.CHANGELOG_TEST_REL_PATH), "r", encoding="utf-8") as f:
+                written_test = f.read()
             self.assertIn("## [2026.12.19.1] - 2026-12-19 (`Build 26121901`)", written_cl)
             self.assertIn("## [2026.12.19.1] - 2026-12-19", written_lite)
+            self.assertIn('version = "v2026.12.19.1"', written_cat)
+            self.assertIn('assertEquals("v2026.12.19.1", bundled.first().version)', written_test)
 
             # Si origin/main ya está sincronizado, no debe abrir PR ni hacer push
             calls2 = []
@@ -556,6 +604,10 @@ class WorkflowConfigurationTest(unittest.TestCase):
                     return subprocess.CompletedProcess(cmd, 0, written_cl, "")
                 if "show origin/main:CHANGELOG_LITE.md" in joined:
                     return subprocess.CompletedProcess(cmd, 0, written_lite, "")
+                if f"show origin/main:{cl_prep.APP_CATALOG_REL_PATH}" in joined:
+                    return subprocess.CompletedProcess(cmd, 0, written_cat, "")
+                if f"show origin/main:{cl_prep.CHANGELOG_TEST_REL_PATH}" in joined:
+                    return subprocess.CompletedProcess(cmd, 0, written_test, "")
                 return subprocess.CompletedProcess(cmd, 0, "", "")
 
             rc2 = cl_prep.prepare_and_merge_changelog_sync_pr(
@@ -569,6 +621,74 @@ class WorkflowConfigurationTest(unittest.TestCase):
             )
             self.assertEqual(rc2, 0)
             self.assertFalse(any(c[0] == "gh" and c[1:3] == ["pr", "create"] for c in calls2))
+
+    def test_validate_changelog_sync_pr_rejects_unmanaged_kotlin_edits(self) -> None:
+        cat_rel = "app/src/main/java/com/example/domain/version/AppChangelogCatalog.kt"
+        test_rel = "app/src/test/java/com/example/ChangelogSyncTest.kt"
+        with tempfile.TemporaryDirectory() as tmp:
+            def run(cmd):
+                res = subprocess.run(cmd, cwd=tmp, capture_output=True, text=True, check=False)
+                self.assertEqual(res.returncode, 0, f"{cmd} failed: {res.stderr}")
+                return res.stdout.strip()
+
+            run(["git", "init", "-b", "main"])
+            run(["git", "config", "user.name", "Test"])
+            run(["git", "config", "user.email", "test@example.com"])
+            os.makedirs(os.path.dirname(os.path.join(tmp, cat_rel)), exist_ok=True)
+            os.makedirs(os.path.dirname(os.path.join(tmp, test_rel)), exist_ok=True)
+
+            base_cat = (
+                "object AppChangelogCatalog {\n"
+                "    const val KEEP = 1\n"
+                "    fun bundledLiteHistory(currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME): List<AppReleaseLiteSummary> = listOf(\n"
+                '        AppReleaseLiteSummary(version = "v2026.12.19.2", dateLabel = "19/12/2026", sections = listOf())\n'
+                "    )\n"
+                "}\n"
+            )
+            with open(os.path.join(tmp, cat_rel), "w", encoding="utf-8") as f:
+                f.write(base_cat)
+            with open(os.path.join(tmp, test_rel), "w", encoding="utf-8") as f:
+                f.write('assertEquals("v2026.12.19.2", bundled.first().version)\n')
+            run(["git", "add", "."])
+            run(["git", "commit", "-m", "base"])
+            base_sha = run(["git", "rev-parse", "HEAD"])
+
+            # Cambio válido solo dentro de las regiones administradas
+            run(["git", "checkout", "-b", "automation/sync-changelog-after-2026.12.19.3"])
+            good_cat = base_cat.replace("v2026.12.19.2", "v2026.12.19.3")
+            with open(os.path.join(tmp, cat_rel), "w", encoding="utf-8") as f:
+                f.write(good_cat)
+            with open(os.path.join(tmp, test_rel), "w", encoding="utf-8") as f:
+                f.write('assertEquals("v2026.12.19.3", bundled.first().version)\n')
+            run(["git", "add", "."])
+            run(["git", "commit", "-m", "sync"])
+            good_sha = run(["git", "rev-parse", "HEAD"])
+
+            info = vbp.validate_changelog_sync_pr(
+                repo_root=tmp,
+                base_ref="main",
+                head_ref="automation/sync-changelog-after-2026.12.19.3",
+                base_sha=base_sha,
+                head_sha=good_sha,
+            )
+            self.assertEqual(set(info["changed_files"]), {cat_rel, test_rel})
+
+            # Cambio inválido fuera de la región administrada -> debe fallar
+            bad_cat = good_cat.replace("const val KEEP = 1", "const val KEEP = 2")
+            with open(os.path.join(tmp, cat_rel), "w", encoding="utf-8") as f:
+                f.write(bad_cat)
+            run(["git", "add", cat_rel])
+            run(["git", "commit", "-m", "tamper"])
+            bad_sha = run(["git", "rev-parse", "HEAD"])
+
+            with self.assertRaises(vbp.VersionBumpValidationError):
+                vbp.validate_changelog_sync_pr(
+                    repo_root=tmp,
+                    base_ref="main",
+                    head_ref="automation/sync-changelog-after-2026.12.19.3",
+                    base_sha=base_sha,
+                    head_sha=bad_sha,
+                )
 
     def test_prepare_changelog_sync_pr_empty_unreleased_uses_maintenance_fallback(self) -> None:
         import generate_changelog_lite as gcl

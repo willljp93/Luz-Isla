@@ -276,8 +276,3 @@
 - Pantallas de Inicio, Calendario, Circuitos, Ajustes y guía inicial.
 - Exportación e importación de horarios con respaldo previo automático.
 - Alertas locales anticipadas, widgets e ícono dinámico para Mi vivienda.
-
-## [YYYY.MM.DD.N] - YYYY-MM-DD
-
-### Cambiado
-- Mejoras internas y correcciones menores de estabilidad.
