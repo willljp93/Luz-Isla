@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -70,6 +71,55 @@ def _create_askpass_helper() -> str:
     return path
 
 
+_CONVENTIONAL_COMMIT_RE = re.compile(
+    r"^(?:feat|fix|chore|docs|style|refactor|perf|test|build|ci|revert|merge|bump)"
+    r"(?:\([^)]+\))?!?\s*:",
+    re.IGNORECASE,
+)
+_ENGLISH_COMMIT_WORDS = frozenset(
+    {
+        "add", "added", "allow", "and", "automation", "avoid", "before", "after",
+        "broken", "bug", "build", "bump", "change", "changes", "cleanup", "crash",
+        "disable", "enable", "ensure", "error", "errors", "feat", "feature", "fix",
+        "fixed", "for", "from", "handle", "hide", "improve", "improved", "into",
+        "issue", "keep", "make", "merge", "missing", "move", "prevent", "refactor",
+        "release", "remove", "removed", "rename", "replace", "revert", "script",
+        "scripts", "show", "support", "sync", "test", "tests", "the", "to", "unused",
+        "update", "updated", "version", "warning", "warnings", "when", "with",
+        "workflow", "wrong",
+    }
+)
+_SPANISH_HINT_WORDS = frozenset(
+    {
+        "actualiza", "actualizado", "agrega", "agregado", "ajustes", "aviso", "avisos",
+        "calendario", "cambios", "circuito", "circuitos", "con", "corrige", "corregido",
+        "cuando", "del", "desde", "elimina", "eliminado", "entre", "hasta", "historial",
+        "inicio", "las", "los", "mejora", "mejorado", "novedades", "para", "por", "sin",
+        "sobre", "tras", "una", "uno", "versión",
+    }
+)
+
+
+def _looks_like_raw_commit_or_english(msg: str) -> bool:
+    """Detecta mensajes de commit crudos (Conventional Commits o inglés) no aptos para usuarios."""
+    stripped = msg.strip()
+    if not stripped:
+        return True
+    if _CONVENTIONAL_COMMIT_RE.match(stripped):
+        return True
+    low = stripped.lower()
+    if low.startswith(("merge ", "revert ", "bump ")):
+        return True
+    if re.search(r"[áéíóúñü¿¡]", low):
+        return False
+    words = re.findall(r"[a-z]+", low)
+    if not words:
+        return True
+    en_hits = sum(1 for w in words if w in _ENGLISH_COMMIT_WORDS)
+    es_hits = sum(1 for w in words if w in _SPANISH_HINT_WORDS)
+    return en_hits >= 2 and en_hits > es_hits
+
+
 def _build_fallback_body_from_git(run_git, prev_tag: str) -> str:
     if prev_tag:
         res = run_git(["log", f"{prev_tag}..HEAD", "--oneline", "--no-merges"], check=False)
@@ -86,6 +136,7 @@ def _build_fallback_body_from_git(run_git, prev_tag: str) -> str:
                 "[skip ci]" in low
                 or msg.startswith("chore: bump version.properties")
                 or msg.startswith("docs: sync CHANGELOG")
+                or _looks_like_raw_commit_or_english(msg)
             ):
                 continue
             simplified = gcl.simplify_bullet_text(msg)

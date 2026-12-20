@@ -5,7 +5,7 @@
 ## [2026.12.19.3] - 2026-12-19
 
 ### Cambiado
-- Feat(changelog): add v2026.12.19.2 and improve sync automation.
+- Historial de novedades actualizado con la versión 19.2 y sincronización automática mejorada.
 
 ## [2026.12.19.2] - 2026-12-19
 

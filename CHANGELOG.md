@@ -32,7 +32,7 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 ## [2026.12.19.3] - 2026-12-19 (`Build 26121903`)
 
 ### Cambiado
-- Feat(changelog): add v2026.12.19.2 and improve sync automation.
+- Historial de novedades actualizado con la versión 19.2 y sincronización automática mejorada tras cada publicación.
 
 ---
 

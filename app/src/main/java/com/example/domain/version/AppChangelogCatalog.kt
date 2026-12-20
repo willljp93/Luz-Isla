@@ -187,7 +187,7 @@ object AppChangelogCatalog {
                 AppReleaseLiteSection(
                     title = "Cambiado",
                     items = listOf(
-                        "Feat(changelog): add v2026.12.19.2 and improve sync automation."
+                        "Historial de novedades actualizado con la versión 19.2 y sincronización automática mejorada."
                     )
                 )
             )

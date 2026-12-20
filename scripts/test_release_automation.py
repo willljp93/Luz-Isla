@@ -771,6 +771,36 @@ class WorkflowConfigurationTest(unittest.TestCase):
             )
             self.assertEqual(rc_err, 1)
 
+    def test_fallback_body_filters_raw_commits_and_english_messages(self) -> None:
+        import generate_changelog_lite as gcl
+        import prepare_changelog_sync_pr as cl_prep
+
+        def only_raw_runner(args, check=False):
+            return subprocess.CompletedProcess(
+                ["git", *args],
+                0,
+                "1112223 feat(changelog): add v2026.12.19.2 and improve sync automation\n"
+                "2223334 Update release workflow scripts and tests\n"
+                "3334445 fix: resolve crash on startup\n",
+                "",
+            )
+
+        body_fallback = cl_prep._build_fallback_body_from_git(only_raw_runner, "v2026.12.19.2-b26121902")
+        self.assertEqual(body_fallback, f"### Cambiado\n- {gcl.DEFAULT_MAINTENANCE_BULLET}")
+
+        def spanish_runner(args, check=False):
+            return subprocess.CompletedProcess(
+                ["git", *args],
+                0,
+                "4445556 Mejora el aviso diario en Inicio para mayor claridad\n"
+                "5556667 feat(ui): adjust spacing\n",
+                "",
+            )
+
+        body_es = cl_prep._build_fallback_body_from_git(spanish_runner, "v2026.12.19.2-b26121902")
+        self.assertIn("Mejora el aviso diario en Inicio para mayor claridad.", body_es)
+        self.assertNotIn("adjust spacing", body_es)
+
 
 if __name__ == "__main__":
     unittest.main()
