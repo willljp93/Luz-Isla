@@ -115,3 +115,12 @@ Si esos secretos no están configurados todavía, el paso post-release utiliza a
 3. **Al lanzar el release**: si `## [Unreleased]` aún no se promovió manualmente antes de ejecutar **Release Oficial**, el paso post-release (`prepare_changelog_sync_pr.py`) se encarga de promover la versión en `CHANGELOG.md`, regenerar `CHANGELOG_LITE.md` y abrir su PR separado (sin interferir con el PR de `version.properties`). Si ya estaba versionado y sincronizado en `main`, ese paso no crea PR duplicado.
 4. **Optimización Release (R8)**: recuerda que `buildTypes.release` aplica `isMinifyEnabled = true` y `isShrinkResources = true` con `app/proguard-rules.pro`; conviene probar el APK firmado (incluido widgets, sincronización HTTPS, respaldo/importación y alertas en segundo plano) antes de anunciar la publicación.
 
+---
+
+## 6. Avisos conocidos de Gradle 9.9.3 y reportes de CI
+
+- **Deprecaciones de plugins externos (sin saltos riesgosos de versión)**: con `--warning-mode all` en Gradle `9.9.3`, ninguno de los avisos proviene de `build.gradle.kts`, `app/build.gradle.kts` ni `settings.gradle.kts`:
+  1. `Using a Project object as a dependency notation has been deprecated` (error en Gradle 10): originado en **AGP `9.1.1`** (`com.android.build.gradle.internal.dependency.VariantDependenciesBuilder.build`, líneas `279` y `333`).
+  2. `The Configuration.setVisible(boolean) method has been deprecated` (eliminación en Gradle 11): originado en **AGP `9.1.1`** (`BasePlugin.kt:363`, `SourceSetManager.kt:122`, `JavaPreCompileTaskCreationConfig.kt:117`) y **KSP `2.3.7`** (`KspSubplugin.kt:461`).
+  - Se resolverán al actualizar **AGP** y **KSP** a versiones compatibles con Gradle 10/11 en un ciclo dedicado.
+- **Reporte HTML de Lint en CI**: cuando `:app:lintDebug` falla en `android-ci.yml`, se sube `app/build/reports/lint-results-debug.html` como artefacto (`lint-debug-report`, retención 7 días).

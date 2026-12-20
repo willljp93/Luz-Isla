@@ -1,4 +1,9 @@
 [versions]
+# Gradle 9.9.3 deprecations originate upstream in AGP 9.1.1 (Project notation in
+# VariantDependenciesBuilder.java:279,333 for Gradle 10; Configuration.setVisible in
+# BasePlugin.kt:363, SourceSetManager.kt:122, JavaPreCompileTaskCreationConfig.kt:117
+# for Gradle 11) and KSP 2.3.7 (Configuration.setVisible in KspSubplugin.kt:461).
+# Update AGP/KSP together once Gradle 10-compatible releases are adopted.
 agp = "9.1.1"
 coreKtx = "1.18.0"
 junit = "4.13.2"

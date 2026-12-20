@@ -28,6 +28,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -249,10 +250,17 @@ class CalendarWeeklyViewNavigationTest {
 
         // Select Sunday
         composeRule.onNodeWithTag("calendar_week_start_sunday").performClick()
-        assertEquals(CalendarWeekStart.SUNDAY, prefsRepo.getSnapshot().calendarWeekStart)
+        composeRule.waitForIdle()
+        assertEquals(CalendarWeekStart.SUNDAY, awaitWeekStart(CalendarWeekStart.SUNDAY))
 
         // Select Monday ISO
         composeRule.onNodeWithTag("calendar_week_start_monday_iso").performClick()
-        assertEquals(CalendarWeekStart.MONDAY_ISO, prefsRepo.getSnapshot().calendarWeekStart)
+        composeRule.waitForIdle()
+        assertEquals(CalendarWeekStart.MONDAY_ISO, awaitWeekStart(CalendarWeekStart.MONDAY_ISO))
     }
+
+    private suspend fun awaitWeekStart(expected: CalendarWeekStart): CalendarWeekStart =
+        withTimeoutOrNull(5_000L) {
+            prefsRepo.preferencesFlow.first { it.calendarWeekStart == expected }.calendarWeekStart
+        } ?: prefsRepo.getSnapshot().calendarWeekStart
 }
