@@ -589,7 +589,11 @@ fun GroupMembersPickerDialog(
                     .fillMaxWidth()
                     .heightIn(max = 320.dp)
             ) {
-                items(filtered, key = { it.code }) { circuit ->
+                items(
+                    items = filtered,
+                    key = { it.code },
+                    contentType = { "cycle_circuit_row" }
+                ) { circuit ->
                     val isChecked = selected.any { it.equals(circuit.code, ignoreCase = true) }
                     val otherCycleLabels = otherGroupsByCode[circuit.code.trim().uppercase()].orEmpty()
                     val rowInteraction = remember { MutableInteractionSource() }
@@ -712,7 +716,11 @@ fun CircuitSelectorDialog(
                 .fillMaxWidth()
                 .heightIn(max = 360.dp)
         ) {
-            items(filtered, key = { it.code }) { circuit ->
+            items(
+                items = filtered,
+                key = { it.code },
+                contentType = { "group_circuit_row" }
+            ) { circuit ->
                 val isSelected = circuit.code.equals(selectedCode, ignoreCase = true)
                 val rowInteraction = remember { MutableInteractionSource() }
                 Row(

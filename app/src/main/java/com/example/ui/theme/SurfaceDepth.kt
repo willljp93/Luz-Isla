@@ -47,9 +47,11 @@ fun Modifier.expressiveAtmosphericBlur(
 fun expressiveSurfaceOverlayColor(
     base: Color,
     isDark: Boolean,
-    blurSupported: Boolean
+    blurSupported: Boolean,
+    liteMode: Boolean = false
 ): Color {
     val alpha = when {
+        liteMode -> 1f
         blurSupported && isDark -> 0.78f
         blurSupported && !isDark -> 0.82f
         isDark -> 0.94f

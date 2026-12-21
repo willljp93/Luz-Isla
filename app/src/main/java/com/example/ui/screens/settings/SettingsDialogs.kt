@@ -89,6 +89,7 @@ import com.example.ui.components.TimeSelectorField
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalElectricStatusColors
 import com.example.ui.theme.LocalExpressiveMotionEnabled
+import com.example.ui.theme.LocalLiteMode
 import com.example.ui.theme.LuzIslaExpressiveShapes
 import com.example.ui.theme.LuzIslaMotion
 import com.example.ui.theme.asTabularNumeric
@@ -212,11 +213,13 @@ fun ImportReviewDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        val liteMode = LocalLiteMode.current
         Surface(
             shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 6.dp,
-            border = expressiveHairlineBorder(alpha = 0.85f),
+            tonalElevation = ExpressiveDialogTokens.tonalElevation(),
+            shadowElevation = 0.dp,
+            border = expressiveHairlineBorder(alpha = if (liteMode) 1f else 0.85f),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 18.dp)

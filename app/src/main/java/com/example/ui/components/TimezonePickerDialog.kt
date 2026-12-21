@@ -51,6 +51,7 @@ import com.example.domain.engine.ScheduleEngine
 import com.example.ui.theme.asTabularNumeric
 import com.example.ui.theme.expressiveHairlineBorder
 import com.example.ui.theme.expressivePressScale
+import com.example.ui.theme.LocalLiteMode
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
@@ -72,10 +73,12 @@ fun TimezonePickerDialog(
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val liteMode = LocalLiteMode.current
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(liteMode) {
+        nowMillis = System.currentTimeMillis()
         while (true) {
-            delay(5_000L)
+            delay(if (liteMode) 30_000L else 5_000L)
             nowMillis = System.currentTimeMillis()
         }
     }
@@ -454,7 +457,11 @@ fun TimezonePickerDialog(
                     .fillMaxWidth()
                     .heightIn(max = 240.dp)
             ) {
-                items(ianaEntries, key = { it.zoneId }) { entry ->
+                items(
+                    items = ianaEntries,
+                    key = { it.zoneId },
+                    contentType = { "iana_timezone_row" }
+                ) { entry ->
                     val z = remember(entry.zoneId) { ScheduleEngine.parseManualZoneId(entry.zoneId) }
                     val isSelected = pendingZone.id.equals(entry.zoneId, ignoreCase = true)
                     val localTime = ScheduleEngine.formatTime(nowMillis, use24h, z)

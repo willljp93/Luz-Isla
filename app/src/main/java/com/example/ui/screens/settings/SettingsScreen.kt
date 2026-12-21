@@ -71,10 +71,10 @@ fun SettingsScreen(
         ScheduleEngine.effectiveZone(p.useSystemTimezone, p.manualTimezoneId)
     }
     var currentNowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(activeZone, p.use24HourFormat) {
+    LaunchedEffect(activeZone, p.use24HourFormat, p.liteMode) {
         currentNowMillis = System.currentTimeMillis()
         while (true) {
-            delay(5_000L)
+            delay(if (p.liteMode) 30_000L else 5_000L)
             currentNowMillis = System.currentTimeMillis()
         }
     }

@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.ui.theme.LocalLiteMode
 import com.example.ui.theme.LuzIslaExpressiveShapes
 import com.example.ui.theme.expressiveHairlineBorder
 import com.example.ui.theme.expressivePressScale
@@ -69,12 +70,13 @@ fun CompactFormDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        val liteMode = LocalLiteMode.current
         Surface(
             shape = ExpressiveDialogTokens.ContainerShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = ExpressiveDialogTokens.TonalElevation,
-            shadowElevation = ExpressiveDialogTokens.ShadowElevation,
-            border = expressiveHairlineBorder(alpha = 0.85f),
+            tonalElevation = ExpressiveDialogTokens.tonalElevation(),
+            shadowElevation = ExpressiveDialogTokens.shadowElevation(),
+            border = expressiveHairlineBorder(alpha = if (liteMode) 1f else 0.85f),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 16.dp)

@@ -58,6 +58,7 @@ import com.example.domain.model.ScheduledState
 import com.example.domain.model.TimelineSegment
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalElectricStatusColors
+import com.example.ui.theme.LocalLiteMode
 import com.example.ui.theme.LuzIslaExpressiveShapes
 import com.example.ui.theme.asTabularNumeric
 import com.example.ui.theme.expressiveHairlineBorder
@@ -147,11 +148,14 @@ fun CircuitDetailBottomSheet(
         )
     }
 
+    val liteMode = LocalLiteMode.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = if (liteMode) 0.dp else 1.dp,
+        scrimColor = if (liteMode) Color.Black.copy(alpha = 0.72f) else androidx.compose.material3.BottomSheetDefaults.ScrimColor,
         modifier = Modifier.testTag("circuit_detail_sheet")
     ) {
         Column(

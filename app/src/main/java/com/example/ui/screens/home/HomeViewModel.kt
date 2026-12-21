@@ -23,6 +23,7 @@ import com.example.sync.StartupRefreshCoordinator
 import com.example.sync.UpdateCheckResult
 import com.example.widget.LauncherIconManager
 import com.example.widget.WidgetUpdateHelper
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,7 +31,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -155,12 +158,24 @@ class HomeViewModel(
     private val seedCompleted = MutableStateFlow(false)
     private var lastSyncedIconState: Pair<Boolean, ScheduledState?>? = null
 
-    private val tickerFlow = flow {
-        while (true) {
-            emit(System.currentTimeMillis())
-            delay(1000L)
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val tickerFlow = prefsRepo.preferencesFlow
+        .map { it.liteMode }
+        .distinctUntilChanged()
+        .flatMapLatest { isLite ->
+            flow {
+                while (true) {
+                    val now = System.currentTimeMillis()
+                    emit(now)
+                    if (isLite) {
+                        val msUntilNextMinute = (60_000L - (now % 60_000L)).coerceIn(1_000L, 60_000L)
+                        delay(msUntilNextMinute)
+                    } else {
+                        delay(1_000L)
+                    }
+                }
+            }
         }
-    }
 
     private val bannerStateFlow = combine(
         prefsRepo.preferencesFlow,

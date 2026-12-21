@@ -92,6 +92,7 @@ import com.example.ui.theme.LocalBottomOverlayPadding
 import com.example.ui.theme.LocalElectricStatusColors
 import com.example.ui.theme.LocalExpressiveMotionEnabled
 import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.LocalLiteMode
 import com.example.ui.theme.LuzIslaMotion
 import com.example.ui.theme.asTabularNumeric
 import com.example.ui.theme.expressivePressScale
@@ -108,6 +109,7 @@ fun CalendarScreen(
     val statusColors = LocalElectricStatusColors.current
     val motionEnabled = LocalExpressiveMotionEnabled.current
     val isDark = LocalIsDarkTheme.current
+    val liteMode = LocalLiteMode.current
     val blurSupported = LocalAtmosphericBlurSupported.current
     val today = remember(state.nowMillis, state.zoneId) {
         java.time.Instant.ofEpochMilli(state.nowMillis).atZone(state.zoneId).toLocalDate()
@@ -151,9 +153,10 @@ fun CalendarScreen(
                     color = expressiveSurfaceOverlayColor(
                         base = MaterialTheme.colorScheme.background,
                         isDark = isDark,
-                        blurSupported = blurSupported
+                        blurSupported = blurSupported,
+                        liteMode = liteMode
                     ),
-                    tonalElevation = 2.dp,
+                    tonalElevation = if (liteMode) 0.dp else 2.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -624,7 +627,11 @@ fun CalendarScreen(
                                     NoForecastNoticeCard(date = state.selectedDate)
                                 }
                             }
-                            items(state.circuitTimelines, key = { it.circuit.code }) { row ->
+                            items(
+                                items = state.circuitTimelines,
+                                key = { it.circuit.code },
+                                contentType = { "circuit_timeline" }
+                            ) { row ->
                                 Surface(
                                     shape = MaterialTheme.shapes.medium,
                                     color = if (row.circuit.isPrimaryHome) {
@@ -860,7 +867,11 @@ fun CalendarScreen(
                                 )
                             }
                         } else {
-                            items(state.weeklyTimeline.entries.toList(), key = { it.key.toEpochDay() }) { (day, segments) ->
+                            items(
+                                items = state.weeklyTimeline.entries.toList(),
+                                key = { it.key.toEpochDay() },
+                                contentType = { "weekly_day" }
+                            ) { (day, segments) ->
                                 val isDayToday = day == today
                                 val isBeforeMinDate = state.minCalendarDate != null && day.isBefore(state.minCalendarDate)
 
@@ -1005,7 +1016,11 @@ fun CalendarScreen(
                                 )
                             }
                         } else {
-                            items(state.groupTimelines, key = { it.group.id }) { row ->
+                            items(
+                                items = state.groupTimelines,
+                                key = { it.group.id },
+                                contentType = { "group_timeline" }
+                            ) { row ->
                                 Surface(
                                     shape = MaterialTheme.shapes.medium,
                                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -1105,7 +1120,11 @@ fun CalendarScreen(
                                 )
                             }
                         } else {
-                            items(state.fixedTimelines, key = { it.key }) { row ->
+                            items(
+                                items = state.fixedTimelines,
+                                key = { it.key },
+                                contentType = { "fixed_timeline" }
+                            ) { row ->
                                 val hasPrimary = row.circuits.any { it.isPrimaryHome }
                                 val hasFavorite = row.circuits.any { it.isFavorite }
                                 val targetCircuit = row.circuits.firstOrNull { it.isPrimaryHome }

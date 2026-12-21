@@ -199,25 +199,28 @@ class MainActivity : ComponentActivity() {
                             .fillMaxSize()
                             .testTag("app_initial_loading")
                     ) {
+                        val liteMode = LocalLiteMode.current
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier.fillMaxSize()
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(210.dp)
-                                    .expressiveAtmosphericBlur(radius = 36.dp, enabled = blurSupported)
-                                    .background(
-                                        brush = Brush.radialGradient(
-                                            colors = listOf(
-                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
-                                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.08f),
-                                                Color.Transparent
-                                            )
-                                        ),
-                                        shape = CircleShape
-                                    )
-                            )
+                            if (!liteMode) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(210.dp)
+                                        .expressiveAtmosphericBlur(radius = 36.dp, enabled = blurSupported)
+                                        .background(
+                                            brush = Brush.radialGradient(
+                                                colors = listOf(
+                                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
+                                                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.08f),
+                                                    Color.Transparent
+                                                )
+                                            ),
+                                            shape = CircleShape
+                                        )
+                                )
+                            }
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -663,9 +666,9 @@ private fun LuzIslaApp(
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
                                     alpha = if (liteMode || !blurSupported) 1f else 0.985f
                                 ),
-                                tonalElevation = 3.dp,
+                                tonalElevation = if (liteMode) 0.dp else 3.dp,
                                 shadowElevation = if (liteMode) 0.dp else 4.dp,
-                                border = expressiveHairlineBorder(alpha = 0.72f),
+                                border = expressiveHairlineBorder(alpha = if (liteMode) 1f else 0.72f),
                                 modifier = Modifier
                                     .padding(bottom = 6.dp)
                                     .defaultMinSize(minWidth = 64.dp, minHeight = 48.dp)
@@ -731,11 +734,15 @@ private fun LuzIslaApp(
                             interactionSource = restoreInteraction,
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                alpha = if (blurSupported) 0.95f else 0.99f
+                                alpha = when {
+                                    liteMode -> 1f
+                                    blurSupported -> 0.95f
+                                    else -> 0.99f
+                                }
                             ),
-                            tonalElevation = 4.dp,
+                            tonalElevation = if (liteMode) 0.dp else 4.dp,
                             shadowElevation = if (liteMode) 0.dp else 6.dp,
-                            border = expressiveHairlineBorder(alpha = 0.75f),
+                            border = expressiveHairlineBorder(alpha = if (liteMode) 1f else 0.75f),
                             modifier = Modifier
                                 .defaultMinSize(minWidth = 64.dp, minHeight = 48.dp)
                                 .expressivePressScale(restoreInteraction)
@@ -830,11 +837,11 @@ internal fun ExpressiveFloatingBottomBar(
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = barColor,
-        tonalElevation = 6.dp,
+        tonalElevation = if (liteMode) 0.dp else 6.dp,
         shadowElevation = if (liteMode) 0.dp else 8.dp,
         border = expressiveHairlineBorder(
             color = MaterialTheme.colorScheme.outlineVariant,
-            alpha = if (isDark) 0.72f else 0.85f
+            alpha = if (liteMode) 1f else if (isDark) 0.72f else 0.85f
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -899,14 +906,18 @@ internal fun ExpressiveFloatingBottomBar(
                             change.consume()
                             totalDragPx += dragAmount
                             val rawPos = selectedIndex.toFloat() + (totalDragPx / tabWidthPx)
-                            val dampedPos = when {
-                                rawPos < 0f -> -((abs(rawPos) * 0.22f).coerceAtMost(0.24f))
-                                rawPos > lastIndex.toFloat() ->
-                                    lastIndex.toFloat() + (((rawPos - lastIndex.toFloat()) * 0.22f).coerceAtMost(0.24f))
-                                else -> rawPos
+                            val targetPos = if (liteMode) {
+                                rawPos.coerceIn(0f, lastIndex.toFloat())
+                            } else {
+                                when {
+                                    rawPos < 0f -> -((abs(rawPos) * 0.22f).coerceAtMost(0.24f))
+                                    rawPos > lastIndex.toFloat() ->
+                                        lastIndex.toFloat() + (((rawPos - lastIndex.toFloat()) * 0.22f).coerceAtMost(0.24f))
+                                    else -> rawPos
+                                }
                             }
                             scope.launch {
-                                pillPosition.snapTo(dampedPos)
+                                pillPosition.snapTo(targetPos)
                             }
                         }
                     )

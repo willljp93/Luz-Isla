@@ -1,6 +1,7 @@
 package com.example.ui.theme
 
 import android.os.Build
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -182,6 +183,15 @@ fun LuzIslaTheme(
         )
     }
 
+    val baseContent: @Composable () -> Unit = {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = LuzIslaTypography,
+            shapes = LuzIslaShapes,
+            content = content
+        )
+    }
+
     CompositionLocalProvider(
         LocalElectricStatusColors provides statusColors,
         LocalExpressiveMotionEnabled provides expressiveMotionEnabled,
@@ -190,11 +200,12 @@ fun LuzIslaTheme(
         LocalAtmosphericBlurSupported provides atmosphericBlurSupported,
         LocalIsDarkTheme provides isDark
     ) {
-        MaterialTheme(
-            colorScheme = colorScheme,
-            typography = LuzIslaTypography,
-            shapes = LuzIslaShapes,
-            content = content
-        )
+        if (liteMode) {
+            CompositionLocalProvider(LocalOverscrollFactory provides null) {
+                baseContent()
+            }
+        } else {
+            baseContent()
+        }
     }
 }

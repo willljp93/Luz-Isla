@@ -97,7 +97,9 @@ import com.example.domain.model.WidgetBackdrop
 import com.example.domain.model.WidgetContentOptions
 import com.example.domain.model.WidgetInstanceConfig
 import com.example.domain.model.WidgetTheme
+import androidx.compose.ui.graphics.SolidColor
 import com.example.ui.components.SingleLineScrollableRow
+import com.example.ui.theme.LocalLiteMode
 import com.example.ui.theme.LuzIslaTheme
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -220,7 +222,9 @@ class WidgetConfigActivity : ComponentActivity() {
 
             LuzIslaTheme(
                 themeMode = prefs.themeMode,
-                dynamicColor = prefs.dynamicColor
+                dynamicColor = prefs.dynamicColor,
+                enableElectricAnimations = prefs.enableElectricAnimations,
+                liteMode = prefs.liteMode
             ) {
                 val systemNight = isSystemInDarkTheme()
                 val largeFontScale = LocalDensity.current.fontScale >= 1.25f
@@ -250,8 +254,8 @@ class WidgetConfigActivity : ComponentActivity() {
                     },
                     bottomBar = {
                         Surface(
-                            tonalElevation = 3.dp,
-                            shadowElevation = 6.dp
+                            tonalElevation = if (prefs.liteMode) 0.dp else 3.dp,
+                            shadowElevation = if (prefs.liteMode) 0.dp else 6.dp
                         ) {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -606,7 +610,11 @@ class WidgetConfigActivity : ComponentActivity() {
                                 }
                             }
 
-                            items(filteredCircuits, key = { it.code }) { circuit ->
+                            items(
+                                items = filteredCircuits,
+                                key = { it.code },
+                                contentType = { "widget_circuit_row" }
+                            ) { circuit ->
                                 val isSelected = effectiveCircuit?.code.equals(circuit.code, ignoreCase = true)
                                 Card(
                                     colors = CardDefaults.cardColors(
@@ -860,13 +868,18 @@ private fun WidgetPreviewSection(
         )
     }
 
-    val wallpaperBrush = Brush.linearGradient(
-        colors = listOf(
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
-            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.75f),
-            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f)
+    val liteMode = LocalLiteMode.current
+    val wallpaperBrush = if (liteMode) {
+        SolidColor(MaterialTheme.colorScheme.surfaceContainerHighest)
+    } else {
+        Brush.linearGradient(
+            colors = listOf(
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.75f),
+                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f)
+            )
         )
-    )
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
@@ -887,7 +900,7 @@ private fun WidgetPreviewSection(
                 shape = RoundedCornerShape(18.dp),
                 color = paletteColors.cardBackground,
                 border = if (backdrop == WidgetBackdrop.TRANSPARENT) {
-                    BorderStroke(1.dp, paletteColors.cardBorder.copy(alpha = 0.35f))
+                    BorderStroke(1.dp, if (liteMode) paletteColors.cardBorder else paletteColors.cardBorder.copy(alpha = 0.35f))
                 } else {
                     BorderStroke(1.dp, paletteColors.cardBorder)
                 },

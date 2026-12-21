@@ -156,7 +156,7 @@ fun LazyListScope.appearanceDetailItems(
                 PreferenceInsetDivider()
                 PreferenceSwitchRow(
                     title = "Modo Lite",
-                    subtitle = "Desactiva animaciones y desenfoques para mayor fluidez",
+                    subtitle = "Sin rebotes ni estiramientos, fondos sólidos y menos animaciones para mayor fluidez en equipos modestos",
                     icon = Icons.Filled.Speed,
                     checked = p.liteMode,
                     onCheckedChange = onSetLiteMode,

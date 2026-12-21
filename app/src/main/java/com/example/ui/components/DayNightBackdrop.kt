@@ -24,12 +24,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.domain.engine.ScheduleEngine
 import com.example.domain.model.ThemeMode
 import com.example.ui.theme.LocalExpressiveMotionEnabled
+import com.example.ui.theme.LocalLiteMode
 import com.example.ui.theme.LuzIslaMotion
 import java.time.Instant
 import java.time.ZoneId
@@ -311,6 +313,11 @@ fun rememberHeroDayNightBrush(
         )
     }
 
+    val liteMode = LocalLiteMode.current
+    if (liteMode) {
+        return SolidColor(palette.midColor)
+    }
+
     val motionEnabled = LocalExpressiveMotionEnabled.current
     val startAnim by animateColorAsState(
         targetValue = palette.startColor,
@@ -355,6 +362,10 @@ fun DayNightAmbientScreenBrush(
             sunsetMinutes = sunsetMinutes,
             isDarkTheme = isDark
         )
+    }
+    val liteMode = LocalLiteMode.current
+    if (liteMode) {
+        return SolidColor(MaterialTheme.colorScheme.background)
     }
     val motionEnabled = LocalExpressiveMotionEnabled.current
     val topTint by animateColorAsState(
@@ -415,10 +426,22 @@ fun DayNightChip(
         else -> Color(0xFFBAE6FD)
     }
 
+    val liteMode = LocalLiteMode.current
+    val chipColor = if (liteMode) {
+        lerp(palette.midColor, Color.Black, 0.30f)
+    } else {
+        Color.White.copy(alpha = 0.16f)
+    }
+    val chipBorder = if (liteMode) {
+        lerp(palette.midColor, Color.White, 0.42f)
+    } else {
+        Color.White.copy(alpha = 0.24f)
+    }
+
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = Color.White.copy(alpha = 0.16f),
-        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.24f)),
+        color = chipColor,
+        border = BorderStroke(if (liteMode) 1.dp else 0.8.dp, chipBorder),
         modifier = modifier
     ) {
         Row(

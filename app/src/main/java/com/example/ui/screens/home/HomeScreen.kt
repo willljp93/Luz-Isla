@@ -282,8 +282,8 @@ fun HomeScreen(
                                         onDismissRequest = { shareMenuExpanded = false },
                                         shape = ExpressiveMenuTokens.MenuShape,
                                         containerColor = ExpressiveMenuTokens.containerColor(),
-                                        tonalElevation = ExpressiveMenuTokens.TonalElevation,
-                                        shadowElevation = ExpressiveMenuTokens.ShadowElevation,
+                                        tonalElevation = ExpressiveMenuTokens.tonalElevation(),
+                                        shadowElevation = ExpressiveMenuTokens.shadowElevation(),
                                         border = ExpressiveMenuTokens.border()
                                     ) {
                                         DropdownMenuItem(
@@ -623,10 +623,13 @@ fun HomeScreen(
             val activeBanner = state.activeBanner
             if (!state.isLoading && activeBanner != null) {
                 item(key = "home_status_banner") {
+                    val motionEnabled = LocalExpressiveMotionEnabled.current
                     AnimatedVisibility(
                         visible = true,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically()
+                        enter = fadeIn(LuzIslaMotion.effectTween(motionEnabled, 180)) +
+                            expandVertically(LuzIslaMotion.spatialSpring(motionEnabled)),
+                        exit = fadeOut(LuzIslaMotion.effectTween(motionEnabled, 140)) +
+                            shrinkVertically(LuzIslaMotion.snappySpring(motionEnabled))
                     ) {
                         HomeStatusBannerCard(
                             banner = activeBanner,
@@ -670,10 +673,10 @@ fun HomeScreen(
                             icon = Icons.Filled.EventBusy,
                             title = "Sin programación cargada para hoy",
                             subtitle = "La aplicación no muestra horarios estimados ni ficticios. Configura reglas o sincroniza datos para ver estados.",
-                            containerColor = statusColors.unknownContainer.copy(alpha = 0.72f),
+                            containerColor = if (liteMode) statusColors.unknownContainer else statusColors.unknownContainer.copy(alpha = 0.72f),
                             contentColor = statusColors.onUnknownContainer,
                             iconTint = statusColors.unknown,
-                            borderColor = statusColors.unknown.copy(alpha = 0.35f),
+                            borderColor = if (liteMode) statusColors.unknown else statusColors.unknown.copy(alpha = 0.35f),
                             centered = false,
                             testTag = "home_no_schedule_notice"
                         )
@@ -708,7 +711,8 @@ fun HomeScreen(
                         items = gridRows,
                         key = { row ->
                             "grid_${row.first().circuit.code}_${row.getOrNull(1)?.circuit?.code.orEmpty()}"
-                        }
+                        },
+                        contentType = { "home_grid_row" }
                     ) { row ->
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -733,7 +737,11 @@ fun HomeScreen(
                         }
                     }
                 } else {
-                    items(state.evaluations, key = { it.circuit.code }) { eval ->
+                    items(
+                        items = state.evaluations,
+                        key = { it.circuit.code },
+                        contentType = { state.viewMode }
+                    ) { eval ->
                         if (state.viewMode == HomeViewMode.COMPACT) {
                             CompactCircuitRow(
                                 eval = eval,

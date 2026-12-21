@@ -34,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -114,8 +115,11 @@ fun Continuous3DTickerTimeline(
         }
     }
 
-    val centerMillis = remember(anchorMillis, offsetHoursAnim.value) {
-        anchorMillis + (offsetHoursAnim.value.toDouble() * MILLIS_PER_HOUR).roundToLong()
+    val centerMillis by remember(anchorMillis) {
+        derivedStateOf {
+            val raw = anchorMillis + (offsetHoursAnim.value.toDouble() * MILLIS_PER_HOUR).roundToLong()
+            (raw / 60_000L) * 60_000L
+        }
     }
 
     val centerZdt = remember(centerMillis, zoneId) {
@@ -252,29 +256,48 @@ fun Continuous3DTickerTimeline(
     } else {
         listOf(Color(0xFFF6FAF8), Color(0xFFE4EFEA))
     }
-    val pillContainerColor = if (isDarkTheme) {
+    val pillContainerColor = if (liteMode) {
+        if (isDarkTheme) Color(0xFF1A2F2A) else MaterialTheme.colorScheme.surfaceContainerHigh
+    } else if (isDarkTheme) {
         Color(0xFF1A2F2A).copy(alpha = 0.92f)
     } else {
         MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f)
     }
-    val pillBorderColor = if (isDarkTheme) {
+    val pillBorderColor = if (liteMode) {
+        if (isDarkTheme) Color(0xFF6CE5B8) else MaterialTheme.colorScheme.primary
+    } else if (isDarkTheme) {
         Color(0xFF6CE5B8).copy(alpha = 0.45f)
     } else {
         MaterialTheme.colorScheme.primary.copy(alpha = 0.40f)
     }
     val pillTextColor = if (isDarkTheme) Color(0xFFEAFBF4) else MaterialTheme.colorScheme.onSurface
-    val stepButtonBg = if (isDarkTheme) {
+    val stepButtonBg = if (liteMode) {
+        if (isDarkTheme) Color(0xFF182925) else MaterialTheme.colorScheme.surfaceContainerHighest
+    } else if (isDarkTheme) {
         Color(0xFF182925).copy(alpha = 0.85f)
     } else {
         MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.92f)
     }
-    val stepButtonBorder = if (isDarkTheme) {
+    val stepButtonDisabledBg = if (liteMode) {
+        if (isDarkTheme) Color(0xFF111C19) else MaterialTheme.colorScheme.surfaceContainerLow
+    } else {
+        stepButtonBg.copy(alpha = 0.45f)
+    }
+    val stepButtonBorder = if (liteMode) {
+        if (isDarkTheme) Color(0xFF3E5A53) else MaterialTheme.colorScheme.outlineVariant
+    } else if (isDarkTheme) {
         Color.White.copy(alpha = 0.16f)
     } else {
         MaterialTheme.colorScheme.outlineVariant
     }
     val stepButtonIconTint = if (isDarkTheme) Color(0xFFE0ECE7) else MaterialTheme.colorScheme.onSurface
-    val nowButtonBg = if (isDarkTheme) {
+    val nowButtonBg = if (liteMode) {
+        if (isDarkTheme) {
+            if (isNearNow) Color(0xFF172D28) else Color(0xFF1F5445)
+        } else {
+            if (isNearNow) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.primaryContainer
+        }
+    } else if (isDarkTheme) {
         if (isNearNow) Color(0xFF172D28).copy(alpha = 0.82f) else Color(0xFF1F5445).copy(alpha = 0.96f)
     } else {
         if (isNearNow) {
@@ -283,13 +306,31 @@ fun Continuous3DTickerTimeline(
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.96f)
         }
     }
-    val nowButtonBorder = if (isDarkTheme) {
+    val nowButtonBorder = if (liteMode) {
+        if (isDarkTheme) Color(0xFF6CE5B8) else MaterialTheme.colorScheme.primary
+    } else if (isDarkTheme) {
         Color(0xFF6CE5B8).copy(alpha = 0.45f)
     } else {
         MaterialTheme.colorScheme.primary.copy(alpha = 0.40f)
     }
     val nowButtonIconTint = if (isDarkTheme) Color(0xFFBDF7DF) else MaterialTheme.colorScheme.primary
     val nowButtonTextTint = if (isDarkTheme) Color(0xFFEAFBF4) else MaterialTheme.colorScheme.onPrimaryContainer
+
+    val reusablePath = remember { Path() }
+    val reusableTextPaint = remember {
+        Paint().apply {
+            isAntiAlias = true
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        }
+    }
+    val reusableDatePaint = remember {
+        Paint().apply {
+            isAntiAlias = true
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -357,15 +398,19 @@ fun Continuous3DTickerTimeline(
                             )
                         }
                 ) {
+                    val liveCenterMillis = anchorMillis + (offsetHoursAnim.value.toDouble() * MILLIS_PER_HOUR).roundToLong()
                     draw3DCylindricalRing(
-                        centerMillis = centerMillis,
+                        centerMillis = liveCenterMillis,
                         nowMillis = nowMillis,
                         segments = segments,
                         todayDate = todayDate,
                         use24h = use24h,
                         zoneId = zoneId,
                         isDarkTheme = isDarkTheme,
-                        liteMode = liteMode
+                        liteMode = liteMode,
+                        reusablePath = reusablePath,
+                        textPaint = reusableTextPaint,
+                        datePaint = reusableDatePaint
                     )
                 }
 
@@ -374,7 +419,8 @@ fun Continuous3DTickerTimeline(
                     shape = RoundedCornerShape(50),
                     color = pillContainerColor,
                     border = BorderStroke(1.dp, pillBorderColor),
-                    shadowElevation = if (isDarkTheme) 4.dp else 2.dp,
+                    tonalElevation = 0.dp,
+                    shadowElevation = if (liteMode) 0.dp else if (isDarkTheme) 4.dp else 2.dp,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = 12.dp)
@@ -392,8 +438,10 @@ fun Continuous3DTickerTimeline(
                 val canStepPrev = minMillis == null || centerMillis > minMillis + 60_000L
                 Surface(
                     shape = CircleShape,
-                    color = if (canStepPrev) stepButtonBg else stepButtonBg.copy(alpha = 0.45f),
+                    color = if (canStepPrev) stepButtonBg else stepButtonDisabledBg,
                     border = BorderStroke(1.dp, stepButtonBorder),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
                     modifier = Modifier
                         .align(Alignment.CenterStart)
                         .padding(start = 8.dp)
@@ -429,6 +477,8 @@ fun Continuous3DTickerTimeline(
                     shape = CircleShape,
                     color = stepButtonBg,
                     border = BorderStroke(1.dp, stepButtonBorder),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         .padding(end = 8.dp)
@@ -462,6 +512,8 @@ fun Continuous3DTickerTimeline(
                     shape = RoundedCornerShape(50),
                     color = nowButtonBg,
                     border = BorderStroke(1.dp, nowButtonBorder),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(start = 12.dp, bottom = 10.dp)
@@ -512,7 +564,18 @@ private fun DrawScope.draw3DCylindricalRing(
     use24h: Boolean,
     zoneId: ZoneId,
     isDarkTheme: Boolean,
-    liteMode: Boolean = false
+    liteMode: Boolean = false,
+    reusablePath: Path = Path(),
+    textPaint: Paint = Paint().apply {
+        isAntiAlias = true
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+    },
+    datePaint: Paint = Paint().apply {
+        isAntiAlias = true
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
 ) {
     val w = size.width
     val h = size.height
@@ -534,18 +597,26 @@ private fun DrawScope.draw3DCylindricalRing(
         return Offset(x, y)
     }
 
-    drawOvalRingRim(cx, cy, rx, ry, bandHeight, isDarkTheme)
+    if (!liteMode) {
+        drawOvalRingRim(cx, cy, rx, ry, bandHeight, isDarkTheme)
+    }
 
     val serviceBase = if (isDarkTheme) Color(0xFF34D399) else Color(0xFF10B981)
     val outageBase = if (isDarkTheme) Color(0xFFF87171) else Color(0xFFEF4444)
     val unknownBase = if (isDarkTheme) Color(0xFF52626B) else Color(0xFF94A3B8)
     val lightBackTint = Color(0xFFD6E3DE)
     val skirtBaseColor = if (isDarkTheme) Color(0xFF0D1716) else Color(0xFFF3F8F6)
-    val dividerColor = if (isDarkTheme) Color(0xFF0A1412).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.85f)
+    val dividerColor = if (liteMode) {
+        if (isDarkTheme) Color(0xFF0A1412) else Color.White
+    } else if (isDarkTheme) {
+        Color(0xFF0A1412).copy(alpha = 0.85f)
+    } else {
+        Color.White.copy(alpha = 0.85f)
+    }
 
     val passes = if (liteMode) listOf(true) else listOf(false, true)
-    val maxStepsPerSegment = if (liteMode) 16 else 72
-    val stepRadians = if (liteMode) 0.18 else 0.06
+    val maxStepsPerSegment = if (liteMode) 12 else 72
+    val stepRadians = if (liteMode) 0.22 else 0.06
     for (passIsFront in passes) {
         segments.forEach { seg ->
             val startTheta = millisToAngle(seg.startMillis)
@@ -572,7 +643,9 @@ private fun DrawScope.draw3DCylindricalRing(
                 val isFront = depth >= 0.0
                 if (isFront != passIsFront) continue
 
-                val sliceColor = if (isDarkTheme) {
+                val sliceColor = if (liteMode) {
+                    baseColor
+                } else if (isDarkTheme) {
                     val shadeFactor = if (isFront) {
                         (0.58 + 0.42 * depth).toFloat()
                     } else {
@@ -594,27 +667,25 @@ private fun DrawScope.draw3DCylindricalRing(
                 val p1Bot = ringPoint(a1, bandHeight * 0.5f)
                 val p0Bot = ringPoint(a0, bandHeight * 0.5f)
 
-                val quad = Path().apply {
-                    moveTo(p0Top.x, p0Top.y)
-                    lineTo(p1Top.x, p1Top.y)
-                    lineTo(p1Bot.x, p1Bot.y)
-                    lineTo(p0Bot.x, p0Bot.y)
-                    close()
-                }
-                drawPath(quad, color = sliceColor)
+                reusablePath.reset()
+                reusablePath.moveTo(p0Top.x, p0Top.y)
+                reusablePath.lineTo(p1Top.x, p1Top.y)
+                reusablePath.lineTo(p1Bot.x, p1Bot.y)
+                reusablePath.lineTo(p0Bot.x, p0Bot.y)
+                reusablePath.close()
+                drawPath(reusablePath, color = sliceColor)
 
-                if (isFront) {
+                if (isFront && !liteMode) {
                     val skirtColor = skirtBaseColor.copy(alpha = (0.78f * (0.45f + 0.55f * depth.toFloat())).coerceIn(0f, 0.90f))
                     val s0Bot = ringPoint(a0, bandHeight * 0.5f + tickBandHeight)
                     val s1Bot = ringPoint(a1, bandHeight * 0.5f + tickBandHeight)
-                    val skirt = Path().apply {
-                        moveTo(p0Bot.x, p0Bot.y)
-                        lineTo(p1Bot.x, p1Bot.y)
-                        lineTo(s1Bot.x, s1Bot.y)
-                        lineTo(s0Bot.x, s0Bot.y)
-                        close()
-                    }
-                    drawPath(skirt, color = skirtColor)
+                    reusablePath.reset()
+                    reusablePath.moveTo(p0Bot.x, p0Bot.y)
+                    reusablePath.lineTo(p1Bot.x, p1Bot.y)
+                    reusablePath.lineTo(s1Bot.x, s1Bot.y)
+                    reusablePath.lineTo(s0Bot.x, s0Bot.y)
+                    reusablePath.close()
+                    drawPath(reusablePath, color = skirtColor)
                 }
             }
 
@@ -635,25 +706,16 @@ private fun DrawScope.draw3DCylindricalRing(
     val startZdt = Instant.ofEpochMilli(centerMillis - (HALF_RING_HOURS * 1.35 * MILLIS_PER_HOUR).toLong())
         .atZone(zoneId)
     val firstTickDay = startZdt.toLocalDate()
-    val tickHours = listOf(0, 4, 8, 12, 16, 20)
+    val tickHours = if (liteMode) listOf(0, 8, 16) else listOf(0, 4, 8, 12, 16, 20)
+    val dayRangeEnd = if (liteMode) 2 else 3
+    val maxDayTheta = if (liteMode) PI * 0.55 else PI * 0.85
 
-    val textPaint = Paint().apply {
-        isAntiAlias = true
-        textAlign = Paint.Align.CENTER
-        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-    }
-    val datePaint = Paint().apply {
-        isAntiAlias = true
-        textAlign = Paint.Align.CENTER
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-    }
-
-    for (dayOffset in 0..3) {
+    for (dayOffset in 0..dayRangeEnd) {
         val day = firstTickDay.plusDays(dayOffset.toLong())
 
         val dayNoonMillis = day.atTime(12, 0).atZone(zoneId).toInstant().toEpochMilli()
         val dayTheta = millisToAngle(dayNoonMillis)
-        if (abs(dayTheta) <= PI * 0.85) {
+        if (abs(dayTheta) <= maxDayTheta) {
             val cosD = cos(dayTheta)
             val labelPos = ringPoint(dayTheta, -bandHeight * 0.74f)
             val dayText = when (day) {
@@ -665,13 +727,13 @@ private fun DrawScope.draw3DCylindricalRing(
                         .replaceFirstChar { it.uppercase() }
                 }
             }
-            val alpha = ((cosD + 0.55) / 1.55).toFloat().coerceIn(0.32f, 0.96f)
+            val alpha = if (liteMode) 1f else ((cosD + 0.55) / 1.55).toFloat().coerceIn(0.32f, 0.96f)
             datePaint.color = if (isDarkTheme) {
                 android.graphics.Color.argb((alpha * 255).toInt(), 224, 244, 236)
             } else {
                 android.graphics.Color.argb((alpha * 255).toInt(), 20, 48, 42)
             }
-            datePaint.textSize = (11.5f + 2.5f * maxOf(0.0, cosD).toFloat()) * density
+            datePaint.textSize = if (liteMode) 12f * density else (11.5f + 2.5f * maxOf(0.0, cosD).toFloat()) * density
             drawContext.canvas.nativeCanvas.drawText(dayText, labelPos.x, labelPos.y, datePaint)
         }
 
@@ -682,7 +744,9 @@ private fun DrawScope.draw3DCylindricalRing(
             if (cosT > 0.08 && abs(theta) < PI * 0.48) {
                 val tickTop = ringPoint(theta, bandHeight * 0.5f)
                 val tickBot = ringPoint(theta, bandHeight * 0.5f + 6.dp.toPx())
-                val tickColor = if (isDarkTheme) {
+                val tickColor = if (liteMode) {
+                    if (isDarkTheme) Color(0xFFB5CBC3) else Color(0xFF1E3A34)
+                } else if (isDarkTheme) {
                     Color.White.copy(alpha = (0.35f * cosT.toFloat()).coerceIn(0.1f, 0.5f))
                 } else {
                     Color(0xFF1E3A34).copy(alpha = (0.42f * cosT.toFloat()).coerceIn(0.15f, 0.65f))
@@ -706,13 +770,13 @@ private fun DrawScope.draw3DCylindricalRing(
                         else -> "8pm"
                     }
                 }
-                val alpha = (cosT * 0.92).toFloat().coerceIn(0.22f, 0.96f)
+                val alpha = if (liteMode) 1f else (cosT * 0.92).toFloat().coerceIn(0.22f, 0.96f)
                 textPaint.color = if (isDarkTheme) {
                     android.graphics.Color.argb((alpha * 255).toInt(), 210, 228, 222)
                 } else {
                     android.graphics.Color.argb((alpha * 255).toInt(), 30, 56, 50)
                 }
-                textPaint.textSize = (10f + 2f * cosT.toFloat()) * density
+                textPaint.textSize = if (liteMode) 11f * density else (10f + 2f * cosT.toFloat()) * density
                 drawContext.canvas.nativeCanvas.drawText(labelStr, labelPos.x, labelPos.y, textPaint)
             }
         }
@@ -725,39 +789,48 @@ private fun DrawScope.draw3DCylindricalRing(
         val nBot = ringPoint(nowTheta, bandHeight * 0.52f)
         if (!isDarkTheme) {
             drawLine(
-                color = Color(0xFF0F2924).copy(alpha = 0.45f),
+                color = if (liteMode) Color(0xFF0F2924) else Color(0xFF0F2924).copy(alpha = 0.45f),
                 start = nTop,
                 end = nBot,
                 strokeWidth = 5.5.dp.toPx()
             )
         }
         drawLine(
-            color = Color.White.copy(alpha = 0.96f),
+            color = Color.White,
             start = nTop,
             end = nBot,
             strokeWidth = 3.5.dp.toPx()
         )
     }
 
-    // Center focus needle + glowing ring reticle at theta = 0
+    // Center focus needle + ring reticle at theta = 0
     val centerTop = ringPoint(0.0, -bandHeight * 0.95f)
     val centerBot = ringPoint(0.0, bandHeight * 1.15f)
     val needleHighlight = if (isDarkTheme) Color(0xFF9DF7D6) else Color(0xFF0F766E)
-    drawLine(
-        brush = Brush.verticalGradient(
-            colors = listOf(
-                Color.Transparent,
-                needleHighlight,
-                needleHighlight,
-                Color.Transparent
+    if (liteMode) {
+        drawLine(
+            color = needleHighlight,
+            start = centerTop,
+            end = centerBot,
+            strokeWidth = 3.dp.toPx()
+        )
+    } else {
+        drawLine(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    needleHighlight,
+                    needleHighlight,
+                    Color.Transparent
+                ),
+                startY = centerTop.y,
+                endY = centerBot.y
             ),
-            startY = centerTop.y,
-            endY = centerBot.y
-        ),
-        start = centerTop,
-        end = centerBot,
-        strokeWidth = 3.dp.toPx()
-    )
+            start = centerTop,
+            end = centerBot,
+            strokeWidth = 3.dp.toPx()
+        )
+    }
     val reticleCenter = ringPoint(0.0, bandHeight * 0.5f)
     drawCircle(
         color = if (isDarkTheme) Color(0xFF142A24) else Color.White,

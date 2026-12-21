@@ -63,10 +63,16 @@ object ExpressiveMenuTokens {
     val ShadowElevation: Dp = 8.dp
 
     @Composable
+    fun tonalElevation(): Dp = if (LocalLiteMode.current) 0.dp else TonalElevation
+
+    @Composable
+    fun shadowElevation(): Dp = if (LocalLiteMode.current) 0.dp else ShadowElevation
+
+    @Composable
     fun containerColor(): Color = MaterialTheme.colorScheme.surfaceContainerHigh
 
     @Composable
-    fun border(): BorderStroke = expressiveHairlineBorder(alpha = 0.72f)
+    fun border(): BorderStroke = expressiveHairlineBorder(alpha = if (LocalLiteMode.current) 1f else 0.72f)
 }
 
 object ExpressiveDialogTokens {
@@ -75,6 +81,12 @@ object ExpressiveDialogTokens {
     val FieldShape: Shape = RoundedCornerShape(14.dp)
     val TonalElevation: Dp = 6.dp
     val ShadowElevation: Dp = 10.dp
+
+    @Composable
+    fun tonalElevation(): Dp = if (LocalLiteMode.current) 0.dp else TonalElevation
+
+    @Composable
+    fun shadowElevation(): Dp = if (LocalLiteMode.current) 0.dp else ShadowElevation
 }
 
 @Composable
@@ -100,11 +112,11 @@ fun ExpressiveDialogShell(
         Surface(
             shape = ExpressiveDialogTokens.ContainerShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = ExpressiveDialogTokens.TonalElevation,
-            shadowElevation = if (liteMode) 0.dp else ExpressiveDialogTokens.ShadowElevation,
+            tonalElevation = ExpressiveDialogTokens.tonalElevation(),
+            shadowElevation = ExpressiveDialogTokens.shadowElevation(),
             border = expressiveHairlineBorder(
                 color = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant,
-                alpha = if (isDestructive) 0.45f else 0.85f
+                alpha = if (liteMode) 1f else if (isDestructive) 0.45f else 0.85f
             ),
             modifier = modifier
                 .fillMaxWidth()
@@ -357,6 +369,7 @@ fun ExpressiveSnackbarHost(
     hostState: SnackbarHostState,
     modifier: Modifier = Modifier
 ) {
+    val liteMode = LocalLiteMode.current
     val snackbarShape = RoundedCornerShape(16.dp)
     SnackbarHost(
         hostState = hostState,
@@ -366,11 +379,11 @@ fun ExpressiveSnackbarHost(
             shape = snackbarShape,
             color = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            shadowElevation = 4.dp,
-            tonalElevation = 2.dp,
+            shadowElevation = if (liteMode) 0.dp else 4.dp,
+            tonalElevation = if (liteMode) 0.dp else 2.dp,
             border = BorderStroke(
                 width = 1.dp,
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                color = if (liteMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
             ),
             modifier = Modifier
                 .padding(horizontal = 16.dp, vertical = 12.dp)

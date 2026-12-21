@@ -232,7 +232,7 @@ fun CircuitsScreen(
             val fabInteraction = remember { MutableInteractionSource() }
             val fabBgColor = MaterialTheme.colorScheme.primaryContainer.copy(
                 alpha = when {
-                    liteMode -> 0.90f
+                    liteMode -> 1f
                     blurSupported -> 0.72f
                     else -> 0.80f
                 }
@@ -257,7 +257,10 @@ fun CircuitsScreen(
                     shape = LuzIslaExpressiveShapes.SquircleShape,
                     color = fabBgColor,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)),
+                    border = BorderStroke(
+                        1.dp,
+                        if (liteMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)
+                    ),
                     tonalElevation = 0.dp,
                     shadowElevation = 0.dp,
                     interactionSource = fabInteraction,
@@ -380,6 +383,7 @@ fun CircuitsScreen(
 
                 HorizontalPager(
                     state = pagerState,
+                    userScrollEnabled = !liteMode,
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
@@ -692,8 +696,8 @@ fun CircuitsScreen(
                                                     onDismissRequest = { sortMenuExpanded = false },
                                                     shape = ExpressiveMenuTokens.MenuShape,
                                                     containerColor = ExpressiveMenuTokens.containerColor(),
-                                                    tonalElevation = ExpressiveMenuTokens.TonalElevation,
-                                                    shadowElevation = ExpressiveMenuTokens.ShadowElevation,
+                                                    tonalElevation = ExpressiveMenuTokens.tonalElevation(),
+                                                    shadowElevation = ExpressiveMenuTokens.shadowElevation(),
                                                     border = ExpressiveMenuTokens.border()
                                                 ) {
                                                     CircuitSortMode.entries.forEach { mode ->
@@ -781,7 +785,11 @@ fun CircuitsScreen(
                                 }
                             }
                         } else {
-                            items(state.circuits, key = { it.code }) { circuit ->
+                            items(
+                                items = state.circuits,
+                                key = { it.code },
+                                contentType = { "circuit_card" }
+                            ) { circuit ->
                                 val normCode = circuit.code.trim().uppercase()
                                 val memberGroupIds = state.groupMembersByGroupId.filterValues { normCode in it }.keys
                                 val effectiveGrp = state.effectiveGroupByCircuitCode[normCode]
@@ -858,7 +866,11 @@ fun CircuitsScreen(
                                             )
                                         }
                                     }
-                                    items(state.displayedCycles, key = { it.id }) { cycle ->
+                                    items(
+                                        items = state.displayedCycles,
+                                        key = { it.id },
+                                        contentType = { "cycle_card" }
+                                    ) { cycle ->
                                         val orderedNames = cycle.orderedGroupIds.mapIndexed { idx, gid ->
                                             val gName = state.groups.firstOrNull { it.id == gid }?.name ?: gid
                                             val offsetH = (idx * cycle.serviceDurationMinutes) / 60f
@@ -956,7 +968,11 @@ fun CircuitsScreen(
                                             )
                                         }
                                     }
-                                    items(state.displayedGroups, key = { it.id }) { grp ->
+                                    items(
+                                        items = state.displayedGroups,
+                                        key = { it.id },
+                                        contentType = { "group_card" }
+                                    ) { grp ->
                                         val memberCodes = state.groupMembersByGroupId[grp.id].orEmpty()
                                         val assigned = state.allCircuits.filter { it.code.trim().uppercase() in memberCodes }
                                         val parentCycles = state.cycles.filter { grp.id in it.orderedGroupIds }
@@ -1005,7 +1021,11 @@ fun CircuitsScreen(
                                         )
                                     }
                                 } else {
-                                    items(state.fixedRules, key = { it.id }) { rule ->
+                                    items(
+                                        items = state.fixedRules,
+                                        key = { it.id },
+                                        contentType = { "fixed_card" }
+                                    ) { rule ->
                                         val fixedKey = "fixed:${rule.id}"
                                         FixedRuleCard(
                                             rule = rule,
@@ -1042,7 +1062,11 @@ fun CircuitsScreen(
                                         )
                                     }
                                 } else {
-                                    items(state.manualExceptions, key = { it.id }) { ex ->
+                                    items(
+                                        items = state.manualExceptions,
+                                        key = { it.id },
+                                        contentType = { "exception_card" }
+                                    ) { ex ->
                                         val d = LocalDate.ofEpochDay(ex.dateEpochDay)
                                         val dateRangeLabel = if (ex.isMultiDay()) {
                                             val endD = LocalDate.ofEpochDay(ex.effectiveEndEpochDay())
@@ -1089,7 +1113,11 @@ fun CircuitsScreen(
                                         )
                                     }
                                 } else {
-                                    items(state.relations, key = { it.id }) { rel ->
+                                    items(
+                                        items = state.relations,
+                                        key = { it.id },
+                                        contentType = { "relation_card" }
+                                    ) { rel ->
                                         val isSyncActive = rel.syncRuleEnabled &&
                                             rel.relationType != com.example.domain.model.RelationType.INFORMATIVA
                                         val typeLabel = when (rel.relationType) {
@@ -1854,10 +1882,13 @@ private fun ResponsiveCircuitAdminCard(
         animationSpec = LuzIslaMotion.snappySpring(motionEnabled),
         label = "circuit_card_options_rotation"
     )
+    val liteMode = LocalLiteMode.current
     Surface(
         shape = MaterialTheme.shapes.large,
         color = if (circuit.isActive) {
             MaterialTheme.colorScheme.surfaceContainerLow
+        } else if (liteMode) {
+            MaterialTheme.colorScheme.surfaceContainer
         } else {
             MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f)
         },
@@ -2092,12 +2123,25 @@ private fun ResponsiveCircuitAdminCard(
                 exit = fadeOut(LuzIslaMotion.effectTween(motionEnabled, 140)) +
                     shrinkVertically(LuzIslaMotion.snappySpring(motionEnabled))
             ) {
+                val trayLiteMode = LocalLiteMode.current
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.78f))
+                        .background(
+                            if (trayLiteMode) {
+                                MaterialTheme.colorScheme.surfaceContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.78f)
+                            }
+                        )
                 ) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                    HorizontalDivider(
+                        color = if (trayLiteMode) {
+                            MaterialTheme.colorScheme.outlineVariant
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                        }
+                    )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -2232,12 +2276,25 @@ private fun AdminActionsTray(
         exit = fadeOut(LuzIslaMotion.effectTween(motionEnabled, 140)) +
             shrinkVertically(LuzIslaMotion.snappySpring(motionEnabled))
     ) {
+        val trayLiteMode = LocalLiteMode.current
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.78f))
+                .background(
+                    if (trayLiteMode) {
+                        MaterialTheme.colorScheme.surfaceContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.78f)
+                    }
+                )
         ) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+            HorizontalDivider(
+                color = if (trayLiteMode) {
+                    MaterialTheme.colorScheme.outlineVariant
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                }
+            )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceEvenly,

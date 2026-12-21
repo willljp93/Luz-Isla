@@ -61,6 +61,7 @@ import com.example.domain.model.ScheduledState
 import com.example.domain.model.TimelineSegment
 import com.example.ui.theme.LocalElectricAnimationsEnabled
 import com.example.ui.theme.LocalElectricStatusColors
+import com.example.ui.theme.LocalLiteMode
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -123,12 +124,14 @@ fun Timeline24hBar(
     val totalDayMillis = (dayEnd - dayStart).coerceAtLeast(1L).toFloat()
     val isCustomWindow = windowStartMillis != null && windowEndMillis != null
 
+    val liteMode = LocalLiteMode.current
     val highlightColor = MaterialTheme.colorScheme.primary
+    val liteBorderColor = MaterialTheme.colorScheme.outlineVariant
 
     val hasServiceSegments = remember(segments) {
         segments.any { it.state == ScheduledState.SERVICE_SCHEDULED }
     }
-    val electricAnimationsEnabled = LocalElectricAnimationsEnabled.current && enableElectricAnimations
+    val electricAnimationsEnabled = !liteMode && LocalElectricAnimationsEnabled.current && enableElectricAnimations
     val electricPhase = if (electricAnimationsEnabled && hasServiceSegments) {
         val transition = rememberInfiniteTransition(label = "timeline_electric_flow")
         val phase by transition.animateFloat(
@@ -148,16 +151,20 @@ fun Timeline24hBar(
     val surfaceColor = MaterialTheme.colorScheme.surface
     val isDarkTheme = surfaceColor.luminance() < 0.5f
 
-    // Night-sky to day-sky gradient anchored to sunrise and sunset within the visible window
-    val dayNightBrush = remember(dayStart, dayEnd, sunriseMinutes, sunsetMinutes, isDarkTheme, zoneId) {
-        buildWindowDayNightBorderBrush(
-            windowStartMillis = dayStart,
-            windowEndMillis = dayEnd,
-            zoneId = zoneId,
-            sunriseMinutes = sunriseMinutes,
-            sunsetMinutes = sunsetMinutes,
-            isDarkTheme = isDarkTheme
-        )
+    // Night-sky to day-sky gradient anchored to sunrise and sunset within the visible window (normal mode only)
+    val dayNightBrush = if (liteMode) {
+        null
+    } else {
+        remember(dayStart, dayEnd, sunriseMinutes, sunsetMinutes, isDarkTheme, zoneId) {
+            buildWindowDayNightBorderBrush(
+                windowStartMillis = dayStart,
+                windowEndMillis = dayEnd,
+                zoneId = zoneId,
+                sunriseMinutes = sunriseMinutes,
+                sunsetMinutes = sunsetMinutes,
+                isDarkTheme = isDarkTheme
+            )
+        }
     }
 
     val spans = remember(segments, dayStart, totalDayMillis, statusColors) {
@@ -176,47 +183,59 @@ fun Timeline24hBar(
         }
     }
 
-    val blendedBaseBrush = remember(spans, statusColors.unknown) {
-        if (spans.isEmpty()) {
-            Brush.horizontalGradient(listOf(statusColors.unknown, statusColors.unknown))
-        } else if (spans.size == 1) {
-            Brush.horizontalGradient(listOf(spans.first().color, spans.first().color))
-        } else {
-            val stops = mutableListOf<Pair<Float, Color>>()
-            stops += 0f to spans.first().color
-            for (i in 0 until spans.lastIndex) {
-                val curr = spans[i]
-                val next = spans[i + 1]
-                if (curr.stateColorEquals(next)) continue
-                val boundary = next.startFrac.coerceIn(0f, 1f)
-                val currLen = (curr.endFrac - curr.startFrac).coerceAtLeast(0.002f)
-                val nextLen = (next.endFrac - next.startFrac).coerceAtLeast(0.002f)
-                val halfBlend = minOf(0.020f, currLen * 0.36f, nextLen * 0.36f)
-                val leftStop = (boundary - halfBlend).coerceAtLeast(stops.last().first)
-                val rightStop = (boundary + halfBlend).coerceAtMost(1f)
-                if (leftStop > stops.last().first) {
-                    stops += leftStop to curr.color
-                }
-                stops += boundary.coerceIn(leftStop, rightStop) to lerp(curr.color, next.color, 0.5f)
-                if (rightStop > boundary) {
-                    stops += rightStop to next.color
-                }
-            }
-            if (stops.last().first < 1f) {
-                stops += 1f to spans.last().color
+    val blendedBaseBrush = if (liteMode) {
+        null
+    } else {
+        remember(spans, statusColors.unknown) {
+            if (spans.isEmpty()) {
+                Brush.horizontalGradient(listOf(statusColors.unknown, statusColors.unknown))
+            } else if (spans.size == 1) {
+                Brush.horizontalGradient(listOf(spans.first().color, spans.first().color))
             } else {
-                stops[stops.lastIndex] = 1f to spans.last().color
+                val stops = mutableListOf<Pair<Float, Color>>()
+                stops += 0f to spans.first().color
+                for (i in 0 until spans.lastIndex) {
+                    val curr = spans[i]
+                    val next = spans[i + 1]
+                    if (curr.stateColorEquals(next)) continue
+                    val boundary = next.startFrac.coerceIn(0f, 1f)
+                    val currLen = (curr.endFrac - curr.startFrac).coerceAtLeast(0.002f)
+                    val nextLen = (next.endFrac - next.startFrac).coerceAtLeast(0.002f)
+                    val halfBlend = minOf(0.020f, currLen * 0.36f, nextLen * 0.36f)
+                    val leftStop = (boundary - halfBlend).coerceAtLeast(stops.last().first)
+                    val rightStop = (boundary + halfBlend).coerceAtMost(1f)
+                    if (leftStop > stops.last().first) {
+                        stops += leftStop to curr.color
+                    }
+                    stops += boundary.coerceIn(leftStop, rightStop) to lerp(curr.color, next.color, 0.5f)
+                    if (rightStop > boundary) {
+                        stops += rightStop to next.color
+                    }
+                }
+                if (stops.last().first < 1f) {
+                    stops += 1f to spans.last().color
+                } else {
+                    stops[stops.lastIndex] = 1f to spans.last().color
+                }
+                Brush.horizontalGradient(colorStops = stops.toTypedArray())
             }
-            Brush.horizontalGradient(colorStops = stops.toTypedArray())
         }
     }
+
+    val arrowPath = remember { Path() }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .border(width = 2.dp, brush = dayNightBrush, shape = RoundedCornerShape(12.dp))
+                .then(
+                    if (liteMode) {
+                        Modifier.border(width = 1.5.dp, color = liteBorderColor, shape = RoundedCornerShape(12.dp))
+                    } else {
+                        Modifier.border(width = 2.dp, brush = dayNightBrush!!, shape = RoundedCornerShape(12.dp))
+                    }
+                )
                 .padding(2.dp)
         ) {
             Canvas(
@@ -245,10 +264,52 @@ fun Timeline24hBar(
                         size = Size(w, h),
                         cornerRadius = CornerRadius(9.5f, 9.5f)
                     )
+                } else if (liteMode) {
+                    // Lite Mode: solid opaque segments with hard cuts and zero gradients or wave overlays
+                    spans.forEach { span ->
+                        val left = span.startFrac * w
+                        val segW = ((span.endFrac - span.startFrac) * w).coerceAtLeast(1f)
+                        drawRect(
+                            color = span.color,
+                            topLeft = Offset(left, 0f),
+                            size = Size(segW, h)
+                        )
+                    }
+                    for (i in 0 until spans.lastIndex) {
+                        if (!spans[i].stateColorEquals(spans[i + 1])) {
+                            val boundaryX = spans[i + 1].startFrac * w
+                            drawLine(
+                                color = surfaceColor,
+                                start = Offset(boundaryX, 0f),
+                                end = Offset(boundaryX, h),
+                                strokeWidth = 1.dp.toPx()
+                            )
+                        }
+                    }
+                    if (selectedSegment != null) {
+                        val hit = spans.firstOrNull {
+                            it.seg.startMillis == selectedSegment.startMillis &&
+                                it.seg.endMillis == selectedSegment.endMillis
+                        }
+                        if (hit != null) {
+                            val left = hit.startFrac * w
+                            val segW = (hit.endFrac - hit.startFrac) * w
+                            drawRect(
+                                color = highlightColor,
+                                topLeft = Offset(left, 0f),
+                                size = Size(segW, 3.dp.toPx())
+                            )
+                            drawRect(
+                                color = Color.White,
+                                topLeft = Offset(left, h - 2.dp.toPx()),
+                                size = Size(segW, 2.dp.toPx())
+                            )
+                        }
+                    }
                 } else {
                     // 1. Continuous blended base gradient (zero hard vertical cuts or dark lines)
                     drawRect(
-                        brush = blendedBaseBrush,
+                        brush = blendedBaseBrush!!,
                         topLeft = Offset.Zero,
                         size = Size(w, h)
                     )
@@ -475,28 +536,30 @@ fun Timeline24hBar(
                     }
                 }
 
-                // 6. Classic crisp white current-time marker needle with shadow casing and soft white aura
+                // 6. Classic crisp white current-time marker needle with shadow casing (and soft aura in normal mode)
                 if (currentTimeMillis != null && currentTimeMillis in dayStart..dayEnd) {
                     val nowFrac = ((currentTimeMillis - dayStart).toFloat() / totalDayMillis).coerceIn(0f, 1f)
                     val x = (nowFrac * w).coerceIn(3f, (w - 3f).coerceAtLeast(3f))
-                    val auraHalf = 9.dp.toPx()
 
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color.White.copy(alpha = 0.45f),
-                                Color.Transparent
+                    if (!liteMode) {
+                        val auraHalf = 9.dp.toPx()
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    Color.White.copy(alpha = 0.45f),
+                                    Color.Transparent
+                                ),
+                                startX = x - auraHalf,
+                                endX = x + auraHalf
                             ),
-                            startX = x - auraHalf,
-                            endX = x + auraHalf
-                        ),
-                        topLeft = Offset(x - auraHalf, 0f),
-                        size = Size(auraHalf * 2f, h)
-                    )
+                            topLeft = Offset(x - auraHalf, 0f),
+                            size = Size(auraHalf * 2f, h)
+                        )
+                    }
 
                     drawLine(
-                        color = Color.Black.copy(alpha = 0.45f),
+                        color = if (liteMode) Color.Black else Color.Black.copy(alpha = 0.45f),
                         start = Offset(x, 0f),
                         end = Offset(x, h),
                         strokeWidth = 3.8.dp.toPx()
@@ -511,21 +574,20 @@ fun Timeline24hBar(
 
                     val arrowHalf = 4.6.dp.toPx()
                     val arrowDepth = 5.6.dp.toPx().coerceAtMost(h * 0.36f)
-                    val arrowPath = Path().apply {
-                        moveTo(x - arrowHalf, 0f)
-                        lineTo(x + arrowHalf, 0f)
-                        lineTo(x, arrowDepth)
-                        close()
-                    }
+                    arrowPath.reset()
+                    arrowPath.moveTo(x - arrowHalf, 0f)
+                    arrowPath.lineTo(x + arrowHalf, 0f)
+                    arrowPath.lineTo(x, arrowDepth)
+                    arrowPath.close()
                     drawPath(
                         path = arrowPath,
-                        color = Color.Black.copy(alpha = 0.45f),
+                        color = if (liteMode) Color.Black else Color.Black.copy(alpha = 0.45f),
                         style = Stroke(width = 1.4.dp.toPx())
                     )
                     drawPath(path = arrowPath, color = Color.White)
 
                     drawCircle(
-                        color = Color.Black.copy(alpha = 0.45f),
+                        color = if (liteMode) Color.Black else Color.Black.copy(alpha = 0.45f),
                         radius = 3.2.dp.toPx(),
                         center = Offset(x, (h - 3.0.dp.toPx()).coerceAtLeast(0f))
                     )
@@ -569,117 +631,141 @@ fun Timeline24hBar(
             val onSurfaceVariantColor = MaterialTheme.colorScheme.onSurfaceVariant
             val primaryColor = MaterialTheme.colorScheme.primary
 
-            Canvas(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 2.dp)
-                    .height(axisHeight)
             ) {
-                val w = size.width
-                if (w <= 0f) return@Canvas
-
-                val tickEdgePad = 0.5.dp.toPx()
-                val minorTickHeight = 3.5.dp.toPx()
-                val majorTickHeight = 6.5.dp.toPx()
-                val midnightTickHeight = 8.dp.toPx()
-                val labelTopY = 8.dp.toPx()
-
-                axisTicks.forEach { tick ->
-                    val x = (tick.fraction * w).coerceIn(tickEdgePad, (w - tickEdgePad).coerceAtLeast(tickEdgePad))
-                    val highlightMidnight = isCustomWindow && tick.isMidnight
-
-                    val tickHeight = when {
-                        highlightMidnight -> midnightTickHeight
-                        tick.isMajor -> majorTickHeight
-                        else -> minorTickHeight
+                val axisWidthPx = with(density) { maxWidth.toPx() }
+                val tickEdgePadPx = with(density) { 0.5.dp.toPx() }
+                val minGapPx = with(density) { 2.5.dp.toPx() }
+                val cachedAxisLabels = remember(
+                    axisTicks,
+                    axisWidthPx,
+                    isCustomWindow,
+                    baseLabelStyle,
+                    onSurfaceColor,
+                    onSurfaceVariantColor,
+                    primaryColor,
+                    density.fontScale,
+                    density.density
+                ) {
+                    val labeledItems = axisTicks.mapNotNull { tick ->
+                        val labelText = tick.label ?: return@mapNotNull null
+                        tick to labelText
                     }
-                    val tickStroke = when {
-                        highlightMidnight -> 2.dp.toPx()
-                        tick.isMajor -> 1.4.dp.toPx()
-                        else -> 1.dp.toPx()
+                    if (axisWidthPx <= 0f || labeledItems.isEmpty()) {
+                        emptyList()
+                    } else {
+                        val baseSp = if (baseLabelStyle.fontSize.isSp) baseLabelStyle.fontSize.value else 11f
+                        val minSp = (6.0f / density.fontScale.coerceAtLeast(1f)).coerceIn(4.2f, baseSp)
+                        var candidateSp = baseSp
+                        var measuredLabels: List<Pair<Float, TextLayoutResult>>
+                        while (true) {
+                            val shrinkProgress = ((baseSp - candidateSp) / (baseSp - minSp).coerceAtLeast(0.5f)).coerceIn(0f, 1f)
+                            val candidateSpacing = -0.30f * shrinkProgress
+                            val candidateMeasured = labeledItems.map { (tick, labelText) ->
+                                val highlightMidnight = isCustomWindow && tick.isMidnight
+                                val labelColor = when {
+                                    highlightMidnight -> primaryColor
+                                    tick.isPrimaryDay -> onSurfaceColor.copy(alpha = 0.94f)
+                                    else -> onSurfaceVariantColor.copy(alpha = 0.54f)
+                                }
+                                val labelWeight = when {
+                                    highlightMidnight -> FontWeight.Bold
+                                    tick.isPrimaryDay -> FontWeight.SemiBold
+                                    else -> FontWeight.Normal
+                                }
+                                val x = (tick.fraction * axisWidthPx).coerceIn(
+                                    tickEdgePadPx,
+                                    (axisWidthPx - tickEdgePadPx).coerceAtLeast(tickEdgePadPx)
+                                )
+                                val measured = textMeasurer.measure(
+                                    text = labelText,
+                                    style = baseLabelStyle.copy(
+                                        color = labelColor,
+                                        fontWeight = labelWeight,
+                                        fontSize = candidateSp.sp,
+                                        letterSpacing = candidateSpacing.sp
+                                    ),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                x to measured
+                            }
+                            val bounds = candidateMeasured.map { (x, res) ->
+                                computeAxisLabelHorizontalRange(x, res.size.width.toFloat(), axisWidthPx)
+                            }
+                            measuredLabels = candidateMeasured
+                            if (!hasAxisLabelOverlap(bounds, minGapPx) || candidateSp <= minSp + 0.05f) {
+                                break
+                            }
+                            candidateSp = (candidateSp - 0.5f).coerceAtLeast(minSp)
+                        }
+                        val finalBounds = measuredLabels.map { (x, res) ->
+                            computeAxisLabelHorizontalRange(x, res.size.width.toFloat(), axisWidthPx)
+                        }
+                        val visibleIndices = selectNonOverlappingLabelIndices(finalBounds, minGapPx)
+                        visibleIndices.map { idx ->
+                            finalBounds[idx].first to measuredLabels[idx].second
+                        }
                     }
-                    val tickColor = when {
-                        highlightMidnight -> primaryColor.copy(alpha = 0.92f)
-                        tick.isMajor && tick.isPrimaryDay -> onSurfaceColor.copy(alpha = 0.72f)
-                        tick.isMajor -> onSurfaceVariantColor.copy(alpha = 0.42f)
-                        tick.isPrimaryDay -> onSurfaceColor.copy(alpha = 0.34f)
-                        else -> onSurfaceVariantColor.copy(alpha = 0.20f)
-                    }
+                }
 
-                    drawLine(
-                        color = tickColor,
-                        start = Offset(x, 0f),
-                        end = Offset(x, tickHeight),
-                        strokeWidth = tickStroke,
-                        cap = StrokeCap.Round
-                    )
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(axisHeight)
+                ) {
+                    val w = size.width
+                    if (w <= 0f) return@Canvas
 
-                    if (highlightMidnight && !tick.isMajor) {
-                        drawCircle(
-                            color = primaryColor.copy(alpha = 0.92f),
-                            radius = 1.6.dp.toPx(),
-                            center = Offset(x, midnightTickHeight + 2.2.dp.toPx())
+                    val tickEdgePad = 0.5.dp.toPx()
+                    val minorTickHeight = 3.5.dp.toPx()
+                    val majorTickHeight = 6.5.dp.toPx()
+                    val midnightTickHeight = 8.dp.toPx()
+                    val labelTopY = 8.dp.toPx()
+
+                    axisTicks.forEach { tick ->
+                        val x = (tick.fraction * w).coerceIn(tickEdgePad, (w - tickEdgePad).coerceAtLeast(tickEdgePad))
+                        val highlightMidnight = isCustomWindow && tick.isMidnight
+
+                        val tickHeight = when {
+                            highlightMidnight -> midnightTickHeight
+                            tick.isMajor -> majorTickHeight
+                            else -> minorTickHeight
+                        }
+                        val tickStroke = when {
+                            highlightMidnight -> 2.dp.toPx()
+                            tick.isMajor -> 1.4.dp.toPx()
+                            else -> 1.dp.toPx()
+                        }
+                        val tickColor = when {
+                            highlightMidnight -> primaryColor.copy(alpha = 0.92f)
+                            tick.isMajor && tick.isPrimaryDay -> onSurfaceColor.copy(alpha = 0.72f)
+                            tick.isMajor -> onSurfaceVariantColor.copy(alpha = 0.42f)
+                            tick.isPrimaryDay -> onSurfaceColor.copy(alpha = 0.34f)
+                            else -> onSurfaceVariantColor.copy(alpha = 0.20f)
+                        }
+
+                        drawLine(
+                            color = tickColor,
+                            start = Offset(x, 0f),
+                            end = Offset(x, tickHeight),
+                            strokeWidth = tickStroke,
+                            cap = StrokeCap.Round
                         )
-                    }
-                }
 
-                val labeledItems = axisTicks.mapNotNull { tick ->
-                    val labelText = tick.label ?: return@mapNotNull null
-                    tick to labelText
-                }
-                if (labeledItems.isNotEmpty()) {
-                    val baseSp = if (baseLabelStyle.fontSize.isSp) baseLabelStyle.fontSize.value else 11f
-                    val minSp = (6.0f / density.fontScale.coerceAtLeast(1f)).coerceIn(4.2f, baseSp)
-                    val minGapPx = 2.5.dp.toPx()
-
-                    var candidateSp = baseSp
-                    var measuredLabels: List<Pair<Float, TextLayoutResult>>
-                    while (true) {
-                        val shrinkProgress = ((baseSp - candidateSp) / (baseSp - minSp).coerceAtLeast(0.5f)).coerceIn(0f, 1f)
-                        val candidateSpacing = -0.30f * shrinkProgress
-                        val candidateMeasured = labeledItems.map { (tick, labelText) ->
-                            val highlightMidnight = isCustomWindow && tick.isMidnight
-                            val labelColor = when {
-                                highlightMidnight -> primaryColor
-                                tick.isPrimaryDay -> onSurfaceColor.copy(alpha = 0.94f)
-                                else -> onSurfaceVariantColor.copy(alpha = 0.54f)
-                            }
-                            val labelWeight = when {
-                                highlightMidnight -> FontWeight.Bold
-                                tick.isPrimaryDay -> FontWeight.SemiBold
-                                else -> FontWeight.Normal
-                            }
-                            val x = (tick.fraction * w).coerceIn(tickEdgePad, (w - tickEdgePad).coerceAtLeast(tickEdgePad))
-                            val measured = textMeasurer.measure(
-                                text = labelText,
-                                style = baseLabelStyle.copy(
-                                    color = labelColor,
-                                    fontWeight = labelWeight,
-                                    fontSize = candidateSp.sp,
-                                    letterSpacing = candidateSpacing.sp
-                                ),
-                                maxLines = 1,
-                                softWrap = false
+                        if (highlightMidnight && !tick.isMajor) {
+                            drawCircle(
+                                color = primaryColor.copy(alpha = 0.92f),
+                                radius = 1.6.dp.toPx(),
+                                center = Offset(x, midnightTickHeight + 2.2.dp.toPx())
                             )
-                            x to measured
                         }
-                        val bounds = candidateMeasured.map { (x, res) ->
-                            computeAxisLabelHorizontalRange(x, res.size.width.toFloat(), w)
-                        }
-                        measuredLabels = candidateMeasured
-                        if (!hasAxisLabelOverlap(bounds, minGapPx) || candidateSp <= minSp + 0.05f) {
-                            break
-                        }
-                        candidateSp = (candidateSp - 0.5f).coerceAtLeast(minSp)
                     }
 
-                    val finalBounds = measuredLabels.map { (x, res) ->
-                        computeAxisLabelHorizontalRange(x, res.size.width.toFloat(), w)
-                    }
-                    val visibleIndices = selectNonOverlappingLabelIndices(finalBounds, minGapPx)
-                    visibleIndices.forEach { idx ->
-                        val (_, measured) = measuredLabels[idx]
-                        val textX = finalBounds[idx].first
+                    cachedAxisLabels.forEach { (textX, measured) ->
                         drawText(
                             textLayoutResult = measured,
                             topLeft = Offset(textX, labelTopY)
@@ -807,12 +893,13 @@ fun TimelineSegmentDetailCard(
         RuleSource.NONE -> "Sin programación"
     }
 
+    val liteMode = LocalLiteMode.current
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = container.copy(alpha = 0.55f),
+        color = if (liteMode) container else container.copy(alpha = 0.55f),
         modifier = modifier
             .fillMaxWidth()
-            .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+            .border(1.dp, if (liteMode) accent else accent.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
     ) {
         Row(
             modifier = Modifier.padding(12.dp),
@@ -858,6 +945,7 @@ fun TimelineDailyHoursSummaryCard(
     title: String = "Totales del día (24h)",
     testTag: String? = null
 ) {
+    val liteMode = LocalLiteMode.current
     val statusColors = LocalElectricStatusColors.current
     val summary = remember(segments) { ScheduleEngine.summarizeTimelineDurations(segments) }
 
@@ -881,7 +969,7 @@ fun TimelineDailyHoursSummaryCard(
                 label = "Con servicio",
                 durationText = ScheduleEngine.formatDurationHuman(summary.serviceMillis),
                 accent = statusColors.service,
-                container = statusColors.serviceContainer.copy(alpha = 0.72f),
+                container = if (liteMode) statusColors.serviceContainer else statusColors.serviceContainer.copy(alpha = 0.72f),
                 contentColor = statusColors.onServiceContainer,
                 icon = Icons.Filled.Bolt,
                 modifier = Modifier.weight(1f)
@@ -890,7 +978,7 @@ fun TimelineDailyHoursSummaryCard(
                 label = "Sin servicio",
                 durationText = ScheduleEngine.formatDurationHuman(summary.outageMillis),
                 accent = statusColors.outage,
-                container = statusColors.outageContainer.copy(alpha = 0.72f),
+                container = if (liteMode) statusColors.outageContainer else statusColors.outageContainer.copy(alpha = 0.72f),
                 contentColor = statusColors.onOutageContainer,
                 icon = Icons.Filled.PowerOff,
                 modifier = Modifier.weight(1f)
@@ -900,7 +988,7 @@ fun TimelineDailyHoursSummaryCard(
                     label = "Sin info",
                     durationText = ScheduleEngine.formatDurationHuman(summary.unknownMillis),
                     accent = statusColors.unknown,
-                    container = statusColors.unknownContainer.copy(alpha = 0.72f),
+                    container = if (liteMode) statusColors.unknownContainer else statusColors.unknownContainer.copy(alpha = 0.72f),
                     contentColor = statusColors.onUnknownContainer,
                     icon = Icons.AutoMirrored.Filled.HelpOutline,
                     modifier = Modifier.weight(1f)

@@ -13,6 +13,7 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.ui.theme.LocalLiteMode
 
 /**
  * Shared long-press tooltip wrapper using Material 3 PlainTooltip.
@@ -31,6 +32,7 @@ fun LuzIslaTooltipBox(
         content()
         return
     }
+    val liteMode = LocalLiteMode.current
     val tooltipShape = RoundedCornerShape(10.dp)
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
@@ -39,11 +41,11 @@ fun LuzIslaTooltipBox(
                 shape = tooltipShape,
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                shadowElevation = 4.dp,
-                tonalElevation = 2.dp,
+                shadowElevation = if (liteMode) 0.dp else 4.dp,
+                tonalElevation = if (liteMode) 0.dp else 2.dp,
                 modifier = Modifier.border(
                     width = 1.dp,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                    color = if (liteMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
                     shape = tooltipShape
                 )
             ) {

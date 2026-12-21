@@ -55,6 +55,7 @@ import com.example.sync.CircuitRenameDiff
 import com.example.sync.CircuitScheduleDiff
 import com.example.sync.ConfigChangeSummary
 import com.example.ui.theme.LocalElectricStatusColors
+import com.example.ui.theme.LocalLiteMode
 import java.time.ZoneId
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -68,9 +69,13 @@ fun ConfigChangeSummarySheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val statusColors = LocalElectricStatusColors.current
 
+    val liteMode = LocalLiteMode.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = if (liteMode) 0.dp else 1.dp,
+        scrimColor = if (liteMode) Color.Black.copy(alpha = 0.72f) else androidx.compose.material3.BottomSheetDefaults.ScrimColor,
         modifier = Modifier.testTag("config_change_summary_sheet")
     ) {
         Column(

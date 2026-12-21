@@ -450,8 +450,8 @@ fun LazyListScope.dataSyncDetailItems(
                                 onDismissRequest = { intervalExpanded = false },
                                 shape = ExpressiveMenuTokens.MenuShape,
                                 containerColor = ExpressiveMenuTokens.containerColor(),
-                                tonalElevation = ExpressiveMenuTokens.TonalElevation,
-                                shadowElevation = ExpressiveMenuTokens.ShadowElevation,
+                                tonalElevation = ExpressiveMenuTokens.tonalElevation(),
+                                shadowElevation = ExpressiveMenuTokens.shadowElevation(),
                                 border = ExpressiveMenuTokens.border()
                             ) {
                                 intervalOptions.forEach { (hrs, label, icon) ->
@@ -1118,8 +1118,8 @@ fun LazyListScope.notificationsDetailItems(
                             onDismissRequest = { dismissExpanded = false },
                             shape = ExpressiveMenuTokens.MenuShape,
                             containerColor = ExpressiveMenuTokens.containerColor(),
-                            tonalElevation = ExpressiveMenuTokens.TonalElevation,
-                            shadowElevation = ExpressiveMenuTokens.ShadowElevation,
+                            tonalElevation = ExpressiveMenuTokens.tonalElevation(),
+                            shadowElevation = ExpressiveMenuTokens.shadowElevation(),
                             border = ExpressiveMenuTokens.border()
                         ) {
                             autoDismissOptions.forEach { (secs, label) ->
@@ -1226,8 +1226,8 @@ fun LazyListScope.notificationsDetailItems(
                             onDismissRequest = { leadExpanded = false },
                             shape = ExpressiveMenuTokens.MenuShape,
                             containerColor = ExpressiveMenuTokens.containerColor(),
-                            tonalElevation = ExpressiveMenuTokens.TonalElevation,
-                            shadowElevation = ExpressiveMenuTokens.ShadowElevation,
+                            tonalElevation = ExpressiveMenuTokens.tonalElevation(),
+                            shadowElevation = ExpressiveMenuTokens.shadowElevation(),
                             border = ExpressiveMenuTokens.border()
                         ) {
                             leadOptions.forEach { (mins, label) ->
@@ -1496,8 +1496,8 @@ fun LazyListScope.updatesDetailItems(
                                 onDismissRequest = { updateIntervalExpanded = false },
                                 shape = ExpressiveMenuTokens.MenuShape,
                                 containerColor = ExpressiveMenuTokens.containerColor(),
-                                tonalElevation = ExpressiveMenuTokens.TonalElevation,
-                                shadowElevation = ExpressiveMenuTokens.ShadowElevation,
+                                tonalElevation = ExpressiveMenuTokens.tonalElevation(),
+                                shadowElevation = ExpressiveMenuTokens.shadowElevation(),
                                 border = ExpressiveMenuTokens.border()
                             ) {
                                 updateIntervalOptions.forEach { (hrs, label, icon) ->

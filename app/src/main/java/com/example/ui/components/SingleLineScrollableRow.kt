@@ -37,6 +37,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.LocalExpressiveMotionEnabled
+import com.example.ui.theme.LocalLiteMode
+import com.example.ui.theme.LuzIslaMotion
 import kotlin.math.roundToInt
 
 class SingleLineScrollableScope internal constructor(
@@ -147,65 +149,102 @@ fun SingleLineScrollableRow(
             }
 
             if (showOverflowCue) {
+                val liteMode = LocalLiteMode.current
+                val edgeDividerColor = MaterialTheme.colorScheme.outlineVariant
                 AnimatedVisibility(
                     visible = canScrollLeft,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
+                    enter = fadeIn(LuzIslaMotion.effectTween(motionEnabled, 160)),
+                    exit = fadeOut(LuzIslaMotion.effectTween(motionEnabled, 120)),
                     modifier = Modifier
                         .align(Alignment.CenterStart)
                         .matchParentSize()
                 ) {
                     Box(modifier = Modifier.fillMaxWidth()) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.CenterStart)
-                                .width(28.dp)
-                                .fillMaxHeight()
-                                .background(
-                                    Brush.horizontalGradient(
-                                        colors = listOf(
-                                            edgeFadeColor.copy(alpha = 0.96f),
-                                            edgeFadeColor.copy(alpha = 0f)
+                        if (liteMode) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.CenterStart)
+                                    .width(2.dp)
+                                    .fillMaxHeight()
+                                    .background(edgeDividerColor)
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.CenterStart)
+                                    .width(28.dp)
+                                    .fillMaxHeight()
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            colors = listOf(
+                                                edgeFadeColor.copy(alpha = 0.96f),
+                                                edgeFadeColor.copy(alpha = 0f)
+                                            )
                                         )
                                     )
-                                )
-                        )
+                            )
+                        }
                     }
                 }
 
                 AnimatedVisibility(
                     visible = canScrollRight,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
+                    enter = fadeIn(LuzIslaMotion.effectTween(motionEnabled, 160)),
+                    exit = fadeOut(LuzIslaMotion.effectTween(motionEnabled, 120)),
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         .matchParentSize()
                 ) {
                     Box(modifier = Modifier.fillMaxWidth()) {
-                        Box(
-                            contentAlignment = Alignment.CenterEnd,
-                            modifier = Modifier
-                                .align(Alignment.CenterEnd)
-                                .width(40.dp)
-                                .fillMaxHeight()
-                                .background(
-                                    Brush.horizontalGradient(
-                                        colors = listOf(
-                                            edgeFadeColor.copy(alpha = 0f),
-                                            edgeFadeColor.copy(alpha = 0.90f),
-                                            edgeFadeColor
+                        if (liteMode) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .align(Alignment.CenterEnd)
+                                    .width(24.dp)
+                                    .fillMaxHeight()
+                                    .background(edgeFadeColor)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.CenterStart)
+                                        .width(1.dp)
+                                        .fillMaxHeight()
+                                        .background(edgeDividerColor)
+                                )
+                                Icon(
+                                    imageVector = Icons.Filled.ChevronRight,
+                                    contentDescription = "Desliza hacia la derecha para ver más opciones",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        } else {
+                            Box(
+                                contentAlignment = Alignment.CenterEnd,
+                                modifier = Modifier
+                                    .align(Alignment.CenterEnd)
+                                    .width(40.dp)
+                                    .fillMaxHeight()
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            colors = listOf(
+                                                edgeFadeColor.copy(alpha = 0f),
+                                                edgeFadeColor.copy(alpha = 0.90f),
+                                                edgeFadeColor
+                                            )
                                         )
                                     )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.ChevronRight,
+                                    contentDescription = "Desliza hacia la derecha para ver más opciones",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .padding(end = 2.dp)
+                                        .size(18.dp)
                                 )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.ChevronRight,
-                                contentDescription = "Desliza hacia la derecha para ver más opciones",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier
-                                    .padding(end = 2.dp)
-                                    .size(18.dp)
-                            )
+                            }
                         }
                     }
                 }
