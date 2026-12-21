@@ -5,7 +5,7 @@
 # for Gradle 11) and KSP 2.3.7 (Configuration.setVisible in KspSubplugin.kt:461).
 # Update AGP/KSP together once Gradle 10-compatible releases are adopted.
 agp = "9.1.1"
-coreKtx = "1.18.0"
+coreKtx = "1.20.0"
 junit = "4.13.2"
 junitVersion = "1.3.0"
 lifecycleRuntimeKtx = "2.10.0"
