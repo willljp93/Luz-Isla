@@ -50,7 +50,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Bolt
@@ -95,7 +94,6 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -124,6 +122,11 @@ import com.example.data.repository.LuzIslaRepository
 import com.example.domain.model.BottomBarBehavior
 import com.example.notifications.ScheduleNotificationManager
 import com.example.sync.AppUpdateService
+import com.example.ui.components.CollapsibleBarTopTab
+import com.example.ui.components.CollapsibleBottomBarFrame
+import com.example.ui.components.LuzIslaTooltipBox
+import com.example.ui.components.expressiveBottomBarBorderAlpha
+import com.example.ui.components.expressiveBottomBarColor
 import com.example.ui.screens.calendar.CalendarScreen
 import com.example.ui.screens.calendar.CalendarViewModel
 import com.example.ui.screens.calendar.CalendarViewMode
@@ -639,6 +642,8 @@ private fun LuzIslaApp(
                 val fadeInSpec = LuzIslaMotion.effectTween<Float>(motionEnabled, 160)
                 val fadeOutSpec = LuzIslaMotion.effectTween<Float>(motionEnabled, 140)
 
+                val navBarBottomPx = with(density) { gestureBottomDp.roundToPx() }
+                val barBottomPadPx = with(density) { 8.dp.roundToPx() }
                 AnimatedVisibility(
                     visible = isBottomBarVisible,
                     enter = slideInVertically(animationSpec = springSpecIntOffset) { it } +
@@ -649,69 +654,35 @@ private fun LuzIslaApp(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onSizeChanged { visibleBarHeightPx = it.height }
-                            .windowInsetsPadding(WindowInsets.navigationBars)
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                    ) {
-                        if (bottomBarBehavior == BottomBarBehavior.PILL_HANDLE) {
-                            val collapseInteraction = remember { MutableInteractionSource() }
-                            Surface(
-                                onClick = { isBottomBarVisible = false },
-                                interactionSource = collapseInteraction,
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                    alpha = if (liteMode || !blurSupported) 1f else 0.985f
-                                ),
-                                tonalElevation = if (liteMode) 0.dp else 3.dp,
-                                shadowElevation = if (liteMode) 0.dp else 4.dp,
-                                border = expressiveHairlineBorder(alpha = if (liteMode) 1f else 0.72f),
-                                modifier = Modifier
-                                    .padding(bottom = 6.dp)
-                                    .defaultMinSize(minWidth = 64.dp, minHeight = 48.dp)
-                                    .expressivePressScale(collapseInteraction)
-                                    .pointerInput(Unit) {
-                                        var dragY = 0f
-                                        detectVerticalDragGestures(
-                                            onDragStart = { dragY = 0f },
-                                            onVerticalDrag = { _, dragAmount ->
-                                                dragY += dragAmount
-                                                if (dragY > 12.dp.toPx()) {
-                                                    isBottomBarVisible = false
-                                                    dragY = 0f
-                                                }
-                                            }
-                                        )
-                                    }
-                                    .testTag("bottom_bar_collapse_pill")
-                            ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.KeyboardArrowDown,
-                                        contentDescription = "Ocultar barra de navegación",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
+                    CollapsibleBottomBarFrame(
+                        showCollapseTab = bottomBarBehavior == BottomBarBehavior.PILL_HANDLE,
+                        collapseTab = {
+                            CollapsibleBarTopTab(
+                                isDark = isDark,
+                                blurSupported = blurSupported,
+                                onCollapse = { isBottomBarVisible = false }
+                            )
+                        },
+                        bottomBar = {
+                            Box(modifier = Modifier.padding(horizontal = 14.dp)) {
+                                ExpressiveFloatingBottomBar(
+                                    tabs = tabs,
+                                    isSelected = { currentDestination?.hasRoute(it.route::class) == true },
+                                    hasAppUpdateAvailable = hasAppUpdateAvailable,
+                                    isDark = isDark,
+                                    blurSupported = blurSupported,
+                                    motionEnabled = motionEnabled,
+                                    onSelectTab = { navigateToTab(it) }
+                                )
                             }
-                        }
-
-                        ExpressiveFloatingBottomBar(
-                            tabs = tabs,
-                            isSelected = { currentDestination?.hasRoute(it.route::class) == true },
-                            hasAppUpdateAvailable = hasAppUpdateAvailable,
-                            isDark = isDark,
-                            blurSupported = blurSupported,
-                            motionEnabled = motionEnabled,
-                            onSelectTab = { navigateToTab(it) }
-                        )
-                    }
+                        },
+                        onBarHeightMeasured = { barHeightPx ->
+                            visibleBarHeightPx = barHeightPx + navBarBottomPx + barBottomPadPx
+                        },
+                        modifier = Modifier
+                            .windowInsetsPadding(WindowInsets.navigationBars)
+                            .padding(bottom = 8.dp)
+                    )
                 }
 
                 AnimatedVisibility(
@@ -729,48 +700,50 @@ private fun LuzIslaApp(
                             .windowInsetsPadding(WindowInsets.navigationBars)
                             .padding(bottom = 8.dp)
                     ) {
-                        Surface(
-                            onClick = { isBottomBarVisible = true },
-                            interactionSource = restoreInteraction,
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                alpha = when {
-                                    liteMode -> 1f
-                                    blurSupported -> 0.95f
-                                    else -> 0.99f
-                                }
-                            ),
-                            tonalElevation = if (liteMode) 0.dp else 4.dp,
-                            shadowElevation = if (liteMode) 0.dp else 6.dp,
-                            border = expressiveHairlineBorder(alpha = if (liteMode) 1f else 0.75f),
-                            modifier = Modifier
-                                .defaultMinSize(minWidth = 64.dp, minHeight = 48.dp)
-                                .expressivePressScale(restoreInteraction)
-                                .pointerInput(Unit) {
-                                    var dragY = 0f
-                                    detectVerticalDragGestures(
-                                        onDragStart = { dragY = 0f },
-                                        onVerticalDrag = { _, dragAmount ->
-                                            dragY += dragAmount
-                                            if (dragY < -12.dp.toPx()) {
-                                                isBottomBarVisible = true
-                                                dragY = 0f
+                        LuzIslaTooltipBox(tooltip = "Mostrar barra de navegación") {
+                            Surface(
+                                onClick = { isBottomBarVisible = true },
+                                interactionSource = restoreInteraction,
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                                    alpha = when {
+                                        liteMode -> 1f
+                                        blurSupported -> 0.95f
+                                        else -> 0.99f
+                                    }
+                                ),
+                                tonalElevation = if (liteMode) 0.dp else 4.dp,
+                                shadowElevation = if (liteMode) 0.dp else 6.dp,
+                                border = expressiveHairlineBorder(alpha = if (liteMode) 1f else 0.75f),
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 64.dp, minHeight = 48.dp)
+                                    .expressivePressScale(restoreInteraction)
+                                    .pointerInput(Unit) {
+                                        var dragY = 0f
+                                        detectVerticalDragGestures(
+                                            onDragStart = { dragY = 0f },
+                                            onVerticalDrag = { _, dragAmount ->
+                                                dragY += dragAmount
+                                                if (dragY < -12.dp.toPx()) {
+                                                    isBottomBarVisible = true
+                                                    dragY = 0f
+                                                }
                                             }
-                                        }
+                                        )
+                                    }
+                                    .testTag("bottom_bar_restore_pill")
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.KeyboardArrowUp,
+                                        contentDescription = "Mostrar barra de navegación",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(22.dp)
                                     )
                                 }
-                                .testTag("bottom_bar_restore_pill")
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.KeyboardArrowUp,
-                                    contentDescription = "Mostrar barra de navegación",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(22.dp)
-                                )
                             }
                         }
                     }
@@ -802,13 +775,11 @@ internal fun ExpressiveFloatingBottomBar(
     onSelectTab: (Any) -> Unit
 ) {
     val liteMode = LocalLiteMode.current
-    val barColor = if (liteMode || !blurSupported) {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    } else if (isDark) {
-        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.985f)
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.99f)
-    }
+    val barColor = expressiveBottomBarColor(
+        isDark = isDark,
+        blurSupported = blurSupported,
+        liteMode = liteMode
+    )
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val selectedIndex = remember(tabs, isSelected) {
@@ -841,7 +812,7 @@ internal fun ExpressiveFloatingBottomBar(
         shadowElevation = if (liteMode) 0.dp else 8.dp,
         border = expressiveHairlineBorder(
             color = MaterialTheme.colorScheme.outlineVariant,
-            alpha = if (liteMode) 1f else if (isDark) 0.72f else 0.85f
+            alpha = expressiveBottomBarBorderAlpha(isDark = isDark, liteMode = liteMode)
         ),
         modifier = Modifier
             .fillMaxWidth()

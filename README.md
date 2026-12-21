@@ -70,9 +70,9 @@ Luz Isla es una aplicación Android *offline-first* para consultar, organizar y 
 
 ### Personalizar la experiencia
 - Interfaz basada en **Material Design 3 Expressive** con movimiento físico por resortes, escala táctil al pulsar, tipografía modular (`Space Grotesk`, `Plus Jakarta Sans`, `JetBrains Mono`), tema claro, oscuro o del sistema y colores dinámicos en Android 12+.
-- **Navegación por deslizamiento horizontal**: desliza sobre la barra inferior para cambiar de sección principal y dentro de **Circuitos** para alternar entre **Edición** y **Programación**.
+- **Barra inferior flotante y Píldora plegable**: desliza sobre la barra inferior para cambiar de sección principal y dentro de **Circuitos** para alternar entre **Edición** y **Programación**. En modo **Píldora plegable**, la flecha de ocultar va integrada como una pestaña en el borde superior de la píldora sin restar espacio vertical, con zona táctil cómoda y tooltip al mantener pulsado.
 - **Tooltips de pulsación larga y snackbars unificados**: etiquetas de ayuda verde suave con borde sutil del tema al mantener pulsado un botón de icono y avisos emergentes con el mismo estilo Material 3 en claro y oscuro.
-- **Modo Lite (rendimiento)** para dispositivos de bajos recursos que desactiva animaciones, rebotes, desenfoques, elevaciones y pulsos eléctricos.
+- **Modo Lite (rendimiento)** para dispositivos modestos: sin rebotes ni estiramientos (*overscroll*), fondos y superficies sólidos sin gradientes decorativos ni transparencias, elevaciones en cero, rueda 3D y barra de 24 h más ligeras, desplazamiento horizontal del paginador de Circuitos desactivado y menos actualizaciones periódicas (reloj alineado al minuto en Inicio y cada `30 s` en Ajustes y selector de zona horaria).
 - Diálogos, hojas de detalles, selectores de fecha/hora/zona horaria, menús desplegables y snackbars unificados bajo componentes M3 Expressive.
 - Preferencias de zona horaria, formato **24 horas** predeterminado (con opción de cambiar a **12 horas**), inicio de semana del calendario, ventana centrada **±12 h** en Hoy y paso configurable de etiquetas horarias (**2 h**, **3 h** o **4 h**) en la línea de tiempo.
 - Pantallas adaptables a diferentes tamaños y resoluciones (`NavigationBar` flotante / `NavigationRail`).

@@ -27,6 +27,21 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 - ...
 -->
 
+### Agregado
+- **Diagnóstico automático más claro cuando fallan las revisiones**: cuando `:app:lintDebug` falla en GitHub Actions, se adjunta el reporte HTML (`lint-debug-report`) para facilitar el análisis.
+- **Pruebas automáticas para el Modo Lite y la píldora plegable**: verificación de desactivación de estiramiento, fondos y bordes sólidos, elevaciones en cero, bloqueo lateral del paginador en Circuitos y pestaña de plegado fusionada.
+
+### Cambiado
+- **Píldora plegable con flecha integrada en el borde superior**: la flecha para ocultar la barra de navegación inferior deja de ser un botón flotante separado y pasa a ser una pestaña centrada fusionada al borde superior de la propia píldora, recuperando espacio vertical en pantalla sin perder zona táctil cómoda, gesto de deslizamiento hacia abajo, tooltip ni aspecto sólido en Modo Lite (y tooltip también al volver a mostrarla).
+- **Modo Lite optimizado sin rebotes ni transparencias**: desactiva el estiramiento (*overscroll*) en listas y desplazamiento horizontal, reemplaza gradientes y transparencias por fondos, bordes, menús, diálogos, hojas, tooltips y chips sólidos sin elevación, acota el arrastre de la píldora inferior y bloquea el cambio lateral por deslizamiento en el paginador de Circuitos.
+- **Rueda 3D y actualización en segundo plano más ligeras en Modo Lite**: simplifica la rueda de días y la línea de tiempo de 24 horas en equipos modestos, alinea el reloj de Inicio al minuto, espacia el refresco horario en Ajustes y selector de zona horaria a `30 s`, y aplica el Modo Lite real en la vista previa de configuración de widgets.
+- **Listas y barra de 24 horas más fluidas en ambos modos**: añade `contentType` en listas desplazables y guarda en caché las etiquetas horarias del eje para reducir trabajo al redibujar.
+- **Descripción clara del Modo Lite y documentación actualizada**: actualiza el subtítulo en Ajustes junto con `README.md`, la guía de uso, arquitectura y automatización de releases.
+
+### Corregido
+- **Mayor estabilidad en la prueba de inicio de semana del calendario**: aislada la espera de actualización de preferencia en `CalendarWeeklyViewNavigationTest` para eliminar fallos intermitentes en CI.
+- **Protección para evitar mensajes técnicos en inglés en las novedades**: la sincronización automática de novedades filtra mensajes crudos de commit y documenta las deprecaciones externas de Gradle `9.9.3` (AGP `9.1.1` y KSP `2.3.7`).
+
 ---
 
 ## [2026.12.19.3] - 2026-12-19 (`Build 26121903`)

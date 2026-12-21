@@ -45,7 +45,7 @@ La pantalla **Inicio** está diseñada para saber en segundos qué circuitos tie
   - Toca cualquier tarjeta para abrir su hoja de **Detalles**.
 - **Barra de navegación inferior**:
   - Puedes deslizar horizontalmente sobre la barra inferior para cambiar rápidamente entre pestañas principales.
-  - Puede configurarse en **Automático (scroll)** o como **Píldora plegable** translúcida que se oculta y deja una flecha discreta para recuperar el espacio vertical.
+  - Puede configurarse en **Automático (scroll)** o como **Píldora plegable**, cuya flecha para ocultar va fusionada como una pestaña en el borde superior de la propia barra sin consumir espacio extra en pantalla; al tocarla o deslizarla hacia abajo se oculta por completo y deja una flecha discreta para volver a mostrarla (ambas con zona táctil cómoda y tooltip al mantener pulsado).
 
 ---
 
@@ -124,7 +124,7 @@ Contiene 5 subsecciones (incluyendo el interruptor persistente **Solo vigentes**
 ## 6. Ajustes, Sincronización y Respaldos
 
 - **Panel de Ajustes**: organiza en diseño adaptable Material 3 Expressive *Apariencia e interfaz*, *Zona horaria y formato*, *Sincronización*, *Importar, exportar y respaldos*, *Notificaciones*, *Actualizaciones y descargas* y *Acerca de Luz Isla*, con diálogos, selectores y menús unificados.
-- **Apariencia e interfaz**: tema Claro/Oscuro/Sistema, color dinámico (Android 12+), opción *Centrar la vista en la hora actual* (ventana ±12 h), selector de **etiquetas de horas cada 2 h / 3 h / 4 h**, **Modo Lite (rendimiento)** para desactivar animaciones, rebotes y desenfoques en dispositivos de bajos recursos, animación de los estados eléctricos, barra inferior (*Automático* o *Píldora plegable*), estilo visual de los widgets (*Automático*, *Claro*, *Oscuro*, *Transparente*), ícono dinámico del lanzador y acceso para repetir el asistente inicial.
+- **Apariencia e interfaz**: tema Claro/Oscuro/Sistema, color dinámico (Android 12+), opción *Centrar la vista en la hora actual* (ventana ±12 h), selector de **etiquetas de horas cada 2 h / 3 h / 4 h**, **Modo Lite (rendimiento)** (*"Sin rebotes ni estiramientos, fondos sólidos y menos animaciones para mayor fluidez en equipos modestos"*: también aligera la rueda 3D y la barra de 24 h, bloquea el deslizamiento lateral del paginador de Circuitos y reduce los refrescos de reloj), animación de los estados eléctricos, barra inferior (*Automático* o *Píldora plegable*), estilo visual de los widgets (*Automático*, *Claro*, *Oscuro*, *Transparente*), ícono dinámico del lanzador y acceso para repetir el asistente inicial.
 - **Avisos unificados en toda la app**: las notificaciones rápidas (*snackbars*) al guardar, editar, borrar o sincronizar usan el mismo estilo verde suave con borde sutil de los *tooltips* (adaptado automáticamente a tema claro y oscuro) e incluyen el botón *Cerrar aviso* (`✕`).
 - **Zona horaria y formato**: detección automática del sistema o selección manual (GMT / ciudades), formato de reloj de **24 h** (predeterminado también tras actualizar la app) o **12 h (AM/PM)** e **Inicio de semana del calendario** (*Automático (Android)*, *Domingo* o *Lunes (ISO 8601)*).
 - **Configuración base incluida offline**: la app incorpora dentro del propio APK la configuración base de circuitos, grupos y ciclos (incluyendo el ciclo de rotación `3h/9h`) para funcionar desde el primer instante sin necesitar Internet. Nunca sobrescribe tus cambios personales ni una versión más reciente que ya hayas descargado.
