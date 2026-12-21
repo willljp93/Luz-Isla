@@ -2,6 +2,22 @@
 
 <!-- Archivo generado automáticamente desde CHANGELOG.md. No editar manualmente. -->
 
+## [2026.12.21.1] - 2026-12-21
+
+### Agregado
+- Diagnóstico automático más claro cuando fallan las revisiones.
+- Pruebas automáticas para el Modo Lite y la píldora plegable.
+
+### Cambiado
+- Píldora plegable con flecha integrada en el borde superior.
+- Modo Lite optimizado sin rebotes ni transparencias.
+- Rueda 3D y actualización en segundo plano más ligeras en Modo Lite.
+- Listas y barra de 24 horas más fluidas en ambos modos.
+
+### Corregido
+- Mayor estabilidad en la prueba de inicio de semana del calendario.
+- Protección para evitar mensajes técnicos en inglés en las novedades.
+
 ## [2026.12.19.3] - 2026-12-19
 
 ### Cambiado

@@ -181,6 +181,35 @@ object AppChangelogCatalog {
     @Suppress("UNUSED_PARAMETER")
     fun bundledLiteHistory(currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME): List<AppReleaseLiteSummary> = listOf(
         AppReleaseLiteSummary(
+            version = "v2026.12.21.1",
+            dateLabel = "21/12/2026",
+            sections = listOf(
+                AppReleaseLiteSection(
+                    title = "Agregado",
+                    items = listOf(
+                        "Diagnóstico automático más claro cuando fallan las revisiones.",
+                        "Pruebas automáticas para el Modo Lite y la píldora plegable."
+                    )
+                ),
+                AppReleaseLiteSection(
+                    title = "Cambiado",
+                    items = listOf(
+                        "Píldora plegable con flecha integrada en el borde superior.",
+                        "Modo Lite optimizado sin rebotes ni transparencias.",
+                        "Rueda 3D y actualización en segundo plano más ligeras en Modo Lite.",
+                        "Listas y barra de 24 horas más fluidas en ambos modos."
+                    )
+                ),
+                AppReleaseLiteSection(
+                    title = "Corregido",
+                    items = listOf(
+                        "Mayor estabilidad en la prueba de inicio de semana del calendario.",
+                        "Protección para evitar mensajes técnicos en inglés en las novedades."
+                    )
+                )
+            )
+        ),
+        AppReleaseLiteSummary(
             version = "v2026.12.19.3",
             dateLabel = "19/12/2026",
             sections = listOf(

@@ -27,6 +27,10 @@ Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al pu
 - ...
 -->
 
+---
+
+## [2026.12.21.1] - 2026-12-21 (`Build 26122101`)
+
 ### Agregado
 - **Diagnóstico automático más claro cuando fallan las revisiones**: cuando `:app:lintDebug` falla en GitHub Actions, se adjunta el reporte HTML (`lint-debug-report`) para facilitar el análisis.
 - **Pruebas automáticas para el Modo Lite y la píldora plegable**: verificación de desactivación de estiramiento, fondos y bordes sólidos, elevaciones en cero, bloqueo lateral del paginador en Circuitos y pestaña de plegado fusionada.
