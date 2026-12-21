@@ -270,6 +270,44 @@ Plantilla de ejemplo:
             self.assertIn('dateLabel = "20/12/2026"', cat_text)
             self.assertIn('assertEquals("v2026.12.20.1", bundled.first().version)', test_text)
 
+    def test_promote_unreleased_require_content_rejects_empty_or_bulletless(self) -> None:
+        missing_unreleased = "# Changelog\n\n## [2026.12.20.1] - 2026-12-20\n\n### Agregado\n- Algo.\n"
+        empty_unreleased = "# Changelog\n\n## [Unreleased]\n\n---\n\n## [2026.12.20.1] - 2026-12-20\n\n### Agregado\n- Algo.\n"
+        template_only = (
+            "# Changelog\n\n## [Unreleased]\n<!--\n### Agregado\n- Ejemplo.\n-->\n\n---\n\n"
+            "## [2026.12.20.1] - 2026-12-20\n\n### Agregado\n- Algo.\n"
+        )
+        bulletless = (
+            "# Changelog\n\n## [Unreleased]\n\n### Agregado\n\n### Corregido\nTexto sin viñeta.\n\n---\n\n"
+            "## [2026.12.20.1] - 2026-12-20\n\n### Agregado\n- Algo.\n"
+        )
+        for label, content in (
+            ("missing", missing_unreleased),
+            ("empty", empty_unreleased),
+            ("template_only", template_only),
+            ("bulletless", bulletless),
+        ):
+            with self.subTest(case=label):
+                with self.assertRaises(ValueError):
+                    gen.promote_unreleased_section(
+                        content,
+                        version_name="2026.12.21.1",
+                        release_date="2026-12-21",
+                        build_code="26122101",
+                        require_content=True,
+                    )
+
+        # Ya promovida: sigue siendo idempotente aunque [Unreleased] esté vacío
+        promoted_again, changed_again = gen.promote_unreleased_section(
+            empty_unreleased,
+            version_name="2026.12.20.1",
+            release_date="2026-12-20",
+            build_code="26122001",
+            require_content=True,
+        )
+        self.assertFalse(changed_again)
+        self.assertEqual(promoted_again, empty_unreleased)
+
     def test_repo_changelog_lite_is_in_sync_and_contains_2026_12_19_1(self) -> None:
         repo_root = os.path.dirname(SCRIPT_DIR)
         lite_path = os.path.join(repo_root, "CHANGELOG_LITE.md")

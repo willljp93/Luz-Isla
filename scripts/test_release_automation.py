@@ -16,7 +16,7 @@ SCRIPT_DIR = os.path.join(REPO_ROOT, "scripts")
 if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
-import prepare_version_bump_pr as prep  # noqa: E402
+import prepare_release_commit as prep  # noqa: E402
 import validate_version_bump_pr as vbp  # noqa: E402
 
 
@@ -303,8 +303,23 @@ class ValidateVersionBumpPrTest(unittest.TestCase):
             )
 
 
-class PrepareVersionBumpPrTest(unittest.TestCase):
-    def _setup_bare_and_clone(self, root: str, vp_content: str) -> tuple[str, str]:
+class PrepareReleaseCommitTest(unittest.TestCase):
+    SAMPLE_CATALOG = (
+        "object AppChangelogCatalog {\n"
+        "    fun bundledLiteHistory(currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME): List<AppReleaseLiteSummary> = listOf(\n"
+        "        AppReleaseLiteSummary(\n"
+        '            version = "v2026.12.19.1",\n'
+        '            dateLabel = "19/12/2026",\n'
+        "            sections = listOf()\n"
+        "        )\n"
+        "    )\n"
+        "}\n"
+    )
+    SAMPLE_TEST = 'assertEquals("v2026.12.19.1", bundled.first().version)\n'
+
+    def _setup_bare_and_clone(
+        self, root: str, vp_content: str, changelog_content: str
+    ) -> tuple[str, str]:
         bare = os.path.join(root, "remote.git")
         work = os.path.join(root, "work")
         subprocess.run(["git", "init", "--bare", bare], capture_output=True, text=True, check=True)
@@ -313,99 +328,218 @@ class PrepareVersionBumpPrTest(unittest.TestCase):
         _git(work, "checkout", "-b", "main")
         _git(work, "config", "user.name", "Maintainer")
         _git(work, "config", "user.email", "maintainer@example.com")
+
         with open(os.path.join(work, "version.properties"), "w", encoding="utf-8") as f:
             f.write(vp_content)
-        with open(os.path.join(work, "README.md"), "w", encoding="utf-8") as f:
-            f.write("# Luz Isla\n")
+        with open(os.path.join(work, "CHANGELOG.md"), "w", encoding="utf-8") as f:
+            f.write(changelog_content)
+        with open(os.path.join(work, "CHANGELOG_LITE.md"), "w", encoding="utf-8") as f:
+            f.write("# Historial resumido — Luz Isla\n")
+
+        cat_abs = os.path.join(work, prep.APP_CATALOG_REL_PATH)
+        test_abs = os.path.join(work, prep.CHANGELOG_TEST_REL_PATH)
+        os.makedirs(os.path.dirname(cat_abs), exist_ok=True)
+        os.makedirs(os.path.dirname(test_abs), exist_ok=True)
+        with open(cat_abs, "w", encoding="utf-8") as f:
+            f.write(self.SAMPLE_CATALOG)
+        with open(test_abs, "w", encoding="utf-8") as f:
+            f.write(self.SAMPLE_TEST)
+
         _git(work, "add", ".")
         _git(work, "commit", "-m", "initial")
         _git(work, "push", "-u", "origin", "main")
         return bare, work
 
-    def test_idempotent_creation_reuse_and_auto_merge_without_admin(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            _, work = self._setup_bare_and_clone(tmp, prep.render_version_properties(2026, 12, 7, 2))
-            gh_calls: list[list[str]] = []
-            open_prs: list[dict] = []
+    def _read_outputs(self, path: str) -> dict[str, str]:
+        data: dict[str, str] = {}
+        with open(path, "r", encoding="utf-8") as f:
+            for line in f:
+                if "=" in line:
+                    k, v = line.strip().split("=", 1)
+                    data[k] = v
+        return data
 
-            def fake_runner(cmd, extra_env=None):
-                if cmd[0] == "gh":
-                    gh_calls.append(list(cmd))
-                    if cmd[1:3] == ["pr", "list"]:
-                        return subprocess.CompletedProcess(cmd, 0, json.dumps(open_prs), "")
-                    if cmd[1:3] == ["pr", "create"]:
-                        pr_url = "https://github.com/willljp93/Luz-Isla/pull/999"
-                        open_prs.append({"number": 999, "url": pr_url, "headRefOid": "abc"})
-                        return subprocess.CompletedProcess(cmd, 0, pr_url + "\n", "")
-                    if cmd[1:3] == ["pr", "merge"]:
-                        return subprocess.CompletedProcess(cmd, 0, "auto-merge enabled", "")
-                    return subprocess.CompletedProcess(cmd, 1, "", "unexpected gh")
+    def test_commits_all_files_directly_to_main_and_is_idempotent(self) -> None:
+        cl = (
+            "# Changelog\n\n## [Unreleased]\n<!-- plantilla -->\n\n"
+            "### Agregado\n- Nueva función lista para publicar.\n\n---\n\n"
+            "## [2026.12.19.1] - 2026-12-19 (`Build 26121901`)\n\n"
+            "### Agregado\n- Versión anterior.\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            bare, work = self._setup_bare_and_clone(
+                tmp, prep.render_version_properties(2026, 12, 21, 2), cl
+            )
+            out1 = os.path.join(tmp, "out1.txt")
+            git_commands: list[list[str]] = []
+
+            def recording_runner(cmd, extra_env=None):
+                git_commands.append(list(cmd))
                 return prep.default_runner(cmd, extra_env)
 
-            # Primera ejecución: crea rama, sube commit, abre PR y programa --auto sin --admin
-            rc1 = prep.prepare_and_merge_version_bump_pr(
+            rc1 = prep.prepare_and_push_release_commit(
                 repo_root=work,
-                repo_slug="willljp93/Luz-Isla",
+                released_vname="2026.12.21.2",
+                released_vcode="26122102",
+                release_date="2026-12-21",
                 next_year=2026,
                 next_month=12,
-                next_day=7,
+                next_day=21,
                 next_build=3,
-                released_vname="2026.12.07.2",
-                release_tag="v2026.12.07.2-b26120702",
-                runner=fake_runner,
+                sync_version_properties=True,
+                output_path=out1,
+                runner=recording_runner,
             )
             self.assertEqual(rc1, 0)
-            self.assertTrue(any(c[1:3] == ["pr", "create"] for c in gh_calls))
-            merge_cmds = [c for c in gh_calls if c[1:3] == ["pr", "merge"]]
-            self.assertEqual(len(merge_cmds), 1)
-            self.assertIn("--auto", merge_cmds[0])
-            self.assertNotIn("--admin", merge_cmds[0])
+            outputs1 = self._read_outputs(out1)
+            self.assertEqual(outputs1["committed"], "true")
+            first_sha = outputs1["target_commit_sha"]
+            self.assertEqual(_git(bare, "rev-parse", "refs/heads/main"), first_sha)
 
-            first_remote_sha = _git(work, "rev-parse", "origin/automation/bump-version-after-2026.12.07.2")
+            # Sin force-push ni bypass
+            for cmd in git_commands:
+                self.assertNotIn("--force", cmd)
+                self.assertNotIn("--force-with-lease", cmd)
+                self.assertNotIn("--admin", cmd)
 
-            # Segunda ejecución: idempotente -> no repite pr create, no cambia commit SHA, y reintenta --auto merge
-            gh_calls.clear()
-            rc2 = prep.prepare_and_merge_version_bump_pr(
+            commit_msg = _git(bare, "log", "-1", "--pretty=%s", "main")
+            self.assertIn("v2026.12.21.2", commit_msg)
+            self.assertIn("[skip ci]", commit_msg)
+
+            with open(os.path.join(work, "CHANGELOG.md"), "r", encoding="utf-8") as f:
+                new_cl = f.read()
+            with open(os.path.join(work, "CHANGELOG_LITE.md"), "r", encoding="utf-8") as f:
+                new_lite = f.read()
+            with open(os.path.join(work, prep.APP_CATALOG_REL_PATH), "r", encoding="utf-8") as f:
+                new_cat = f.read()
+            with open(os.path.join(work, prep.CHANGELOG_TEST_REL_PATH), "r", encoding="utf-8") as f:
+                new_test = f.read()
+            with open(os.path.join(work, "version.properties"), "r", encoding="utf-8") as f:
+                new_vp = f.read()
+
+            self.assertIn("## [2026.12.21.2] - 2026-12-21 (`Build 26122102`)", new_cl)
+            self.assertIn("Nueva función lista para publicar.", new_cl)
+            self.assertIn("## [2026.12.21.2] - 2026-12-21", new_lite)
+            self.assertIn('version = "v2026.12.21.2"', new_cat)
+            self.assertIn('assertEquals("v2026.12.21.2", bundled.first().version)', new_test)
+            self.assertIn("APP_VERSION_BUILD=3", new_vp)
+
+            # Segunda ejecución el mismo día: idempotente, no duplica commit ni retrocede version.properties
+            out2 = os.path.join(tmp, "out2.txt")
+            rc2 = prep.prepare_and_push_release_commit(
                 repo_root=work,
-                repo_slug="willljp93/Luz-Isla",
+                released_vname="2026.12.21.2",
+                released_vcode="26122102",
+                release_date="2026-12-21",
                 next_year=2026,
                 next_month=12,
-                next_day=7,
+                next_day=21,
                 next_build=3,
-                released_vname="2026.12.07.2",
-                release_tag="v2026.12.07.2-b26120702",
-                runner=fake_runner,
+                sync_version_properties=True,
+                output_path=out2,
             )
             self.assertEqual(rc2, 0)
-            self.assertFalse(any(c[1:3] == ["pr", "create"] for c in gh_calls))
-            merge_cmds_2 = [c for c in gh_calls if c[1:3] == ["pr", "merge"]]
-            self.assertEqual(len(merge_cmds_2), 1)
-            second_remote_sha = _git(work, "rev-parse", "origin/automation/bump-version-after-2026.12.07.2")
-            self.assertEqual(first_remote_sha, second_remote_sha)
+            outputs2 = self._read_outputs(out2)
+            self.assertEqual(outputs2["committed"], "false")
+            self.assertEqual(outputs2["target_commit_sha"], first_sha)
+            self.assertEqual(_git(bare, "rev-parse", "refs/heads/main"), first_sha)
+            self.assertEqual(new_cl.count("## [2026.12.21.2]"), 1)
 
-    def test_refuses_to_overwrite_branch_with_unexpected_extra_files(self) -> None:
+    def test_empty_unreleased_fails_before_touching_files_or_pushing(self) -> None:
+        empty_cl = (
+            "# Changelog\n\n## [Unreleased]\n<!--\n### Agregado\n- Plantilla.\n-->\n\n---\n\n"
+            "## [2026.12.19.1] - 2026-12-19 (`Build 26121901`)\n\n"
+            "### Agregado\n- Versión anterior.\n"
+        )
         with tempfile.TemporaryDirectory() as tmp:
-            _, work = self._setup_bare_and_clone(tmp, prep.render_version_properties(2026, 12, 7, 2))
-            branch = "automation/bump-version-after-2026.12.07.2"
-            _git(work, "checkout", "-b", branch)
-            with open(os.path.join(work, "extra.txt"), "w", encoding="utf-8") as f:
-                f.write("unexpected\n")
-            _git(work, "add", "extra.txt")
-            _git(work, "commit", "-m", "manual work")
-            _git(work, "push", "-u", "origin", branch)
-            _git(work, "checkout", "main")
-
-            rc = prep.prepare_and_merge_version_bump_pr(
-                repo_root=work,
-                repo_slug="willljp93/Luz-Isla",
-                next_year=2026,
-                next_month=12,
-                next_day=7,
-                next_build=3,
-                released_vname="2026.12.07.2",
-                release_tag="v2026.12.07.2-b26120702",
+            bare, work = self._setup_bare_and_clone(
+                tmp, prep.render_version_properties(2026, 12, 21, 2), empty_cl
             )
-            self.assertEqual(rc, 1)
+            initial_sha = _git(bare, "rev-parse", "refs/heads/main")
+            with self.assertRaises(ValueError) as ctx:
+                prep.prepare_and_push_release_commit(
+                    repo_root=work,
+                    released_vname="2026.12.21.2",
+                    released_vcode="26122102",
+                    release_date="2026-12-21",
+                    next_year=2026,
+                    next_month=12,
+                    next_day=21,
+                    next_build=3,
+                )
+            self.assertIn("[Unreleased]", str(ctx.exception))
+            self.assertEqual(_git(bare, "rev-parse", "refs/heads/main"), initial_sha)
+            self.assertEqual(_git(work, "status", "--porcelain"), "")
+
+    def test_diverged_main_fails_without_modifying_files_or_pushing(self) -> None:
+        cl = (
+            "# Changelog\n\n## [Unreleased]\n\n"
+            "### Cambiado\n- Ajuste listo.\n\n---\n\n"
+            "## [2026.12.19.1] - 2026-12-19 (`Build 26121901`)\n\n"
+            "### Agregado\n- Versión anterior.\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            bare, work = self._setup_bare_and_clone(
+                tmp, prep.render_version_properties(2026, 12, 21, 2), cl
+            )
+            other = os.path.join(tmp, "other")
+            subprocess.run(["git", "clone", bare, other], capture_output=True, text=True, check=True)
+            _git(other, "config", "user.name", "Other")
+            _git(other, "config", "user.email", "other@example.com")
+            with open(os.path.join(other, "NOTE.txt"), "w", encoding="utf-8") as f:
+                f.write("concurrent commit\n")
+            _git(other, "add", "NOTE.txt")
+            _git(other, "commit", "-m", "concurrent push")
+            _git(other, "push", "origin", "main")
+            remote_sha = _git(bare, "rev-parse", "refs/heads/main")
+
+            with self.assertRaises(RuntimeError) as ctx:
+                prep.prepare_and_push_release_commit(
+                    repo_root=work,
+                    released_vname="2026.12.21.2",
+                    released_vcode="26122102",
+                    release_date="2026-12-21",
+                    next_year=2026,
+                    next_month=12,
+                    next_day=21,
+                    next_build=3,
+                )
+            self.assertIn("no coincide con 'origin/main'", str(ctx.exception))
+            self.assertEqual(_git(bare, "rev-parse", "refs/heads/main"), remote_sha)
+            self.assertEqual(_git(work, "status", "--porcelain"), "")
+
+    def test_push_rejection_fails_with_clear_reason(self) -> None:
+        cl = (
+            "# Changelog\n\n## [Unreleased]\n\n"
+            "### Corregido\n- Error corregido.\n\n---\n\n"
+            "## [2026.12.19.1] - 2026-12-19 (`Build 26121901`)\n\n"
+            "### Agregado\n- Versión anterior.\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            bare, work = self._setup_bare_and_clone(
+                tmp, prep.render_version_properties(2026, 12, 21, 2), cl
+            )
+            hook_path = os.path.join(bare, "hooks", "pre-receive")
+            with open(hook_path, "w", encoding="utf-8") as f:
+                f.write("#!/bin/sh\necho 'protected branch denied' >&2\nexit 1\n")
+            os.chmod(hook_path, 0o755)
+            remote_sha = _git(bare, "rev-parse", "refs/heads/main")
+
+            with self.assertRaises(RuntimeError) as ctx:
+                prep.prepare_and_push_release_commit(
+                    repo_root=work,
+                    released_vname="2026.12.21.2",
+                    released_vcode="26122102",
+                    release_date="2026-12-21",
+                    next_year=2026,
+                    next_month=12,
+                    next_day=21,
+                    next_build=3,
+                )
+            self.assertIn("NO se compiló ni publicó ninguna release", str(ctx.exception))
+            self.assertIn("protected branch denied", str(ctx.exception))
+            self.assertEqual(_git(bare, "rev-parse", "refs/heads/main"), remote_sha)
+
 
 
 class WorkflowConfigurationTest(unittest.TestCase):
@@ -449,11 +583,28 @@ class WorkflowConfigurationTest(unittest.TestCase):
             snippet = self.ci_yml[idx : idx + 220]
             self.assertIn("steps.changes.outputs.skip_build != 'true'", snippet, f"Step '{protected_step}' must skip when skip_build=true")
 
-    def test_case_f_release_workflow_keeps_all_official_validations_and_safe_app_token(self) -> None:
+    def test_case_f_release_workflow_commits_to_main_before_build_without_prs(self) -> None:
+        # Orden estricto de jobs: prepare-release -> build-release -> publish-release
+        idx_prep = self.rel_yml.index("  prepare-release:")
+        idx_build = self.rel_yml.index("  build-release:")
+        idx_pub = self.rel_yml.index("  publish-release:")
+        self.assertLess(idx_prep, idx_build)
+        self.assertLess(idx_build, idx_pub)
+
+        self.assertIn("needs: prepare-release", self.rel_yml[idx_build:idx_pub])
+        self.assertIn("needs: [prepare-release, build-release]", self.rel_yml[idx_pub:])
+
+        # Concurrencia global por workflow/main para evitar carreras sobre main
+        self.assertIn("group: release-${{ github.workflow }}-main", self.rel_yml)
+
         for required_step in (
             "Enforce Official Package ID (com.threeare.luzisla)",
             "Enforce Official Release Signing Secrets",
             "Resolve Official Release Version, Monotonicity & Changelog Presence",
+            "Prepare & Commit Changelogs, Bundled Catalog and Next Version to main",
+            "python3 scripts/prepare_release_commit.py",
+            "Verify CHANGELOG_LITE and Bundled App Catalog Synchronization",
+            "python3 scripts/generate_changelog_lite.py --check --check-app",
             "Run Unit & Robolectric Tests",
             "Run Android Lint (Release)",
             "Decode Keystore, Verify Upload Alias & Assemble Signed Release APKs",
@@ -461,26 +612,42 @@ class WorkflowConfigurationTest(unittest.TestCase):
             "Publish GitHub Release",
             "actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3",
             "permission-contents: write",
-            "permission-pull-requests: write",
-            "python3 scripts/prepare_version_bump_pr.py",
-            "Create Pull Request to Sync CHANGELOG and CHANGELOG_LITE",
-            "python3 scripts/prepare_changelog_sync_pr.py",
+            "ref: ${{ needs.prepare-release.outputs.target_commit_sha }}",
+            "target_commitish: ${{ needs.prepare-release.outputs.target_commit_sha }}",
         ):
             self.assertIn(required_step, self.rel_yml)
+
+        # Eliminados completamente los PRs automáticos post-release y permisos innecesarios
+        for forbidden in (
+            "prepare_version_bump_pr.py",
+            "prepare_changelog_sync_pr.py",
+            "pull-requests: write",
+            "permission-pull-requests",
+            "--admin",
+            "--force",
+            "--force-with-lease",
+        ):
+            self.assertNotIn(forbidden, self.rel_yml, f"'{forbidden}' must not appear in release.yml")
+
+        # En publish-release no hay respaldo silencioso con git log crudo
+        pub_block = self.rel_yml[idx_pub:]
+        self.assertNotIn("git log", pub_block)
+
+        # En prepare_release_commit.py tampoco debe haber --force / --admin
+        with open(os.path.join(REPO_ROOT, "scripts/prepare_release_commit.py"), "r", encoding="utf-8") as f:
+            non_comment_lines = [
+                ln for ln in f.read().splitlines() if not ln.lstrip().startswith("#")
+            ]
+        for flag in ("--admin", "--force", "--force-with-lease"):
+            self.assertFalse(
+                any(flag in ln for ln in non_comment_lines),
+                f"{flag} forbidden in scripts/prepare_release_commit.py",
+            )
 
         self.assertIn("Validate Automated Changelog Sync", self.ci_yml)
         self.assertIn("steps.changes.outputs.skip_reason == 'changelog_sync'", self.ci_yml)
         self.assertIn("validate-changelog-sync", self.ci_yml)
         self.assertIn("--check-app", self.ci_yml)
-
-        # Prohibido usar --admin o bypass en release.yml, prepare_version_bump_pr.py y prepare_changelog_sync_pr.py
-        self.assertNotIn("--admin", self.rel_yml)
-        for rel_script in ("scripts/prepare_version_bump_pr.py", "scripts/prepare_changelog_sync_pr.py"):
-            with open(os.path.join(REPO_ROOT, rel_script), "r", encoding="utf-8") as f:
-                non_comment_lines = [
-                    ln for ln in f.read().splitlines() if not ln.lstrip().startswith("#")
-                ]
-            self.assertFalse(any("--admin" in ln for ln in non_comment_lines), f"--admin forbidden in {rel_script}")
 
     def test_changelog_sync_classification_and_safety(self) -> None:
         # Solo CHANGELOG.md y CHANGELOG_LITE.md en rama dedicada -> skip_reason=changelog_sync
@@ -527,100 +694,6 @@ class WorkflowConfigurationTest(unittest.TestCase):
         self.assertFalse(skip_kt)
         self.assertEqual(reason_kt, "full_ci")
 
-    def test_prepare_changelog_sync_pr_promotes_and_skips_when_already_synced(self) -> None:
-        import prepare_changelog_sync_pr as cl_prep
-
-        with tempfile.TemporaryDirectory() as tmp:
-            origin_cl = (
-                "# Changelog\n\n## [Unreleased]\n\n### Agregado\n- Novedad clara.\n\n---\n\n"
-                "## [2026.12.13.1] - 2026-12-13\n\n### Agregado\n- Anterior.\n"
-            )
-            origin_cat = (
-                "object AppChangelogCatalog {\n"
-                "    fun bundledLiteHistory(currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME): List<AppReleaseLiteSummary> = listOf(\n"
-                "        AppReleaseLiteSummary(\n"
-                '            version = "v2026.12.13.1",\n'
-                '            dateLabel = "13/12/2026",\n'
-                "            sections = listOf()\n"
-                "        )\n"
-                "    )\n"
-                "}\n"
-            )
-            origin_test = 'assertEquals("v2026.12.13.1", bundled.first().version)\n'
-            calls = []
-
-            def fake_runner(cmd, _extra_env):
-                calls.append(cmd)
-                joined = " ".join(cmd)
-                if "show origin/main:CHANGELOG.md" in joined:
-                    return subprocess.CompletedProcess(cmd, 0, origin_cl, "")
-                if "show origin/main:CHANGELOG_LITE.md" in joined:
-                    return subprocess.CompletedProcess(cmd, 0, "", "")
-                if f"show origin/main:{cl_prep.APP_CATALOG_REL_PATH}" in joined:
-                    return subprocess.CompletedProcess(cmd, 0, origin_cat, "")
-                if f"show origin/main:{cl_prep.CHANGELOG_TEST_REL_PATH}" in joined:
-                    return subprocess.CompletedProcess(cmd, 0, origin_test, "")
-                if "ls-remote" in joined:
-                    return subprocess.CompletedProcess(cmd, 0, "", "")
-                if cmd[0] == "gh" and cmd[1:3] == ["pr", "list"]:
-                    return subprocess.CompletedProcess(cmd, 0, "[]", "")
-                if cmd[0] == "gh" and cmd[1:3] == ["pr", "create"]:
-                    return subprocess.CompletedProcess(cmd, 0, "https://github.com/org/repo/pull/99", "")
-                if cmd[0] == "gh" and cmd[1:3] == ["pr", "merge"]:
-                    return subprocess.CompletedProcess(cmd, 0, "", "")
-                return subprocess.CompletedProcess(cmd, 0, "", "")
-
-            rc = cl_prep.prepare_and_merge_changelog_sync_pr(
-                repo_root=tmp,
-                repo_slug="willljp93/Luz-Isla",
-                released_vname="2026.12.19.1",
-                released_vcode="26121901",
-                release_tag="v2026.12.19.1-b26121901",
-                release_date="2026-12-19",
-                runner=fake_runner,
-            )
-            self.assertEqual(rc, 0)
-            self.assertTrue(any(c[0] == "gh" and c[1:3] == ["pr", "create"] for c in calls))
-            with open(os.path.join(tmp, "CHANGELOG.md"), "r", encoding="utf-8") as f:
-                written_cl = f.read()
-            with open(os.path.join(tmp, "CHANGELOG_LITE.md"), "r", encoding="utf-8") as f:
-                written_lite = f.read()
-            with open(os.path.join(tmp, cl_prep.APP_CATALOG_REL_PATH), "r", encoding="utf-8") as f:
-                written_cat = f.read()
-            with open(os.path.join(tmp, cl_prep.CHANGELOG_TEST_REL_PATH), "r", encoding="utf-8") as f:
-                written_test = f.read()
-            self.assertIn("## [2026.12.19.1] - 2026-12-19 (`Build 26121901`)", written_cl)
-            self.assertIn("## [2026.12.19.1] - 2026-12-19", written_lite)
-            self.assertIn('version = "v2026.12.19.1"', written_cat)
-            self.assertIn('assertEquals("v2026.12.19.1", bundled.first().version)', written_test)
-
-            # Si origin/main ya está sincronizado, no debe abrir PR ni hacer push
-            calls2 = []
-
-            def synced_runner(cmd, _extra_env):
-                calls2.append(cmd)
-                joined = " ".join(cmd)
-                if "show origin/main:CHANGELOG.md" in joined:
-                    return subprocess.CompletedProcess(cmd, 0, written_cl, "")
-                if "show origin/main:CHANGELOG_LITE.md" in joined:
-                    return subprocess.CompletedProcess(cmd, 0, written_lite, "")
-                if f"show origin/main:{cl_prep.APP_CATALOG_REL_PATH}" in joined:
-                    return subprocess.CompletedProcess(cmd, 0, written_cat, "")
-                if f"show origin/main:{cl_prep.CHANGELOG_TEST_REL_PATH}" in joined:
-                    return subprocess.CompletedProcess(cmd, 0, written_test, "")
-                return subprocess.CompletedProcess(cmd, 0, "", "")
-
-            rc2 = cl_prep.prepare_and_merge_changelog_sync_pr(
-                repo_root=tmp,
-                repo_slug="willljp93/Luz-Isla",
-                released_vname="2026.12.19.1",
-                released_vcode="26121901",
-                release_tag="v2026.12.19.1-b26121901",
-                release_date="2026-12-19",
-                runner=synced_runner,
-            )
-            self.assertEqual(rc2, 0)
-            self.assertFalse(any(c[0] == "gh" and c[1:3] == ["pr", "create"] for c in calls2))
 
     def test_validate_changelog_sync_pr_rejects_unmanaged_kotlin_edits(self) -> None:
         cat_rel = "app/src/main/java/com/example/domain/version/AppChangelogCatalog.kt"
@@ -690,116 +763,6 @@ class WorkflowConfigurationTest(unittest.TestCase):
                     head_sha=bad_sha,
                 )
 
-    def test_prepare_changelog_sync_pr_empty_unreleased_uses_maintenance_fallback(self) -> None:
-        import generate_changelog_lite as gcl
-        import prepare_changelog_sync_pr as cl_prep
-
-        with tempfile.TemporaryDirectory() as tmp:
-            origin_cl = (
-                "# Changelog\n\n## [Unreleased]\n<!-- plantilla -->\n\n---\n\n"
-                "## [2026.12.19.1] - 2026-12-19\n\n### Agregado\n- Anterior.\n"
-            )
-            calls = []
-
-            def fake_runner(cmd, _extra_env):
-                calls.append(cmd)
-                joined = " ".join(cmd)
-                if "show origin/main:CHANGELOG.md" in joined:
-                    return subprocess.CompletedProcess(cmd, 0, origin_cl, "")
-                if "show origin/main:CHANGELOG_LITE.md" in joined:
-                    return subprocess.CompletedProcess(cmd, 0, "", "")
-                if "log " in joined:
-                    return subprocess.CompletedProcess(
-                        cmd,
-                        0,
-                        "abc1234 chore: bump version.properties after release [skip ci]\n"
-                        "def5678 docs: sync CHANGELOG and CHANGELOG_LITE after release\n",
-                        "",
-                    )
-                if "ls-remote" in joined:
-                    return subprocess.CompletedProcess(cmd, 0, "", "")
-                if cmd[0] == "gh" and cmd[1:3] == ["pr", "list"]:
-                    return subprocess.CompletedProcess(cmd, 0, "[]", "")
-                if cmd[0] == "gh" and cmd[1:3] == ["pr", "create"]:
-                    return subprocess.CompletedProcess(cmd, 0, "https://github.com/org/repo/pull/100", "")
-                if cmd[0] == "gh" and cmd[1:3] == ["pr", "merge"]:
-                    return subprocess.CompletedProcess(cmd, 0, "", "")
-                return subprocess.CompletedProcess(cmd, 0, "", "")
-
-            rc = cl_prep.prepare_and_merge_changelog_sync_pr(
-                repo_root=tmp,
-                repo_slug="willljp93/Luz-Isla",
-                released_vname="2026.12.20.1",
-                released_vcode="26122001",
-                release_tag="v2026.12.20.1-b26122001",
-                release_date="2026-12-20",
-                prev_tag="v2026.12.19.1-b26121901",
-                runner=fake_runner,
-            )
-            self.assertEqual(rc, 0)
-            self.assertTrue(any(c[0] == "gh" and c[1:3] == ["pr", "create"] for c in calls))
-            with open(os.path.join(tmp, "CHANGELOG.md"), "r", encoding="utf-8") as f:
-                written_cl = f.read()
-            with open(os.path.join(tmp, "CHANGELOG_LITE.md"), "r", encoding="utf-8") as f:
-                written_lite = f.read()
-            self.assertIn("## [2026.12.20.1] - 2026-12-20 (`Build 26122001`)", written_cl)
-            self.assertIn(gcl.DEFAULT_MAINTENANCE_BULLET, written_cl)
-            self.assertIn("## [2026.12.20.1] - 2026-12-20", written_lite)
-            self.assertIn(gcl.DEFAULT_MAINTENANCE_BULLET, written_lite)
-
-            # Los errores reales (rama remota con archivos inesperados) siguen abortando
-            def unexpected_branch_runner(cmd, _extra_env):
-                joined = " ".join(cmd)
-                if "show origin/main:CHANGELOG.md" in joined:
-                    return subprocess.CompletedProcess(cmd, 0, origin_cl, "")
-                if "show origin/main:CHANGELOG_LITE.md" in joined:
-                    return subprocess.CompletedProcess(cmd, 0, "", "")
-                if "ls-remote" in joined:
-                    return subprocess.CompletedProcess(cmd, 0, "deadbeef\trefs/heads/automation/sync-changelog-after-2026.12.20.1\n", "")
-                if "diff --name-status" in joined:
-                    return subprocess.CompletedProcess(cmd, 0, "M\tREADME.md\n", "")
-                return subprocess.CompletedProcess(cmd, 0, "", "")
-
-            rc_err = cl_prep.prepare_and_merge_changelog_sync_pr(
-                repo_root=tmp,
-                repo_slug="willljp93/Luz-Isla",
-                released_vname="2026.12.20.1",
-                released_vcode="26122001",
-                release_tag="v2026.12.20.1-b26122001",
-                release_date="2026-12-20",
-                runner=unexpected_branch_runner,
-            )
-            self.assertEqual(rc_err, 1)
-
-    def test_fallback_body_filters_raw_commits_and_english_messages(self) -> None:
-        import generate_changelog_lite as gcl
-        import prepare_changelog_sync_pr as cl_prep
-
-        def only_raw_runner(args, check=False):
-            return subprocess.CompletedProcess(
-                ["git", *args],
-                0,
-                "1112223 feat(changelog): add v2026.12.19.2 and improve sync automation\n"
-                "2223334 Update release workflow scripts and tests\n"
-                "3334445 fix: resolve crash on startup\n",
-                "",
-            )
-
-        body_fallback = cl_prep._build_fallback_body_from_git(only_raw_runner, "v2026.12.19.2-b26121902")
-        self.assertEqual(body_fallback, f"### Cambiado\n- {gcl.DEFAULT_MAINTENANCE_BULLET}")
-
-        def spanish_runner(args, check=False):
-            return subprocess.CompletedProcess(
-                ["git", *args],
-                0,
-                "4445556 Mejora el aviso diario en Inicio para mayor claridad\n"
-                "5556667 feat(ui): adjust spacing\n",
-                "",
-            )
-
-        body_es = cl_prep._build_fallback_body_from_git(spanish_runner, "v2026.12.19.2-b26121902")
-        self.assertIn("Mejora el aviso diario en Inicio para mayor claridad.", body_es)
-        self.assertNotIn("adjust spacing", body_es)
 
 
 if __name__ == "__main__":

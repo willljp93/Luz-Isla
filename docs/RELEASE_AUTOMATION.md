@@ -1,123 +1,75 @@
 # Automatización de Releases y `version.properties`
 
-Este documento describe cómo funciona la automatización entre **Release Oficial** (`.github/workflows/release.yml`) y **Android CI** (`.github/workflows/android-ci.yml`) para preparar `version.properties` después de cada publicación sin repetir compilaciones Android redundantes y sin relajar la protección de `main`.
+Este documento describe cómo funciona la automatización entre **Release Oficial** (`.github/workflows/release.yml`) y **Android CI** (`.github/workflows/android-ci.yml`). Al lanzar una release oficial, el propio workflow prepara los changelogs, el catálogo incluido en la app y la siguiente versión directamente en `main` **antes** de compilar y publicar, de modo que el repositorio y los APK publicados salen sincronizados a la vez sin Pull Requests automáticos post-release.
 
 ---
 
-## 1. Flujo completo tras publicar un Release oficial
+## 1. Flujo completo al lanzar un Release oficial (`.github/workflows/release.yml`)
 
-### Qué se valida durante el Release oficial (`.github/workflows/release.yml`)
+El workflow se ejecuta con concurrencia serializada (`group: release-${{ github.workflow }}-main`, `cancel-in-progress: false`) para evitar carreras sobre `main`, y se divide en **tres jobs secuenciales**:
 
-Antes de crear o actualizar un GitHub Release sobre el commit de origen, el workflow **Release Oficial** ejecuta íntegramente:
+### Job 1: `prepare-release` (`contents: write`)
 
-1. Validación estricta de `vars.CUSTOM_APP_ID == com.threeare.luzisla` y presencia de los secretos de firma oficial (`KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD`, alias `upload`).
-2. Resolución de versión, monotonicidad contra Releases previos y extracción de notas desde `CHANGELOG.md`.
-3. Pruebas unitarias y Robolectric (`:app:testDebugUnitTest`).
-4. Android Lint Release (`:app:lintRelease`).
-5. Compilación Release firmada con ABI splits (`arm64-v8a`, `armeabi-v7a`, `universal`).
-6. Verificación de `applicationId`, `versionName`, `versionCode`, firma criptográfica con `apksigner`, continuidad de certificado SHA-256 contra el release anterior y manifiesto `sha256.txt` mediante `scripts/verify_apk_metadata.py`.
-7. Publicación de los artefactos en GitHub Releases usando `secrets.GITHUB_TOKEN`.
+1. Hace *checkout* de `main` (o del tag empujado en eventos `push.tags`) con `fetch-depth: 0` y `fetch-tags: true`.
+2. Valida **antes de tocar `main`** que `vars.CUSTOM_APP_ID == com.threeare.luzisla` y que estén presentes los secretos de firma oficial (`KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD`).
+3. Detecta credenciales opcionales de **GitHub App** (`RELEASE_BOT_CLIENT_ID` / `RELEASE_BOT_APP_ID` + `RELEASE_BOT_PRIVATE_KEY`) para emitir un token con permiso mínimo **`contents: write`** (sin `pull-requests: write`); si no existen, usa `secrets.GITHUB_TOKEN`.
+4. Resuelve la versión del día (`auto_next`, `use_version_properties` o `custom`), comprueba colisiones de tag y monotonicidad de `versionCode` contra todos los releases publicados:
+   - Si se relanza `auto_next` tras un intento previo cuyo commit de preparación ya avanzó `version.properties` a `N+1` pero el tag `N` aún no se publicó (y `[Unreleased]` está vacío), reutiliza `N` de forma idempotente para no romper la numeración diaria.
+   - Si la versión todavía no existe en `CHANGELOG.md`, verifica **antes de commitear nada** que `## [Unreleased]` contenga puntos válidos en `Agregado`, `Cambiado`, `Corregido` o `Eliminado`; si está vacío o solo contiene la plantilla comentada, **aborta** dejando `main` intacto.
+5. Ejecuta `scripts/prepare_release_commit.py`:
+   - Promueve `## [Unreleased]` a `## [<versión>] - YYYY-MM-DD (Build YYMMDDNN)` en `CHANGELOG.md`, preservando el comentario plantilla.
+   - Regenera `CHANGELOG_LITE.md` en formato de secciones breves (`Agregado`, `Cambiado`, `Corregido`, `Eliminado`, máx. 4 puntos cortos c/u).
+   - Sincroniza las regiones administradas de `AppChangelogCatalog.kt` (`bundledLiteHistory()`) y `ChangelogSyncTest.kt`.
+   - Avanza `version.properties` al siguiente ciclo (`build + 1` si `< 99`, o día siguiente `build = 1`) cuando `sync_version_properties` es `true` y la nueva versión es estrictamente superior a la actual.
+   - Si todo ya estaba sincronizado en `main`, omite crear commit o push duplicado (idempotencia) y reutiliza `HEAD`.
+   - Comprueba que `HEAD == origin/main` tras `git fetch origin main` (si `main` divergió, **aborta sin sobrescribir**).
+   - Crea un commit claro (`chore(release): preparar v<versión> (changelog, catálogo incluido y siguiente versión) [skip ci]`) y ejecuta un **push normal** (`git push origin HEAD:refs/heads/main`, **sin `--force`, sin `--force-with-lease` y sin `--admin`**). Si el push falla por protección de rama, permisos o push concurrente, el workflow se detiene con un mensaje claro **sin compilar ni publicar ninguna release**.
 
-### Qué ocurre después de publicar el Release
+### Job 2: `build-release` (`contents: read`)
 
-A continuación, el paso `Create Pull Request to Bump version.properties for Next Cycle` (`scripts/prepare_version_bump_pr.py`):
+1. Hace *checkout* exactamente del commit preparado (`needs.prepare-release.outputs.target_commit_sha`), garantizando que el APK publicado **ya incluye la versión recién lanzada** en `AppChangelogCatalog.bundledLiteHistory()`.
+2. Comprueba paridad con `python3 scripts/generate_changelog_lite.py --check --check-app`.
+3. Ejecuta `:app:testDebugUnitTest`, `:app:lintRelease` y `:app:assembleRelease -PenableAbiSplits=true` usando `-PoverrideVersionName`, `-PoverrideVersionCode` y `-PoverrideApplicationId=com.threeare.luzisla` (para que el APK lleve exactamente la versión que se está publicando aunque `version.properties` ya haya avanzado al siguiente ciclo).
+4. Borra inmediatamente `my-upload-key.jks` (`if: always()`).
+5. Empaqueta las tres variantes (`arm64-v8a`, `armeabi-v7a`, `universal`) y `LuzIsla-v<versión>-sha256.txt`, verificando firma, huella SHA-256, continuidad criptográfica contra el release oficial previo y checksums con `scripts/verify_apk_metadata.py`.
+6. Sube los artefactos verificados (`luz-isla-release-apks`).
 
-1. Actualiza la referencia de `origin/main` y comprueba que `main` no esté ya en una versión igual o superior a la del siguiente ciclo.
-2. Prepara de forma idempotente la rama `automation/bump-version-after-<versión_publicada>` con el único cambio en `version.properties`:
-   - Si la rama remota ya existe, inspecciona `git diff --name-status origin/main...origin/<rama>`; si detecta cambios fuera de `version.properties`, **aborta sin sobrescribir**.
-   - Si la rama ya contiene exactamente la versión esperada y modifica solo `version.properties`, **omite crear un commit o push duplicado**.
-3. Reutiliza el PR abierto si ya existe para esa rama, o abre uno nuevo hacia `main`.
-4. Programa auto-merge respetando las reglas de protección (`gh pr merge <url> --auto --squash --delete-branch`), **sin usar `--admin`, sin empujar directo a `main` y sin omitir rulesets**.
+### Job 3: `publish-release` (`contents: write`)
 
-A continuación, en paralelo lógico y en un **PR separado**, el paso `Create Pull Request to Sync CHANGELOG and CHANGELOG_LITE` (`scripts/prepare_changelog_sync_pr.py`):
-
-1. Parte siempre de `origin/main`.
-2. Si `CHANGELOG.md` aún no tiene el encabezado `## [<versión_publicada>]`, promueve de forma idempotente `## [Unreleased]` usando la fecha del release (`YYYY-MM-DD`) y el `versionCode`, dejando `[Unreleased]` limpio con su comentario plantilla (si debe recurrir al log de Git, filtra mensajes crudos en inglés o *Conventional Commits*). Si `[Unreleased]` está vacío o sus puntos no generan novedades útiles para el usuario, registra un resumen breve de mantenimiento (`Mejoras internas y correcciones menores de estabilidad.`) en lugar de abortar el flujo.
-3. Regenera `CHANGELOG_LITE.md` con `scripts/generate_changelog_lite.py` (formato por secciones breves `Agregado`, `Cambiado`, `Corregido`, `Eliminado`, máx. 4 puntos cortos por categoría; aplica el mismo respaldo breve si una versión carece de puntos válidos tras limpiar sintaxis técnica) y sincroniza las regiones administradas de `AppChangelogCatalog.kt` (`bundledLiteHistory()`) y `ChangelogSyncTest.kt`.
-4. Si todos los archivos ya están al día, sale sin crear rama ni PR; de lo contrario abre o reutiliza el PR `automation/sync-changelog-after-<versión_publicada>` (modificando exclusivamente `CHANGELOG.md`, `CHANGELOG_LITE.md` y las regiones administradas del catálogo/test Android) y solicita `--auto --squash --delete-branch` sin `--admin`.
-5. En Android CI, `skip_reason == 'changelog_sync'` ejecuta la validación ligera `Validate Automated Changelog Sync` (`validate-changelog-sync`, `generate_changelog_lite.py --check --check-app` y `test_generate_changelog_lite.py`) sin instalar JDK ni Gradle.
-
----
-
-## 2. Validación ligera en Android CI (`.github/workflows/android-ci.yml`)
-
-### Identificación estricta del PR administrativo
-
-El job requerido **`build-and-test`** (`Compilación y pruebas automáticas (sin Release)`) mantiene exactamente su identificador y nombre para no dejar el check en estado *Pending*. Su primer paso (`scripts/validate_version_bump_pr.py classify`) clasifica el evento verificando **todas** estas condiciones:
-
-- `github.event_name == 'pull_request'`
-- Rama destino (`base.ref`) == `main`
-- Rama origen (`head.ref`) comienza por `automation/bump-version-after-`
-- `git diff --name-status "$BASE_SHA...$HEAD_SHA"` modifica **exclusivamente** `version.properties` (estado `M` o `A`, sin otros archivos)
-
-Solo cuando se cumplen todas ellas (`skip_reason == 'version_bump'`), se omiten JDK, Android SDK, Gradle, pruebas unitarias/Robolectric, Android Lint y compilación de APK, y en su lugar se ejecuta el paso **`Validate Automated Version Bump`** (`scripts/validate_version_bump_pr.py validate`).
-
-### Las 12 comprobaciones ligeras obligatorias
-
-`Validate Automated Version Bump` verifica en Python puro:
-
-1. El Pull Request apunta a `main`.
-2. La rama origen comienza por `automation/bump-version-after-` e identifica la versión publicada.
-3. El `git diff` entre base y head modifica exclusivamente `version.properties`.
-4. El archivo `version.properties` existe como archivo regular.
-5. Contiene estrictamente las cuatro propiedades obligatorias (`APP_VERSION_YEAR`, `APP_VERSION_MONTH`, `APP_VERSION_DAY`, `APP_VERSION_BUILD`), sin claves adicionales ni duplicadas.
-6. La fecha de calendario es válida (`datetime.date`).
-7. El año está en el rango `2024..2099`.
-8. El número de compilación está entre `1` y `99`.
-9. El `versionName` calculado sigue exactamente el formato `YYYY.MM.DD.N`.
-10. El `versionCode` calculado coincide con `((year % 100) * 1_000_000) + (month * 10_000) + (day * 100) + build`.
-11. La nueva versión es estrictamente superior a la versión publicada en el nombre de la rama y a la versión actual en `main`.
-12. La nueva versión coincide exactamente con el siguiente ciclo calculado por `release.yml` (`build + 1` si `< 99`, o día siguiente `build = 1`).
-
-Además, escribe un resumen en `GITHUB_STEP_SUMMARY` dejando explícito que **se trata de una validación ligera administrativa y no equivale a una compilación Android**.
+1. Hace *checkout* del mismo commit preparado (`target_commit_sha`) y descarga los artefactos verificados.
+2. Extrae las notas de publicación **estrictamente** desde `## [<versión>]` en `CHANGELOG.md` (quitando comentarios HTML y `### Resumen breve`). Si falta la sección o está vacía, falla explícitamente sin recurrir a volcados crudos de `git log`.
+3. Limpia activos obsoletos si se está republicando el mismo tag y crea/actualiza la **GitHub Release** apuntando a `target_commit_sha` (`softprops/action-gh-release`).
+4. **No abre ningún Pull Request post-release** (ni para changelog ni para `version.properties`).
 
 ---
 
-## 3. Cuándo sigue ejecutándose Android CI completo
+## 2. Permisos y protección de rama `main`
 
-Se ejecuta el flujo Android CI completo (pruebas unitarias/Robolectric, `lintDebug`, APK Debug y verificación con `verify_apk_metadata.py`) en todos estos casos:
-
-- Cualquier Pull Request normal hacia `main` o `master`.
-- Un Pull Request cuya rama empiece por `automation/bump-version-after-`, pero modifique cualquier otro archivo además de `version.properties` o apunte a otra rama distinta de `main`.
-- Todo `push` a `main`/`master` que modifique archivos distintos de `ConfCircuitos/**` y `version.properties`.
-- Ejecuciones manuales (`workflow_dispatch`).
-
-Nota importante: `on.pull_request` **no** incluye `paths-ignore` para `version.properties` ni para `ConfCircuitos/**`, de modo que el check requerido `build-and-test` siempre se ejecuta y reporta estado al ruleset. En cambio, `on.push` sí ignora `'ConfCircuitos/**'` y `'version.properties'` para evitar repetir Android CI tras fusionar el PR administrativo de `version.properties`.
+- **`release.yml` ya no requiere `pull-requests: write`**; únicamente usa `contents: write` en `prepare-release` y `publish-release` (`contents: read` en `build-release`).
+- Con la protección ligera de `main` (sin *force-push*, sin borrado de rama y sin exigir PR ni checks obligatorios para push), el push normal del commit de preparación funciona directamente.
+- Si en el futuro se añade una regla que exija PR o bloquee push directo con `GITHUB_TOKEN`, el paso `prepare-release` fallará de forma segura **antes** de compilar o publicar; en ese caso habrá que habilitar una excepción de bypass para la GitHub App dedicada (`RELEASE_BOT_CLIENT_ID` / `RELEASE_BOT_APP_ID` + `RELEASE_BOT_PRIVATE_KEY`, con permiso único `Contents: Read and write`).
 
 ---
 
-## 4. Configuración recomendada con GitHub App (opcional)
+## 3. Validación ligera en Android CI (`.github/workflows/android-ci.yml`)
 
-Por defecto, cuando un PR es creado con `secrets.GITHUB_TOKEN`, GitHub puede restringir el disparo automático de workflows `on: pull_request` sobre ese PR o requerir aprobación manual según la configuración del repositorio y sus rulesets.
+El job requerido **`build-and-test`** (`Compilación y pruebas automáticas (sin Release)`) mantiene su nombre e identificador:
 
-Para emitir la rama y el PR con una **GitHub App** dedicada (sin usar un Classic PAT personal):
-
-1. Crea una GitHub App en tu cuenta/organización e instálala únicamente en `willljp93/Luz-Isla` con permisos mínimos:
-   - **Repository permissions → Contents:** `Read and write`
-   - **Repository permissions → Pull requests:** `Read and write`
-   - Sin permisos de administración, workflows ni secretos adicionales.
-2. Genera una clave privada (`.pem`) en la configuración de la GitHub App.
-3. Añade en **Settings → Secrets and variables → Actions → Repository secrets**:
-   - `RELEASE_BOT_CLIENT_ID` (recomendado en `actions/create-github-app-token@v3`) **o** `RELEASE_BOT_APP_ID`.
-   - `RELEASE_BOT_PRIVATE_KEY` (contenido completo del archivo `.pem`).
-4. Activa **Settings → General → Pull Requests → Allow auto-merge** en el repositorio.
-
-Si esos secretos no están configurados todavía, el paso post-release utiliza automáticamente `secrets.GITHUB_TOKEN` como respaldo sin interrumpir la publicación del Release oficial.
-
-> **Importante:** El comportamiento real de activación automática sin *Approve workflows to run* ni intervención manual depende de los rulesets, políticas de forks/colaboradores y ajustes de GitHub Actions activos en el repositorio en GitHub; debe comprobarse tras configurar la GitHub App y ejecutar un Release real.
+- En todo `push` a `main`/`master` fuera de `ConfCircuitos/**` y `version.properties` (y omitiendo commits con `[skip ci]` como el commit de preparación de release), ejecuta la verificación completa (`generate_changelog_lite.py --check --check-app`, `:app:testDebugUnitTest`, `:app:lintDebug`, APK Debug ABI-split y `verify_apk_metadata.py`).
+- En `pull_request` hacia `main`/`master` (sin `paths-ignore`), `scripts/validate_version_bump_pr.py classify` sigue permitiendo omitir Gradle únicamente para cambios exclusivos de `ConfCircuitos/**` y para ramas administrativas heredadas (`automation/bump-version-after-*` / `automation/sync-changelog-after-*`) si alguna vez se usan manualmente; cualquier PR normal o con archivos extra ejecuta CI completo.
 
 ---
 
-## 5. Checklist previo al Release Oficial
+## 4. Checklist previo al Release Oficial
 
-1. **Configuración base embebida (`syncBundledConfig`)**: en cada compilación de CI y Release, Gradle copia automáticamente `ConfCircuitos/luz_isla_config.json` hacia `assets/luz_isla_config.json` (verificando su integridad). Confirma antes de lanzar que `ConfCircuitos/luz_isla_config.json` refleja la configuración deseada para instalaciones limpias.
-2. **Validación de `CHANGELOG_LITE.md` y catálogo Android**: mantén sincronizado `CHANGELOG_LITE.md`, `AppChangelogCatalog.bundledLiteHistory()` y `ChangelogSyncTest.kt` con las secciones publicadas de `CHANGELOG.md` mediante `python3 scripts/generate_changelog_lite.py --check --check-app` (el formato usa hasta 4 puntos breves en lenguaje cotidiano por categoría: `Agregado`, `Cambiado`, `Corregido`, `Eliminado`).
-3. **Al lanzar el release**: si `## [Unreleased]` aún no se promovió manualmente antes de ejecutar **Release Oficial**, el paso post-release (`prepare_changelog_sync_pr.py`) se encarga de promover la versión en `CHANGELOG.md`, regenerar `CHANGELOG_LITE.md`, actualizar el catálogo incluido y el test de sincronía, y abrir su PR separado (sin interferir con el PR de `version.properties`). Si ya estaba versionado y sincronizado en `main`, ese paso no crea PR duplicado.
-4. **Optimización Release (R8)**: recuerda que `buildTypes.release` aplica `isMinifyEnabled = true` y `isShrinkResources = true` con `app/proguard-rules.pro`; conviene probar el APK firmado (incluido widgets, sincronización HTTPS, respaldo/importación y alertas en segundo plano) antes de anunciar la publicación.
+1. **Redactar novedades en `## [Unreleased]`** de `CHANGELOG.md` con viñetas claras en español bajo `Agregado`, `Cambiado`, `Corregido` o `Eliminado`. Sin contenido válido allí (salvo que la versión ya esté promovida), el workflow aborta antes de tocar `main` ni publicar.
+2. **Configuración base embebida (`syncBundledConfig`)**: verifica que `ConfCircuitos/luz_isla_config.json` refleje la configuración deseada para instalaciones limpias; Gradle lo copia automáticamente a `assets/luz_isla_config.json`.
+3. **Pruebas y sincronía previas**: ejecuta `python3 scripts/generate_changelog_lite.py --check --check-app`, `python3 scripts/test_generate_changelog_lite.py` y `python3 scripts/test_release_automation.py`.
+4. **Optimización Release (R8)**: `buildTypes.release` aplica `isMinifyEnabled = true` y `isShrinkResources = true` con `app/proguard-rules.pro`; conviene probar el APK firmado (widgets, sincronización HTTPS, respaldo/importación y alertas en segundo plano) tras publicar.
 
 ---
 
-## 6. Avisos conocidos de Gradle 9.9.3 y reportes de CI
+## 5. Avisos conocidos de Gradle 9.9.3 y reportes de CI
 
 - **Deprecaciones de plugins externos (sin saltos riesgosos de versión)**: con `--warning-mode all` en Gradle `9.9.3`, ninguno de los avisos proviene de `build.gradle.kts`, `app/build.gradle.kts` ni `settings.gradle.kts`:
   1. `Using a Project object as a dependency notation has been deprecated` (error en Gradle 10): originado en **AGP `9.1.1`** (`com.android.build.gradle.internal.dependency.VariantDependenciesBuilder.build`, líneas `279` y `333`).

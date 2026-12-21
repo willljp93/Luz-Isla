@@ -734,9 +734,12 @@ def promote_unreleased_section(
     release_date: str,
     build_code: str = "",
     fallback_body: str = "",
+    require_content: bool = False,
 ) -> Tuple[str, bool]:
     """
     Promueve de forma idempotente ## [Unreleased] a ## [<version_name>] - <release_date>.
+    Con require_content=True falla con ValueError si [Unreleased] no existe o no tiene
+    puntos válidos en Agregado/Cambiado/Corregido/Eliminado.
     Retorna (nuevo_texto, hubo_cambios).
     """
     norm_ver = version_name.strip().lstrip("vV")
@@ -755,6 +758,10 @@ def promote_unreleased_section(
     new_version_header = f"## [{norm_ver}] - {release_date}{header_suffix}"
 
     if not unrel_header_match:
+        if require_content:
+            raise ValueError(
+                "CHANGELOG.md no contiene la sección '## [Unreleased]' con las novedades de la release."
+            )
         body_to_insert = fallback_body.strip() or f"### Cambiado\n- {DEFAULT_MAINTENANCE_BULLET}"
         first_ver = re.search(r"^##\s+\[", masked, re.MULTILINE)
         block = f"## [Unreleased]\n\n---\n\n{new_version_header}\n\n{body_to_insert}\n\n---\n\n"
@@ -779,9 +786,19 @@ def promote_unreleased_section(
 
     cleaned_body = re.sub(r"(?:\r?\n)+\s*---\s*$", "", after_comment.strip()).strip()
     if not cleaned_body:
+        if require_content:
+            raise ValueError(
+                "La sección [Unreleased] en CHANGELOG.md está vacía. "
+                "Agrega las novedades en Agregado, Cambiado, Corregido o Eliminado antes de lanzar la release oficial."
+            )
         cleaned_body = fallback_body.strip() or f"### Cambiado\n- {DEFAULT_MAINTENANCE_BULLET}"
 
     if not SUBSECTION_RE.search(strip_html_comments(cleaned_body)):
+        if require_content:
+            raise ValueError(
+                "La sección [Unreleased] en CHANGELOG.md debe incluir al menos una subsección "
+                "(### Agregado, ### Cambiado, ### Corregido o ### Eliminado) con puntos válidos."
+            )
         cleaned_body = "### Cambiado\n" + cleaned_body
 
     # Comprobar que el cuerpo promovido conserve al menos una categoría con puntos reales
@@ -798,6 +815,11 @@ def promote_unreleased_section(
             has_valid_bullet = True
             break
     if not has_valid_bullet:
+        if require_content:
+            raise ValueError(
+                "La sección [Unreleased] en CHANGELOG.md no contiene puntos válidos en "
+                "Agregado, Cambiado, Corregido o Eliminado. Agrega las novedades antes de lanzar la release oficial."
+            )
         cleaned_body = fallback_body.strip() or f"### Cambiado\n- {DEFAULT_MAINTENANCE_BULLET}"
 
     clean_unreleased_parts = [unrel_header.rstrip("\n")]
