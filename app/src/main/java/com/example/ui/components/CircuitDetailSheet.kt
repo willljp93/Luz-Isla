@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.domain.engine.ScheduleEngine
 import com.example.domain.model.CircuitStatusEvaluation
+import com.example.domain.model.RuleSource
 import com.example.domain.model.ScheduleSnapshot
 import com.example.domain.model.ScheduleType
 import com.example.domain.model.ScheduledState
@@ -424,7 +425,26 @@ fun CircuitDetailBottomSheet(
                 enableElectricAnimations = enableElectricAnimations,
                 onSegmentTap = { selectedSegment = it }
             )
-            TimelineSegmentLegend()
+            val hasTodayOverrides = remember(displayedTodaySegments, evaluation.todaySegments) {
+                displayedTodaySegments.any {
+                    it.source == RuleSource.MANUAL_EXCEPTION || it.source == RuleSource.EXPLICIT_FORECAST
+                } || evaluation.todaySegments.any {
+                    it.source == RuleSource.MANUAL_EXCEPTION || it.source == RuleSource.EXPLICIT_FORECAST
+                }
+            }
+            TimelineSegmentLegend(
+                showUnknown = displayedTodaySegments.any { it.state == ScheduledState.UNKNOWN } ||
+                    evaluation.todaySegments.any { it.state == ScheduledState.UNKNOWN },
+                showOverride = hasTodayOverrides
+            )
+            selectedSegment?.let { picked ->
+                TimelineSegmentDetailCard(
+                    segment = picked,
+                    use24h = use24h,
+                    zoneId = zoneId,
+                    modifier = Modifier.testTag("detail_selected_segment_card")
+                )
+            }
             TimelineDailyHoursSummaryCard(
                 segments = evaluation.todaySegments,
                 testTag = "detail_day_hours_summary"

@@ -7,6 +7,12 @@ El proyecto sigue el esquema de versionado **`YYYY.MM.DD.N`** definido en `versi
 
 ## [Unreleased]
 
+### Corregido
+- **Excepciones manuales y horarios por fecha visibles en el Calendario**: las barras de 24 horas y la lista de intervalos ahora distinguen visualmente las excepciones manuales y horarios por fecha (incluso cuando coinciden con el mismo estado del ciclo rotativo activo) mostrando su origen y motivo, y al tocar un intervalo en la vista detallada del Calendario y en la ficha de circuito se muestra la tarjeta completa del segmento seleccionado.
+
+### Agregado
+- **Pruebas de regresión de prioridad en Calendario (`CalendarOverridePriorityRegressionTest`)**: verificación de precedencia de `ManualException` y `ExplicitForecast` sobre ciclos activos (incluidos los casos del 27/12 en `A220` y `A210` bajo el ciclo `3h/9h`), persistencia tras codificar/importar JSON y visibilidad en interfaz tanto en modo normal como en Modo Lite.
+
 <!--
 Plantilla para futuras versiones (copia este bloque debajo de [Unreleased] al publicar):
 

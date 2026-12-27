@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.PowerOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -127,6 +128,8 @@ fun Timeline24hBar(
     val liteMode = LocalLiteMode.current
     val highlightColor = MaterialTheme.colorScheme.primary
     val liteBorderColor = MaterialTheme.colorScheme.outlineVariant
+    val overrideAccentColor = statusColors.favorite
+    val liteOverrideHatchColor = Color(0xFFFDE68A)
 
     val hasServiceSegments = remember(segments) {
         segments.any { it.state == ScheduledState.SERVICE_SCHEDULED }
@@ -276,16 +279,29 @@ fun Timeline24hBar(
                         )
                     }
                     for (i in 0 until spans.lastIndex) {
-                        if (!spans[i].stateColorEquals(spans[i + 1])) {
-                            val boundaryX = spans[i + 1].startFrac * w
+                        val currSpan = spans[i]
+                        val nextSpan = spans[i + 1]
+                        if (!currSpan.stateColorEquals(nextSpan) ||
+                            currSpan.hasPriorityTransitionWith(nextSpan)
+                        ) {
+                            val boundaryX = nextSpan.startFrac * w
                             drawLine(
                                 color = surfaceColor,
                                 start = Offset(boundaryX, 0f),
                                 end = Offset(boundaryX, h),
-                                strokeWidth = 1.dp.toPx()
+                                strokeWidth = 1.25.dp.toPx()
                             )
                         }
                     }
+                    drawPriorityOverrideIndicators(
+                        spans = spans,
+                        barWidth = w,
+                        barHeight = h,
+                        liteMode = true,
+                        overrideAccentColor = overrideAccentColor,
+                        liteHatchColor = liteOverrideHatchColor,
+                        dividerColor = surfaceColor
+                    )
                     if (selectedSegment != null) {
                         val hit = spans.firstOrNull {
                             it.seg.startMillis == selectedSegment.startMillis &&
@@ -513,9 +529,23 @@ fun Timeline24hBar(
                         }
                     }
 
-                    // 4. Optional selected segment highlight (without any black divider lines)
+                    drawPriorityOverrideIndicators(
+                        spans = spans,
+                        barWidth = w,
+                        barHeight = h,
+                        liteMode = false,
+                        overrideAccentColor = overrideAccentColor,
+                        liteHatchColor = liteOverrideHatchColor,
+                        dividerColor = Color.White.copy(alpha = 0.88f)
+                    )
+
+                    // 6. Optional selected segment highlight
                     if (selectedSegment != null) {
                         val hit = spans.firstOrNull {
+                            it.seg.startMillis == selectedSegment.startMillis &&
+                                it.seg.endMillis == selectedSegment.endMillis &&
+                                it.seg.source == selectedSegment.source
+                        } ?: spans.firstOrNull {
                             it.seg.startMillis == selectedSegment.startMillis &&
                                 it.seg.endMillis == selectedSegment.endMillis
                         }
@@ -782,6 +812,7 @@ fun Timeline24hBar(
 fun TimelineSegmentLegend(
     modifier: Modifier = Modifier,
     showUnknown: Boolean = true,
+    showOverride: Boolean = false,
     compact: Boolean = false
 ) {
     val statusColors = LocalElectricStatusColors.current
@@ -807,6 +838,14 @@ fun TimelineSegmentLegend(
                 color = statusColors.unknown,
                 icon = Icons.AutoMirrored.Filled.HelpOutline,
                 label = "Sin info",
+                compact = compact
+            )
+        }
+        if (showOverride) {
+            LegendChip(
+                color = statusColors.favorite,
+                icon = Icons.Filled.DateRange,
+                label = "Excepción / Por fecha",
                 compact = compact
             )
         }
@@ -1067,6 +1106,7 @@ fun TimelineIntervalsSummaryList(
     onSelect: (TimelineSegment) -> Unit
 ) {
     val statusColors = LocalElectricStatusColors.current
+    val liteMode = LocalLiteMode.current
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         segments.forEach { seg ->
             val (accent, onContainer, icon, label) = when (seg.state) {
@@ -1089,22 +1129,69 @@ fun TimelineIntervalsSummaryList(
                     "Sin info"
                 )
             }
-            val isSelected = selectedSegment?.startMillis == seg.startMillis && selectedSegment.endMillis == seg.endMillis
+            val originBadge = when (seg.source) {
+                RuleSource.MANUAL_EXCEPTION -> "Excepción manual"
+                RuleSource.EXPLICIT_FORECAST -> if (seg.isHistoricalTest) "Histórico" else "Horario por fecha"
+                RuleSource.SYNCHRONIZED_RELATION -> "Relación sincronizada"
+                else -> null
+            }
+            val isPriorityOverride = seg.isPriorityOverride()
+            val originAccent = when (seg.source) {
+                RuleSource.MANUAL_EXCEPTION -> statusColors.favorite
+                RuleSource.EXPLICIT_FORECAST -> MaterialTheme.colorScheme.primary
+                RuleSource.SYNCHRONIZED_RELATION -> MaterialTheme.colorScheme.tertiary
+                else -> accent
+            }
+            val originContainer = when (seg.source) {
+                RuleSource.MANUAL_EXCEPTION -> statusColors.favoriteContainer
+                RuleSource.EXPLICIT_FORECAST -> MaterialTheme.colorScheme.primaryContainer
+                RuleSource.SYNCHRONIZED_RELATION -> MaterialTheme.colorScheme.tertiaryContainer
+                else -> MaterialTheme.colorScheme.surfaceContainerHigh
+            }
+            val originOnContainer = when (seg.source) {
+                RuleSource.MANUAL_EXCEPTION -> statusColors.onFavoriteContainer
+                RuleSource.EXPLICIT_FORECAST -> MaterialTheme.colorScheme.onPrimaryContainer
+                RuleSource.SYNCHRONIZED_RELATION -> MaterialTheme.colorScheme.onTertiaryContainer
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            val isSelected = selectedSegment?.startMillis == seg.startMillis &&
+                selectedSegment.endMillis == seg.endMillis &&
+                selectedSegment.source == seg.source
             val rangeStr = "${ScheduleEngine.formatTime(seg.startMillis, use24h, zoneId)}\u2060–\u2060${ScheduleEngine.formatTime(seg.endMillis, use24h, zoneId)}"
             val badgeStr = "$label (${ScheduleEngine.formatDurationHuman(seg.durationMillis)})"
 
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 48.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .background(
-                        if (isSelected) accent.copy(alpha = 0.14f)
-                        else MaterialTheme.colorScheme.surfaceContainer
-                    )
-                    .clickable { onSelect(seg) }
-                    .semantics(mergeDescendants = true) {}
-            ) {
+            val rowBackground = when {
+                isSelected -> if (liteMode) MaterialTheme.colorScheme.secondaryContainer else accent.copy(alpha = 0.14f)
+                isPriorityOverride -> if (liteMode) originContainer else originContainer.copy(alpha = 0.34f)
+                else -> MaterialTheme.colorScheme.surfaceContainer
+            }
+            val rowModifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
+                .clip(MaterialTheme.shapes.small)
+                .background(rowBackground)
+                .then(
+                    if (isSelected) {
+                        Modifier.border(
+                            width = 1.5.dp,
+                            color = MaterialTheme.colorScheme.primary,
+                            shape = MaterialTheme.shapes.small
+                        )
+                    } else if (isPriorityOverride) {
+                        Modifier.border(
+                            width = 1.dp,
+                            color = if (liteMode) originAccent else originAccent.copy(alpha = 0.55f),
+                            shape = MaterialTheme.shapes.small
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
+                .clickable { onSelect(seg) }
+                .semantics(mergeDescendants = true) {}
+                .testTag("timeline_interval_row")
+
+            BoxWithConstraints(modifier = rowModifier) {
                 val tight = maxWidth < 305.dp
                 val fontScale = LocalDensity.current.fontScale
                 val allowTwoLines = fontScale >= 1.25f || maxWidth < 260.dp
@@ -1112,57 +1199,102 @@ fun TimelineIntervalsSummaryList(
                 val badgeFontSize = if (tight) 10.8.sp else 12.sp
                 val letterSpace = if (tight) (-0.2).sp else 0.sp
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 10.dp, vertical = 10.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f, fill = false)
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(18.dp)
-                                .clip(CircleShape)
-                                .background(accent)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f, fill = false)
                         ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(11.dp)
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .clip(CircleShape)
+                                    .background(accent)
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = rangeStr,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontSize = timeFontSize,
+                                    letterSpacing = letterSpace
+                                ),
+                                maxLines = if (allowTwoLines) 2 else 1,
+                                softWrap = allowTwoLines,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = rangeStr,
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontSize = timeFontSize,
+                            text = badgeStr,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = badgeFontSize,
+                                lineHeight = (badgeFontSize.value + 2.5f).sp,
                                 letterSpacing = letterSpace
                             ),
+                            color = onContainer,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = if (allowTwoLines) 2 else 1,
                             softWrap = allowTwoLines,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = badgeStr,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = badgeFontSize,
-                            lineHeight = (badgeFontSize.value + 2.5f).sp,
-                            letterSpacing = letterSpace
-                        ),
-                        color = onContainer,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = if (allowTwoLines) 2 else 1,
-                        softWrap = allowTwoLines,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    if (originBadge != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = originContainer,
+                                border = BorderStroke(
+                                    width = 1.dp,
+                                    color = if (liteMode) originAccent else originAccent.copy(alpha = 0.45f)
+                                ),
+                                modifier = Modifier.testTag("timeline_interval_source_tag")
+                            ) {
+                                Text(
+                                    text = originBadge,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 10.sp,
+                                        lineHeight = 12.sp
+                                    ),
+                                    fontWeight = FontWeight.Bold,
+                                    color = originOnContainer,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                            if (seg.notes.isNotBlank()) {
+                                Text(
+                                    text = seg.notes,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1170,6 +1302,93 @@ fun TimelineIntervalsSummaryList(
 }
 
 private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+
+private fun TimelineSegment.isPriorityOverride(): Boolean =
+    source == RuleSource.MANUAL_EXCEPTION || source == RuleSource.EXPLICIT_FORECAST
+
+private fun TimelineSegSpan.hasPriorityTransitionWith(other: TimelineSegSpan): Boolean =
+    (seg.isPriorityOverride() || other.seg.isPriorityOverride()) && seg.source != other.seg.source
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPriorityOverrideIndicators(
+    spans: List<TimelineSegSpan>,
+    barWidth: Float,
+    barHeight: Float,
+    liteMode: Boolean,
+    overrideAccentColor: Color,
+    liteHatchColor: Color,
+    dividerColor: Color
+) {
+    val crownHeight = 3.dp.toPx().coerceAtMost(barHeight * 0.28f)
+    val hairlineHeight = 1.dp.toPx()
+    val hatchStep = 7.dp.toPx().coerceAtLeast(6f)
+    val hatchStroke = if (liteMode) 1.2.dp.toPx() else 1.35.dp.toPx()
+    val hatchColor = if (liteMode) liteHatchColor else Color.White.copy(alpha = 0.30f)
+
+    spans.forEachIndexed { idx, span ->
+        if (!span.seg.isPriorityOverride()) return@forEachIndexed
+        val left = span.startFrac * barWidth
+        val right = span.endFrac * barWidth
+        val segW = right - left
+        if (segW <= 1.5f) return@forEachIndexed
+
+        clipRect(left = left, top = 0f, right = right, bottom = barHeight) {
+            // Subtle diagonal stripes on priority overrides (solid contrast tint in Lite mode)
+            val bodyTop = crownHeight + hairlineHeight
+            val bodyHeight = (barHeight - bodyTop).coerceAtLeast(1f)
+            var x = left - bodyHeight
+            while (x < right + bodyHeight) {
+                if (span.seg.source == RuleSource.MANUAL_EXCEPTION) {
+                    drawLine(
+                        color = hatchColor,
+                        start = Offset(x, barHeight),
+                        end = Offset(x + bodyHeight, bodyTop),
+                        strokeWidth = hatchStroke
+                    )
+                } else {
+                    // Explicit forecast: half-height diagonal ticks from the top crown
+                    drawLine(
+                        color = hatchColor,
+                        start = Offset(x, bodyTop + bodyHeight * 0.45f),
+                        end = Offset(x + bodyHeight * 0.45f, bodyTop),
+                        strokeWidth = hatchStroke
+                    )
+                }
+                x += hatchStep
+            }
+
+            // Amber top priority crown + separator hairline so overrides are legible over green and red
+            drawRect(
+                color = overrideAccentColor,
+                topLeft = Offset(left, 0f),
+                size = Size(segW, crownHeight)
+            )
+            drawRect(
+                color = dividerColor,
+                topLeft = Offset(left, crownHeight),
+                size = Size(segW, hairlineHeight)
+            )
+        }
+
+        if (!liteMode) {
+            if (idx > 0 && spans[idx - 1].seg.source != span.seg.source) {
+                drawLine(
+                    color = dividerColor,
+                    start = Offset(left, 0f),
+                    end = Offset(left, barHeight),
+                    strokeWidth = 1.3.dp.toPx()
+                )
+            }
+            if (idx < spans.lastIndex && spans[idx + 1].seg.source != span.seg.source) {
+                drawLine(
+                    color = dividerColor,
+                    start = Offset(right, 0f),
+                    end = Offset(right, barHeight),
+                    strokeWidth = 1.3.dp.toPx()
+                )
+            }
+        }
+    }
+}
 
 private fun TimelineSegSpan.stateColorEquals(other: TimelineSegSpan): Boolean =
     seg.state == other.seg.state && color == other.color

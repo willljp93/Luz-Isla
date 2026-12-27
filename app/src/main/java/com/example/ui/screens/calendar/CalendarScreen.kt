@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.domain.engine.ScheduleEngine
 import com.example.domain.model.Circuit
+import com.example.domain.model.RuleSource
 import com.example.domain.model.ScheduledState
 import com.example.ui.components.AdaptiveScreenHeader
 import com.example.ui.components.AllFavoritesSegmentedSwitch
@@ -84,6 +85,7 @@ import com.example.ui.components.StateNoticeCard
 import com.example.ui.components.Timeline24hBar
 import com.example.ui.components.TimelineDailyHoursSummaryCard
 import com.example.ui.components.TimelineIntervalsSummaryList
+import com.example.ui.components.TimelineSegmentDetailCard
 import com.example.ui.components.TimelineSegmentLegend
 import com.example.ui.components.UnifiedCompactPill
 import com.example.ui.screens.circuits.CircuitSelectorDialog
@@ -441,6 +443,48 @@ fun CalendarScreen(
                         }
                     }
                 }
+                val hasOverrideInCurrentView = remember(
+                    state.viewMode,
+                    state.circuitTimelines,
+                    state.weeklyTimeline,
+                    state.selectedCircuitCode,
+                    state.selectedDate,
+                    state.fixedTimelines
+                ) {
+                    fun isOverride(src: RuleSource) =
+                        src == RuleSource.MANUAL_EXCEPTION || src == RuleSource.EXPLICIT_FORECAST
+                    when (state.viewMode) {
+                        CalendarViewMode.DAILY_COMPARATIVE -> {
+                            state.circuitTimelines.any { row ->
+                                row.segments.any { isOverride(it.source) }
+                            }
+                        }
+                        CalendarViewMode.WEEKLY_7_DAYS -> {
+                            state.weeklyTimeline.values.any { segs ->
+                                segs.any { isOverride(it.source) }
+                            }
+                        }
+                        CalendarViewMode.BY_CIRCUIT -> {
+                            val activeRow = state.circuitTimelines.firstOrNull {
+                                it.circuit.code == state.selectedCircuitCode
+                            } ?: state.activeCircuits.firstOrNull {
+                                it.code == state.selectedCircuitCode
+                            }?.let {
+                                CircuitTimelineRow(it, state.weeklyTimeline[state.selectedDate].orEmpty())
+                            }
+                            activeRow?.let { row ->
+                                row.segments.any { isOverride(it.source) } ||
+                                    row.fullDaySegments.any { isOverride(it.source) }
+                            } == true
+                        }
+                        CalendarViewMode.GROUPS -> false
+                        CalendarViewMode.FIXED -> {
+                            state.fixedTimelines.any { row ->
+                                row.segments.any { isOverride(it.source) }
+                            }
+                        }
+                    }
+                }
 
                 Surface(
                     shape = MaterialTheme.shapes.medium,
@@ -552,6 +596,7 @@ fun CalendarScreen(
                                 ) {
                                     TimelineSegmentLegend(
                                         showUnknown = hasUnknownInCurrentView,
+                                        showOverride = hasOverrideInCurrentView,
                                         compact = true,
                                         modifier = Modifier.weight(1f)
                                     )
@@ -580,6 +625,7 @@ fun CalendarScreen(
                                 ) {
                                     TimelineSegmentLegend(
                                         showUnknown = hasUnknownInCurrentView,
+                                        showOverride = hasOverrideInCurrentView,
                                         compact = true,
                                         modifier = Modifier.fillMaxWidth()
                                     )
@@ -809,6 +855,19 @@ fun CalendarScreen(
                                                     )
                                                 }
                                             }
+                                            val activeSelectedSegment = state.selectedSegment?.takeIf { sel ->
+                                                dayRow.segments.any {
+                                                    it.startMillis == sel.startMillis &&
+                                                        it.endMillis == sel.endMillis &&
+                                                        it.state == sel.state &&
+                                                        it.source == sel.source
+                                                } || dayRow.fullDaySegments.any {
+                                                    it.startMillis == sel.startMillis &&
+                                                        it.endMillis == sel.endMillis &&
+                                                        it.state == sel.state &&
+                                                        it.source == sel.source
+                                                }
+                                            }
                                             Timeline24hBar(
                                                 date = targetDate,
                                                 segments = dayRow.segments,
@@ -822,18 +881,26 @@ fun CalendarScreen(
                                                 sunsetMinutes = state.sunsetMinutes,
                                                 hourStepHours = state.timelineHourStepHours,
                                                 enableElectricAnimations = state.enableElectricAnimations,
-                                                selectedSegment = state.selectedSegment,
+                                                selectedSegment = activeSelectedSegment,
                                                 onSegmentTap = { seg ->
                                                     viewModel.selectSegment(dayRow.circuit.displayTitle(), seg)
                                                 }
                                             )
+                                            if (activeSelectedSegment != null) {
+                                                TimelineSegmentDetailCard(
+                                                    segment = activeSelectedSegment,
+                                                    use24h = state.use24h,
+                                                    zoneId = state.zoneId,
+                                                    modifier = Modifier.testTag("calendar_selected_segment_detail")
+                                                )
+                                            }
                                             TimelineDailyHoursSummaryCard(
                                                 segments = dayRow.fullDaySegments,
                                                 testTag = "calendar_day_hours_summary"
                                             )
                                             TimelineIntervalsSummaryList(
                                                 segments = dayRow.fullDaySegments,
-                                                selectedSegment = state.selectedSegment,
+                                                selectedSegment = activeSelectedSegment,
                                                 use24h = state.use24h,
                                                 zoneId = state.zoneId,
                                                 onSelect = { seg ->
