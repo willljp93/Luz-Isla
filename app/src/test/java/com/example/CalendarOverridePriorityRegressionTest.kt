@@ -17,13 +17,13 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.AppDatabase
-import com.example.data.local.BundledConfigProvider
 import com.example.data.preferences.UserPreferencesRepository
 import com.example.data.repository.ImportMergeMode
 import com.example.data.repository.LuzIslaRepository
 import com.example.domain.engine.ScheduleEngine
 import com.example.domain.model.Circuit
 import com.example.domain.model.CircuitRelation
+import com.example.domain.model.CyclePhaseMode
 import com.example.domain.model.ExplicitForecast
 import com.example.domain.model.FixedScheduleRule
 import com.example.domain.model.IntervalKind
@@ -91,9 +91,76 @@ class CalendarOverridePriorityRegressionTest {
     private fun epochAt(date: LocalDate, hour: Int, minute: Int = 0): Long =
         date.atTime(LocalTime.of(hour, minute)).atZone(zone).toInstant().toEpochMilli()
 
-    private fun loadBundledSnapshot(): ScheduleSnapshot {
-        val assetBytes = context.assets.open(BundledConfigProvider.ASSET_FILE_NAME).use { it.readBytes() }
-        return BundledConfigProvider.decodeBytes(assetBytes).decoded.snapshot
+    /**
+     * Fixture explícito del 3h/9h vigente el 27/12/2026. No usa la config
+     * embebida: esa cambia con cada cronograma publicado (hoy 6x6) y esta
+     * regresión debe seguir probando excepciones sobre el ciclo histórico.
+     * Referencia 27/12 02:00: A220 servicio 02-05/14-17, sin servicio
+     * 17-02; A210 (desfase +9h) servicio 11-14/23-02, sin servicio 14-23.
+     */
+    private fun dec27ThreeNineSnapshot(): ScheduleSnapshot {
+        val dec27 = LocalDate.of(2026, 12, 27)
+        val refMillis = epochAt(dec27, 2, 0)
+        val groupA220 = ScheduleGroup(
+            id = "g_3_9_a220",
+            name = "3h/9h A220",
+            serviceDurationMinutes = 180,
+            outageDurationMinutes = 540,
+            referenceEpochMillis = refMillis,
+            phaseOffsetMinutes = 0,
+            isActive = true,
+            memberCodes = listOf("A220")
+        )
+        val groupA210 = ScheduleGroup(
+            id = "g_3_9_a210",
+            name = "3h/9h A210",
+            serviceDurationMinutes = 180,
+            outageDurationMinutes = 540,
+            referenceEpochMillis = refMillis,
+            phaseOffsetMinutes = 540,
+            isActive = true,
+            memberCodes = listOf("A210")
+        )
+        return ScheduleSnapshot(
+            circuits = listOf(
+                Circuit(
+                    code = "A220",
+                    customName = "Los Paneles",
+                    groupId = groupA220.id,
+                    scheduleType = ScheduleType.ROTATING,
+                    isActive = true,
+                    isFavorite = true,
+                    isPrimaryHome = true,
+                    displayOrder = 1
+                ),
+                Circuit(
+                    code = "A210",
+                    groupId = groupA210.id,
+                    scheduleType = ScheduleType.ROTATING,
+                    isActive = true,
+                    displayOrder = 2
+                )
+            ),
+            groups = listOf(groupA220, groupA210),
+            fixedRules = emptyList(),
+            explicitForecasts = emptyList(),
+            manualExceptions = emptyList(),
+            relations = emptyList(),
+            cycles = listOf(
+                RotationCycle(
+                    id = "cyc_3_9_dec27",
+                    name = "3h / 9h",
+                    serviceDurationMinutes = 180,
+                    outageDurationMinutes = 540,
+                    referenceEpochMillis = refMillis,
+                    orderedGroupIds = listOf(groupA220.id, groupA210.id),
+                    isActive = true,
+                    phaseMode = CyclePhaseMode.CUSTOM,
+                    customPhaseStepMinutes = 540,
+                    customPhaseOffsetsMinutes = listOf(0, 540)
+                )
+            )
+        )
     }
 
     @Before
@@ -121,7 +188,7 @@ class CalendarOverridePriorityRegressionTest {
 
     @Test
     fun `27 dec reported A220 19-01 and A210 17-20 outage exceptions override active 3h-9h cycle even with identical outage state`() {
-        val baseSnapshot = loadBundledSnapshot()
+        val baseSnapshot = dec27ThreeNineSnapshot()
         val dec27 = LocalDate.of(2026, 12, 27)
         val dec28 = LocalDate.of(2026, 12, 28)
 
@@ -368,7 +435,7 @@ class CalendarOverridePriorityRegressionTest {
 
     @Test
     fun `calendar detailed UI shows same-state manual exception and forecast origins and opens detail card on tap in normal and lite mode`(): Unit = runBlocking {
-        val bundled = loadBundledSnapshot()
+        val bundled = dec27ThreeNineSnapshot()
         val dec27 = LocalDate.of(2026, 12, 27)
         val a220Ex = ManualException(
             id = "ex_ui_a220",
@@ -474,7 +541,7 @@ class CalendarOverridePriorityRegressionTest {
 
     @Test
     fun `calendar detailed UI in Lite mode displays same-state A210 manual exception without errors`(): Unit = runBlocking {
-        val bundled = loadBundledSnapshot()
+        val bundled = dec27ThreeNineSnapshot()
         val dec27 = LocalDate.of(2026, 12, 27)
         val a210Ex = ManualException(
             id = "ex_ui_a210",
