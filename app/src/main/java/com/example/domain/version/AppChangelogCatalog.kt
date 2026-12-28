@@ -181,6 +181,32 @@ object AppChangelogCatalog {
     @Suppress("UNUSED_PARAMETER")
     fun bundledLiteHistory(currentAppVersion: String = AppVersionConfig.APP_VERSION_NAME): List<AppReleaseLiteSummary> = listOf(
         AppReleaseLiteSummary(
+            version = "v2026.12.28.1",
+            dateLabel = "28/12/2026",
+            sections = listOf(
+                AppReleaseLiteSection(
+                    title = "Agregado",
+                    items = listOf(
+                        "Desfase personalizado en ciclos rotativos.",
+                        "Configuración comunitaria 6×6 del: 18 circuitos, 20 grupos, 4 ciclos."
+                    )
+                ),
+                AppReleaseLiteSection(
+                    title = "Cambiado",
+                    items = listOf(
+                        "Filas de grupos legibles en el editor de ciclos."
+                    )
+                ),
+                AppReleaseLiteSection(
+                    title = "Corregido",
+                    items = listOf(
+                        "Excepciones manuales y horarios por fecha visibles en el Calendario.",
+                        "Pruebas de regresión."
+                    )
+                )
+            )
+        ),
+        AppReleaseLiteSummary(
             version = "v2026.12.21.1",
             dateLabel = "21/12/2026",
             sections = listOf(

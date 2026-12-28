@@ -7,6 +7,10 @@ El proyecto sigue el esquema de versionado **`YYYY.MM.DD.N`** definido en `versi
 
 ## [Unreleased]
 
+---
+
+## [2026.12.28.1] - 2026-12-28 (`Build 26122801`)
+
 ### Agregado
 - **Desfase personalizado en ciclos rotativos**: el editor de ciclos permite elegir entre desfase Automático (cada grupo entra al terminar el anterior, como hasta ahora) y Personalizado, con minutos entre grupos y ajuste exacto del desfase de cada grupo. Así el esquema 6×6 con 7 grupos escalonados cada 1 hora publicado el 28/12/2026 se guarda sin que la app ajuste la afectación a 36 horas ni reescriba los desfases; el modo, el paso y los desfases se conservan en la base de datos (migración v7→v8) y al exportar/importar JSON, y los JSON anteriores con grupos escalonados se reconocen como personalizados al importar sin romper su huella SHA-256.
 - **Configuración comunitaria 6×6 del 28/12/2026** (`ConfCircuitos/luz_isla_config.json`, `configVersion 26122801` / `2026.12.28.1-6x6`): 18 circuitos, 20 grupos, 4 ciclos, 3 reglas fijas y 1 relación. El ciclo activo `6h/6h` usa desfase Personalizado con paso de 60 minutos y desfases `[0, 60, 120, 180, 360, 420, 480]` para sus 7 grupos (A480/A090, A210/A050, A070/A133, A060, A220/A040, A010/A310/A330/A340 y A147), con A020/A030/A230 fijos de 9:00 a 18:00, sin horarios extraordinarios por fecha ni excepciones manuales de la programación anterior; los ciclos históricos quedan guardados e inactivos.

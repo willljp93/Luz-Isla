@@ -2,6 +2,19 @@
 
 <!-- Archivo generado automáticamente desde CHANGELOG.md. No editar manualmente. -->
 
+## [2026.12.28.1] - 2026-12-28
+
+### Agregado
+- Desfase personalizado en ciclos rotativos.
+- Configuración comunitaria 6×6 del: 18 circuitos, 20 grupos, 4 ciclos.
+
+### Cambiado
+- Filas de grupos legibles en el editor de ciclos.
+
+### Corregido
+- Excepciones manuales y horarios por fecha visibles en el Calendario.
+- Pruebas de regresión.
+
 ## [2026.12.21.1] - 2026-12-21
 
 ### Agregado
