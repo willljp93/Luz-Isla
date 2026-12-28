@@ -395,82 +395,88 @@ fun CycleEditorDialog(
                     border = expressiveHairlineBorder(alpha = 0.65f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
+                    Column(
+                        modifier = Modifier.padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Turno ${idx + 1}: ${grp?.name ?: gid}",
-                                style = MaterialTheme.typography.bodyMedium.asTabularNumeric(),
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "Desfase: +${offsetMin / 60}h ${offsetMin % 60}m",
-                                style = MaterialTheme.typography.labelSmall.asTabularNumeric(),
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Turno ${idx + 1}: ${grp?.name ?: gid}",
+                                    style = MaterialTheme.typography.bodyMedium.asTabularNumeric(),
+                                    fontWeight = FontWeight.SemiBold,
+                                    softWrap = true
+                                )
+                                Text(
+                                    text = "Desfase: +${offsetMin / 60}h ${offsetMin % 60}m",
+                                    style = MaterialTheme.typography.labelMedium.asTabularNumeric(),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    softWrap = true
+                                )
+                            }
+                            val removeInteraction = remember { MutableInteractionSource() }
+                            IconButton(
+                                onClick = { orderedGroupIds = orderedGroupIds.filterNot { it == gid } },
+                                interactionSource = removeInteraction,
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .expressivePressScale(removeInteraction)
+                            ) {
+                                Icon(Icons.Filled.Close, contentDescription = "Quitar grupo", modifier = Modifier.size(18.dp))
+                            }
                         }
-                        if (isCustomPhase) {
-                            CompactDialogTextField(
-                                value = customOffsets[gid] ?: offsetMin.toString(),
-                                onValueChange = { raw ->
-                                    customOffsets = customOffsets + (gid to raw.filter { it.isDigit() })
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            if (isCustomPhase) {
+                                CompactDialogTextField(
+                                    value = customOffsets[gid] ?: offsetMin.toString(),
+                                    onValueChange = { raw ->
+                                        customOffsets = customOffsets + (gid to raw.filter { it.isDigit() })
+                                    },
+                                    label = "Desfase (min)",
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    modifier = Modifier.width(132.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.weight(1f))
+                            val upInteraction = remember { MutableInteractionSource() }
+                            IconButton(
+                                onClick = {
+                                    if (idx > 0) {
+                                        val list = orderedGroupIds.toMutableList()
+                                        val item = list.removeAt(idx)
+                                        list.add(idx - 1, item)
+                                        orderedGroupIds = list
+                                    }
                                 },
-                                label = "Desfase (min)",
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                modifier = Modifier.width(110.dp)
-                            )
-                        }
-                        val upInteraction = remember { MutableInteractionSource() }
-                        IconButton(
-                            onClick = {
-                                if (idx > 0) {
-                                    val list = orderedGroupIds.toMutableList()
-                                    val item = list.removeAt(idx)
-                                    list.add(idx - 1, item)
-                                    orderedGroupIds = list
-                                }
-                            },
-                            enabled = idx > 0,
-                            interactionSource = upInteraction,
-                            modifier = Modifier
-                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                .expressivePressScale(upInteraction, enabled = idx > 0)
-                        ) {
-                            Icon(Icons.Filled.ArrowUpward, contentDescription = "Subir turno", modifier = Modifier.size(18.dp))
-                        }
-                        val downInteraction = remember { MutableInteractionSource() }
-                        IconButton(
-                            onClick = {
-                                if (idx < orderedGroupIds.lastIndex) {
-                                    val list = orderedGroupIds.toMutableList()
-                                    val item = list.removeAt(idx)
-                                    list.add(idx + 1, item)
-                                    orderedGroupIds = list
-                                }
-                            },
-                            enabled = idx < orderedGroupIds.lastIndex,
-                            interactionSource = downInteraction,
-                            modifier = Modifier
-                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                .expressivePressScale(downInteraction, enabled = idx < orderedGroupIds.lastIndex)
-                        ) {
-                            Icon(Icons.Filled.ArrowDownward, contentDescription = "Bajar turno", modifier = Modifier.size(18.dp))
-                        }
-                        val removeInteraction = remember { MutableInteractionSource() }
-                        IconButton(
-                            onClick = {
-                                orderedGroupIds = orderedGroupIds.filterNot { it == gid }
-                            },
-                            interactionSource = removeInteraction,
-                            modifier = Modifier
-                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                .expressivePressScale(removeInteraction)
-                        ) {
-                            Icon(Icons.Filled.Close, contentDescription = "Quitar grupo", modifier = Modifier.size(18.dp))
+                                enabled = idx > 0,
+                                interactionSource = upInteraction,
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .expressivePressScale(upInteraction, enabled = idx > 0)
+                            ) {
+                                Icon(Icons.Filled.ArrowUpward, contentDescription = "Subir turno", modifier = Modifier.size(18.dp))
+                            }
+                            val downInteraction = remember { MutableInteractionSource() }
+                            IconButton(
+                                onClick = {
+                                    if (idx < orderedGroupIds.lastIndex) {
+                                        val list = orderedGroupIds.toMutableList()
+                                        val item = list.removeAt(idx)
+                                        list.add(idx + 1, item)
+                                        orderedGroupIds = list
+                                    }
+                                },
+                                enabled = idx < orderedGroupIds.lastIndex,
+                                interactionSource = downInteraction,
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .expressivePressScale(downInteraction, enabled = idx < orderedGroupIds.lastIndex)
+                            ) {
+                                Icon(Icons.Filled.ArrowDownward, contentDescription = "Bajar turno", modifier = Modifier.size(18.dp))
+                            }
                         }
                     }
                 }
