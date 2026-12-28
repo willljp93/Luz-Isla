@@ -221,8 +221,16 @@ data class RotationCycle(
     // alineado con orderedGroupIds, como desfase exacto de cada grupo. Así un
     // 6x6 escalonado cada 1 h puede tener un salto mayor donde lo publique la
     // Empresa Eléctrica sin que se reescriba a índice * servicio.
+    // NEVER en los tres: un ciclo AUTOMATIC se codifica igual que antes de
+    // existir el desfase personalizado, para no romper el sha256 legacy.
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
     val phaseMode: CyclePhaseMode = CyclePhaseMode.AUTOMATIC,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
     val customPhaseStepMinutes: Int? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
     val customPhaseOffsetsMinutes: List<Int> = emptyList()
 ) {
     val isCustomPhase: Boolean

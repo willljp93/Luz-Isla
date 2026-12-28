@@ -14,7 +14,9 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonArray
@@ -223,7 +225,7 @@ object ConfigCodec {
             val expectedHash = sha256Hex(canonicalUnsigned.toByteArray(Charsets.UTF_8))
             val providedHash = parsed.sha256.trim()
             val matches = expectedHash.equals(providedHash, ignoreCase = true) ||
-                matchesExplicitEmptyMemberCodesHash(unsignedPayload, rootElement, providedHash)
+                matchesExplicitOptionalDefaultsHash(unsignedPayload, rootElement, providedHash)
             if (!matches && verifySha256) {
                 throw ConfigCodecException.HashMismatchException(
                     "Fallo de integridad SHA-256: el hash del archivo no coincide con su contenido (fue alterado o está dañado)."
@@ -442,38 +444,89 @@ object ConfigCodec {
         }
     }
 
-    private fun matchesExplicitEmptyMemberCodesHash(
+    /**
+     * Compatibilidad de hash con formas explícitas de campos opcionales por
+     * defecto: `memberCodes: []` en grupos y los tres campos de fase en su
+     * valor por defecto (`phaseMode: "AUTOMATIC"`, `customPhaseStepMinutes:
+     * null`, `customPhaseOffsetsMinutes: []`) en ciclos. La codificación
+     * canónica actual omite esos defectos (@EncodeDefault NEVER), pero un
+     * JSON firmado con ellos explícitos debe verificar igual. Solo se
+     * reconstruye la forma explícita cuando el valor crudo es exactamente el
+     * defecto; cualquier otro valor sigue exigiendo el hash canónico, así la
+     * verificación no se debilita. La inferencia CUSTOM de ciclos legacy
+     * escalonados ocurre después, ya con el hash verificado.
+     */
+    private fun matchesExplicitOptionalDefaultsHash(
         unsignedPayload: LuzIslaConfigPayload,
         rootElement: JsonObject,
         providedHash: String
     ): Boolean {
-        val rawGroups = (rootElement["groups"] as? JsonArray) ?: return false
+        val rawGroups = (rootElement["groups"] as? JsonArray) ?: JsonArray(emptyList())
+        val rawCycles = (rootElement["cycles"] as? JsonArray) ?: JsonArray(emptyList())
         if (rawGroups.size != unsignedPayload.groups.size) return false
-        val hasExplicitEmptyMemberCodes = rawGroups.indices.any { index ->
-            val rawGroup = rawGroups[index] as? JsonObject ?: return@any false
-            unsignedPayload.groups[index].memberCodes.isEmpty() && rawGroup.containsKey("memberCodes")
+        if (rawCycles.size != unsignedPayload.cycles.size) return false
+
+        fun isExplicitEmptyArray(raw: JsonObject?, key: String): Boolean =
+            (raw?.get(key) as? JsonArray)?.isEmpty() == true
+
+        val groupExplicit = rawGroups.indices.map { index ->
+            unsignedPayload.groups[index].memberCodes.isEmpty() &&
+                isExplicitEmptyArray(rawGroups[index] as? JsonObject, "memberCodes")
         }
-        if (!hasExplicitEmptyMemberCodes) return false
+        val cycleExplicit = rawCycles.indices.map { index ->
+            val raw = rawCycles[index] as? JsonObject
+            val cycle = unsignedPayload.cycles[index]
+            Triple(
+                cycle.phaseMode == CyclePhaseMode.AUTOMATIC &&
+                    (raw?.get("phaseMode") as? JsonPrimitive)?.content == CyclePhaseMode.AUTOMATIC.name,
+                cycle.customPhaseStepMinutes == null && raw?.get("customPhaseStepMinutes") == JsonNull,
+                cycle.customPhaseOffsetsMinutes.isEmpty() &&
+                    isExplicitEmptyArray(raw, "customPhaseOffsetsMinutes")
+            )
+        }
+        val hasExplicit = groupExplicit.any { it } ||
+            cycleExplicit.any { it.first || it.second || it.third }
+        if (!hasExplicit) return false
 
         val canonicalObj = json.encodeToJsonElement(unsignedPayload).jsonObject
         val canonicalGroups = canonicalObj["groups"]?.jsonArray ?: return false
+        val canonicalCycles = canonicalObj["cycles"]?.jsonArray ?: return false
         if (canonicalGroups.size != rawGroups.size) return false
+        if (canonicalCycles.size != rawCycles.size) return false
 
         val rebuiltGroups = JsonArray(
             canonicalGroups.indices.map { index ->
                 val groupObj = canonicalGroups[index].jsonObject
-                val rawGroup = rawGroups[index] as? JsonObject
-                if (unsignedPayload.groups[index].memberCodes.isEmpty() &&
-                    rawGroup?.containsKey("memberCodes") == true &&
-                    !groupObj.containsKey("memberCodes")
-                ) {
+                if (groupExplicit[index] && !groupObj.containsKey("memberCodes")) {
                     JsonObject(groupObj + ("memberCodes" to JsonArray(emptyList())))
                 } else {
                     groupObj
                 }
             }
         )
-        val rebuiltRoot = JsonObject(canonicalObj + ("groups" to rebuiltGroups))
+        val rebuiltCycles = JsonArray(
+            canonicalCycles.indices.map { index ->
+                var cycleObj = canonicalCycles[index].jsonObject
+                val explicit = cycleExplicit[index]
+                if (explicit.first && !cycleObj.containsKey("phaseMode")) {
+                    cycleObj = JsonObject(
+                        cycleObj + ("phaseMode" to JsonPrimitive(CyclePhaseMode.AUTOMATIC.name))
+                    )
+                }
+                if (explicit.second && !cycleObj.containsKey("customPhaseStepMinutes")) {
+                    cycleObj = JsonObject(cycleObj + ("customPhaseStepMinutes" to JsonNull))
+                }
+                if (explicit.third && !cycleObj.containsKey("customPhaseOffsetsMinutes")) {
+                    cycleObj = JsonObject(
+                        cycleObj + ("customPhaseOffsetsMinutes" to JsonArray(emptyList()))
+                    )
+                }
+                cycleObj
+            }
+        )
+        val rebuiltRoot = JsonObject(
+            canonicalObj + ("groups" to rebuiltGroups) + ("cycles" to rebuiltCycles)
+        )
         val altCanonical = json.encodeToString(JsonObject.serializer(), rebuiltRoot)
         return sha256Hex(altCanonical.toByteArray(Charsets.UTF_8)).equals(providedHash, ignoreCase = true)
     }

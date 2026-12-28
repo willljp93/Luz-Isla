@@ -1,6 +1,7 @@
 package com.example
 
 import com.example.domain.model.Circuit
+import com.example.domain.model.CyclePhaseMode
 import com.example.domain.model.RotationCycle
 import com.example.domain.model.ScheduleGroup
 import com.example.domain.model.ScheduleSnapshot
@@ -326,6 +327,37 @@ class TransferCodecTest {
         val decodedExplicitEmpty = ConfigCodec.decodeFromJson(explicitEmptySigned, verifySha256 = true)
         assertTrue(decodedExplicitEmpty.sha256Verified)
     }
+
+    @Test
+    fun `legacy signed json without phase fields verifies and infers custom staggered cycle`() {
+        // JSON firmado antes del desfase personalizado: sin phaseMode ni
+        // campos custom, grupos 6x6 escalonados 0/60 y afectación 360.
+        val legacyBody = """{"schemaVersion":1,"configVersion":26122801,"configVersionName":"","generatedAtIso":"2026-12-28T12:00:00Z","sourceName":"Luz Isla","includesPersonalData":false,"circuits":[],"groups":[{"id":"g1","name":"6x6 G1","description":"","serviceDurationMinutes":360,"outageDurationMinutes":360,"referenceEpochMillis":1798462800000,"phaseOffsetMinutes":0,"isActive":true},{"id":"g2","name":"6x6 G2","description":"","serviceDurationMinutes":360,"outageDurationMinutes":360,"referenceEpochMillis":1798462800000,"phaseOffsetMinutes":60,"isActive":true}],"fixedRules":[],"explicitForecasts":[],"manualExceptions":[],"relations":[],"cycles":[{"id":"cyc6x6","name":"6h/6h","description":"","serviceDurationMinutes":360,"outageDurationMinutes":360,"referenceEpochMillis":1798462800000,"orderedGroupIds":["g1","g2"],"isActive":true}],"sha256":""}"""
+        val legacyHash = ConfigCodec.sha256Hex(legacyBody.toByteArray(Charsets.UTF_8))
+        val legacySigned = legacyBody.replace("\"sha256\":\"\"", "\"sha256\":\"$legacyHash\"")
+        val decoded = ConfigCodec.decodeFromJson(legacySigned, verifySha256 = true)
+        assertTrue(decoded.sha256Verified)
+        val cycle = decoded.snapshot.cycles.single()
+        assertEquals(CyclePhaseMode.CUSTOM, cycle.phaseMode)
+        assertEquals(listOf(0, 60), cycle.customPhaseOffsetsMinutes)
+        assertEquals(360, cycle.effectiveOutageMinutes)
+
+        // Misma firma con los defectos explícitos (memberCodes [] y los tres
+        // campos de fase por defecto) también verifica e infiere CUSTOM.
+        val explicitBody = legacyBody
+            .replace("\"phaseOffsetMinutes\":0,\"isActive\":true}", "\"phaseOffsetMinutes\":0,\"isActive\":true,\"memberCodes\":[]}")
+            .replace("\"phaseOffsetMinutes\":60,\"isActive\":true}", "\"phaseOffsetMinutes\":60,\"isActive\":true,\"memberCodes\":[]}")
+            .replace(
+                "\"orderedGroupIds\":[\"g1\",\"g2\"],\"isActive\":true}",
+                "\"orderedGroupIds\":[\"g1\",\"g2\"],\"isActive\":true,\"phaseMode\":\"AUTOMATIC\",\"customPhaseStepMinutes\":null,\"customPhaseOffsetsMinutes\":[]}"
+            )
+        val explicitHash = ConfigCodec.sha256Hex(explicitBody.toByteArray(Charsets.UTF_8))
+        val explicitSigned = explicitBody.replace("\"sha256\":\"\"", "\"sha256\":\"$explicitHash\"")
+        val decodedExplicit = ConfigCodec.decodeFromJson(explicitSigned, verifySha256 = true)
+        assertTrue(decodedExplicit.sha256Verified)
+        val explicitCycle = decodedExplicit.snapshot.cycles.single()
+        assertEquals(CyclePhaseMode.CUSTOM, explicitCycle.phaseMode)
+        assertEquals(listOf(0, 60), explicitCycle.customPhaseOffsetsMinutes)
+        assertEquals(360, explicitCycle.effectiveOutageMinutes)
+    }
 }
-
-
