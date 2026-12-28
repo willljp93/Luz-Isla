@@ -316,6 +316,9 @@ data class RotationCycleEntity(
     val referenceEpochMillis: Long,
     val orderedGroupIdsCsv: String = "",
     val isActive: Boolean = true,
+    val phaseMode: String = com.example.domain.model.CyclePhaseMode.AUTOMATIC.name,
+    val customPhaseStepMinutes: Int? = null,
+    val customPhaseOffsetsCsv: String = "",
     val dataOrigin: String = RecordOrigin.LOCAL.name
 ) {
     fun toDomain(): com.example.domain.model.RotationCycle =
@@ -329,8 +332,14 @@ data class RotationCycleEntity(
             orderedGroupIds = orderedGroupIdsCsv.split(",")
                 .map { it.trim() }
                 .filter { it.isNotEmpty() },
-            isActive = isActive
-        )
+            isActive = isActive,
+            phaseMode = runCatching {
+                com.example.domain.model.CyclePhaseMode.valueOf(phaseMode)
+            }.getOrDefault(com.example.domain.model.CyclePhaseMode.AUTOMATIC),
+            customPhaseStepMinutes = customPhaseStepMinutes,
+            customPhaseOffsetsMinutes = customPhaseOffsetsCsv.split(",")
+                .mapNotNull { it.trim().toIntOrNull() }
+        ).normalized()
 
     companion object {
         fun fromDomain(
@@ -344,8 +353,11 @@ data class RotationCycleEntity(
                 serviceDurationMinutes = model.serviceDurationMinutes,
                 outageDurationMinutes = model.outageDurationMinutes,
                 referenceEpochMillis = model.referenceEpochMillis,
-                orderedGroupIdsCsv = model.orderedGroupIds.map { it.trim() }.filter { it.isNotEmpty() }.joinToString(","),
+                orderedGroupIdsCsv = model.normalized().orderedGroupIds.joinToString(","),
                 isActive = model.isActive,
+                phaseMode = model.phaseMode.name,
+                customPhaseStepMinutes = model.normalized().customPhaseStepMinutes,
+                customPhaseOffsetsCsv = model.normalized().customPhaseOffsetsMinutes.joinToString(","),
                 dataOrigin = origin.name
             )
     }

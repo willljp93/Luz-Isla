@@ -873,15 +873,20 @@ fun CircuitsScreen(
                                     ) { cycle ->
                                         val orderedNames = cycle.orderedGroupIds.mapIndexed { idx, gid ->
                                             val gName = state.groups.firstOrNull { it.id == gid }?.name ?: gid
-                                            val offsetH = (idx * cycle.serviceDurationMinutes) / 60f
-                                            val offsetStr = if (offsetH % 1f == 0f) "+${offsetH.toInt()}h" else "+${idx * cycle.serviceDurationMinutes}m"
+                                            val offsetMin = cycle.phaseOffsetForGroup(idx)
+                                            val offsetH = offsetMin / 60f
+                                            val offsetStr = if (offsetH % 1f == 0f) "+${offsetH.toInt()}h" else "+${offsetMin}m"
                                             "${idx + 1}. $gName ($offsetStr)"
                                         }
                                         val svcStr = formatMinutesLabel(cycle.serviceDurationMinutes)
                                         val outStr = formatMinutesLabel(cycle.outageDurationMinutes)
                                         val totalStr = formatMinutesLabel(cycle.totalCycleMinutes)
-                                        val capText = "Capacidad teórica: ${cycle.maxGroupsSupported} grupo(s) por ciclo ($totalStr total)" +
-                                            if (cycle.remainderMinutes > 0) " • Sobra ${cycle.remainderMinutes}m" else ""
+                                        val capText = if (cycle.isCustomPhase) {
+                                            "Desfase personalizado (paso ${cycle.phaseStepMinutes} min), sin ajustar la afectación"
+                                        } else {
+                                            "Capacidad teórica: ${cycle.maxGroupsSupported} grupo(s) por ciclo ($totalStr total)" +
+                                                if (cycle.remainderMinutes > 0) " • Sobra ${cycle.remainderMinutes}m" else ""
+                                        }
                                         val refDateFormatted = CircuitsViewModel.formatEpochDateStr(cycle.referenceEpochMillis, state.zoneId)
                                         val refTimeFormatted = ScheduleEngine.formatTime(cycle.referenceEpochMillis, state.use24h, state.zoneId)
                                         val statusBadgeText = when {
@@ -1219,7 +1224,7 @@ fun CircuitsScreen(
             zoneId = state.zoneId,
             use24h = state.use24h,
             onDismiss = { editingCycle = null },
-            onSave = { id, name, description, sH, sM, oH, oM, refDateStr, refTimeStr, orderedIds, isActive ->
+            onSave = { id, name, description, sH, sM, oH, oM, refDateStr, refTimeStr, orderedIds, isActive, phaseMode, customStep, customOffsets ->
                 if (target is CycleEditorTarget.Duplicate) {
                     val selectedCloned = clonedDraftGroups.filter { it.id in orderedIds }
                     viewModel.saveDuplicatedCycle(
@@ -1233,7 +1238,10 @@ fun CircuitsScreen(
                         refTimeStr = refTimeStr,
                         orderedGroupIds = orderedIds,
                         isActive = isActive,
-                        clonedGroups = selectedCloned
+                        clonedGroups = selectedCloned,
+                        phaseMode = phaseMode,
+                        customPhaseStepMinutes = customStep,
+                        customPhaseOffsetsMinutes = customOffsets
                     )
                 } else {
                     viewModel.saveCycle(
@@ -1247,7 +1255,10 @@ fun CircuitsScreen(
                         refDateStr = refDateStr,
                         refTimeStr = refTimeStr,
                         orderedGroupIds = orderedIds,
-                        isActive = isActive
+                        isActive = isActive,
+                        phaseMode = phaseMode,
+                        customPhaseStepMinutes = customStep,
+                        customPhaseOffsetsMinutes = customOffsets
                     )
                 }
             }

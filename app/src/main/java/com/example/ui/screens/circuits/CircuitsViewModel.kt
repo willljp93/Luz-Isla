@@ -12,6 +12,7 @@ import com.example.domain.model.CircuitRelation
 import com.example.domain.model.FixedScheduleRule
 import com.example.domain.model.ManualException
 import com.example.domain.model.RelationType
+import com.example.domain.model.CyclePhaseMode
 import com.example.domain.model.RotationCycle
 import com.example.domain.model.ScheduleGroup
 import com.example.domain.model.ScheduleType
@@ -469,7 +470,10 @@ class CircuitsViewModel(
         refDateStr: String,
         refTimeStr: String,
         orderedGroupIds: List<String>,
-        isActive: Boolean
+        isActive: Boolean,
+        phaseMode: CyclePhaseMode = CyclePhaseMode.AUTOMATIC,
+        customPhaseStepMinutes: Int? = null,
+        customPhaseOffsetsMinutes: List<Int> = emptyList()
     ) {
         val cleanName = name.trim()
         if (cleanName.isEmpty()) {
@@ -492,13 +496,16 @@ class CircuitsViewModel(
             outageDurationMinutes = outTotal,
             referenceEpochMillis = refMillis,
             orderedGroupIds = orderedGroupIds,
-            isActive = isActive
-        )
+            isActive = isActive,
+            phaseMode = phaseMode,
+            customPhaseStepMinutes = customPhaseStepMinutes,
+            customPhaseOffsetsMinutes = customPhaseOffsetsMinutes
+        ).normalized()
 
         viewModelScope.launch {
             repository.upsertCycle(cycle)
             refreshSystemHooks()
-            val extraNote = if (orderedGroupIds.size > cycle.maxGroupsSupported) {
+            val extraNote = if (!cycle.isCustomPhase && orderedGroupIds.size > cycle.maxGroupsSupported) {
                 " (afectación ajustada a ${cycle.effectiveOutageMinutes / 60}h para rotar ${orderedGroupIds.size} grupos)"
             } else {
                 ""
@@ -518,7 +525,10 @@ class CircuitsViewModel(
         refTimeStr: String,
         orderedGroupIds: List<String>,
         isActive: Boolean,
-        clonedGroups: List<ScheduleGroup>
+        clonedGroups: List<ScheduleGroup>,
+        phaseMode: CyclePhaseMode = CyclePhaseMode.AUTOMATIC,
+        customPhaseStepMinutes: Int? = null,
+        customPhaseOffsetsMinutes: List<Int> = emptyList()
     ) {
         val cleanName = name.trim()
         if (cleanName.isEmpty()) {
@@ -541,13 +551,16 @@ class CircuitsViewModel(
             outageDurationMinutes = outTotal,
             referenceEpochMillis = refMillis,
             orderedGroupIds = orderedGroupIds,
-            isActive = isActive
-        )
+            isActive = isActive,
+            phaseMode = phaseMode,
+            customPhaseStepMinutes = customPhaseStepMinutes,
+            customPhaseOffsetsMinutes = customPhaseOffsetsMinutes
+        ).normalized()
 
         viewModelScope.launch {
             repository.saveCycleWithClonedGroups(cycle, clonedGroups)
             refreshSystemHooks()
-            val extraNote = if (orderedGroupIds.size > cycle.maxGroupsSupported) {
+            val extraNote = if (!cycle.isCustomPhase && orderedGroupIds.size > cycle.maxGroupsSupported) {
                 " (afectación ajustada a ${cycle.effectiveOutageMinutes / 60}h para rotar ${orderedGroupIds.size} grupos)"
             } else {
                 ""

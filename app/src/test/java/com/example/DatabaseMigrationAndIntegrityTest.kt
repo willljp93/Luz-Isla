@@ -675,7 +675,7 @@ class DatabaseMigrationAndIntegrityTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val dbFile = context.getDatabasePath(dbName)
         val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, dbFile.absolutePath)
-            .addMigrations(AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7)
+            .addMigrations(AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8)
             .allowMainThreadQueries()
             .build()
         try {
@@ -764,6 +764,37 @@ class DatabaseMigrationAndIntegrityTest {
         migratedDb.query("SELECT memberCodesCsv FROM schedule_groups WHERE id = 'grp_v6_empty'").use { cursor ->
             assertTrue(cursor.moveToFirst())
             assertEquals("", cursor.getString(0))
+        }
+        migratedDb.close()
+    }
+
+    @Test
+    fun `migration from v7 to v8 adds custom cycle phase columns defaulting automatic`() {
+        val dbName = "migration-v7-v8.db"
+        migrationHelper.createDatabase(dbName, 7).apply {
+            execSQL(
+                """
+                INSERT INTO rotation_cycles (id, name, description, serviceDurationMinutes, outageDurationMinutes, referenceEpochMillis, orderedGroupIdsCsv, isActive, dataOrigin)
+                VALUES ('cyc_v7', '6h/6h', '28.12.26', 360, 360, 1700000000000, 'g1,g2', 1, 'LOCAL')
+                """.trimIndent()
+            )
+            close()
+        }
+
+        val migratedDb = migrationHelper.runMigrationsAndValidate(
+            dbName,
+            8,
+            true,
+            AppDatabase.MIGRATION_7_8
+        )
+
+        migratedDb.query(
+            "SELECT phaseMode, customPhaseStepMinutes, customPhaseOffsetsCsv FROM rotation_cycles WHERE id = 'cyc_v7'"
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("AUTOMATIC", cursor.getString(0))
+            assertTrue(cursor.isNull(1))
+            assertEquals("", cursor.getString(2))
         }
         migratedDb.close()
     }

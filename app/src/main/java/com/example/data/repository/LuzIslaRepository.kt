@@ -315,14 +315,25 @@ class LuzIslaRepository(
                 val currentlyContains = resolvedGroup.id in cyc.orderedGroupIds
                 if (cyc.id == cleanTargetCycleId) {
                     val nextIds = if (currentlyContains) cyc.orderedGroupIds else cyc.orderedGroupIds + resolvedGroup.id
-                    val updatedCycle = cyc.copy(orderedGroupIds = nextIds)
+                    val updatedCycle = if (cyc.isCustomPhase && !currentlyContains) {
+                        // Grupo nuevo en ciclo personalizado: entra tras el
+                        // último desfase + paso, sin mover a los demás.
+                        val nextOffset = (cyc.customPhaseOffsetsMinutes.maxOrNull() ?: -cyc.phaseStepMinutes) +
+                            cyc.phaseStepMinutes
+                        cyc.copy(
+                            orderedGroupIds = nextIds,
+                            customPhaseOffsetsMinutes = cyc.customPhaseOffsetsMinutes + nextOffset
+                        ).normalized()
+                    } else {
+                        cyc.copy(orderedGroupIds = nextIds).normalized()
+                    }
                     val effectiveOutage = updatedCycle.effectiveOutageMinutes
                     val idx = nextIds.indexOf(resolvedGroup.id).coerceAtLeast(0)
                     resolvedGroup = resolvedGroup.copy(
                         serviceDurationMinutes = updatedCycle.serviceDurationMinutes,
                         outageDurationMinutes = effectiveOutage,
                         referenceEpochMillis = updatedCycle.referenceEpochMillis,
-                        phaseOffsetMinutes = idx * updatedCycle.serviceDurationMinutes,
+                        phaseOffsetMinutes = updatedCycle.phaseOffsetForGroup(idx),
                         isActive = updatedCycle.isActive
                     )
                     if (!currentlyContains) {
@@ -331,7 +342,7 @@ class LuzIslaRepository(
                         nextIds.forEachIndexed { siblingIdx, siblingId ->
                             if (siblingId != resolvedGroup.id) {
                                 existingGroups[siblingId]?.let { sibling ->
-                                    val nextPhase = siblingIdx * updatedCycle.serviceDurationMinutes
+                                    val nextPhase = updatedCycle.phaseOffsetForGroup(siblingIdx)
                                     if (
                                         sibling.outageDurationMinutes != effectiveOutage ||
                                         sibling.serviceDurationMinutes != updatedCycle.serviceDurationMinutes ||
@@ -353,9 +364,13 @@ class LuzIslaRepository(
                         }
                     }
                 } else if (currentlyContains) {
-                    val remainingIds = cyc.orderedGroupIds.filterNot { it == resolvedGroup.id }
+                    val remainingPairs = cyc.orderedGroupIds.withIndex()
+                        .filter { it.value != resolvedGroup.id }
                     cyclesToSave += RotationCycleEntity.fromDomain(
-                        cyc.copy(orderedGroupIds = remainingIds),
+                        cyc.copy(
+                            orderedGroupIds = remainingPairs.map { it.value },
+                            customPhaseOffsetsMinutes = remainingPairs.map { cyc.phaseOffsetForGroup(it.index) }
+                        ).normalized(),
                         RecordOrigin.LOCAL
                     )
                 }
@@ -541,8 +556,16 @@ class LuzIslaRepository(
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
             if (targetGroupId in rawIds) {
-                val remainingIds = rawIds.filterNot { it == targetGroupId }
-                cycle.copy(orderedGroupIdsCsv = remainingIds.joinToString(","))
+                val domain = cycle.toDomain()
+                val remainingPairs = domain.orderedGroupIds.withIndex()
+                    .filter { it.value != targetGroupId }
+                RotationCycleEntity.fromDomain(
+                    domain.copy(
+                        orderedGroupIds = remainingPairs.map { it.value },
+                        customPhaseOffsetsMinutes = remainingPairs.map { domain.phaseOffsetForGroup(it.index) }
+                    ).normalized(),
+                    RecordOrigin.fromStored(cycle.dataOrigin)
+                )
             } else {
                 null
             }
@@ -587,8 +610,8 @@ class LuzIslaRepository(
     }
 
     suspend fun upsertCycle(cycle: RotationCycle) {
-        val cleanedIds = cycle.orderedGroupIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        val normalizedCycle = cycle.copy(orderedGroupIds = cleanedIds)
+        val normalizedCycle = cycle.normalized()
+        val cleanedIds = normalizedCycle.orderedGroupIds
         val effectiveOutage = normalizedCycle.effectiveOutageMinutes
 
         database.withTransaction {
@@ -597,7 +620,7 @@ class LuzIslaRepository(
                 val existingGroups = groupDao.getAllOnce().associateBy { it.id }
                 val syncedGroups = cleanedIds.mapIndexedNotNull { index, gid ->
                     existingGroups[gid]?.let { existing ->
-                        val nextPhase = index * normalizedCycle.serviceDurationMinutes
+                        val nextPhase = normalizedCycle.phaseOffsetForGroup(index)
                         if (
                             existing.serviceDurationMinutes == normalizedCycle.serviceDurationMinutes &&
                             existing.outageDurationMinutes == effectiveOutage &&
@@ -630,8 +653,8 @@ class LuzIslaRepository(
         cycle: RotationCycle,
         clonedGroups: List<ScheduleGroup>
     ) {
-        val cleanedIds = cycle.orderedGroupIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        val normalizedCycle = cycle.copy(orderedGroupIds = cleanedIds)
+        val normalizedCycle = cycle.normalized()
+        val cleanedIds = normalizedCycle.orderedGroupIds
         val effectiveOutage = normalizedCycle.effectiveOutageMinutes
         val clonedById = clonedGroups.associateBy { it.id }
 
@@ -639,7 +662,7 @@ class LuzIslaRepository(
             if (clonedById.isNotEmpty()) {
                 val clonedEntities = cleanedIds.mapIndexedNotNull { index, gid ->
                     clonedById[gid]?.let { grp ->
-                        val nextPhase = index * normalizedCycle.serviceDurationMinutes
+                        val nextPhase = normalizedCycle.phaseOffsetForGroup(index)
                         ScheduleGroupEntity.fromDomain(
                             grp.copy(
                                 serviceDurationMinutes = normalizedCycle.serviceDurationMinutes,
@@ -663,7 +686,7 @@ class LuzIslaRepository(
                 val existingGroups = groupDao.getAllOnce().associateBy { it.id }
                 val syncedGroups = cleanedIds.mapIndexedNotNull { index, gid ->
                     existingGroups[gid]?.let { existing ->
-                        val nextPhase = index * normalizedCycle.serviceDurationMinutes
+                        val nextPhase = normalizedCycle.phaseOffsetForGroup(index)
                         if (
                             existing.serviceDurationMinutes == normalizedCycle.serviceDurationMinutes &&
                             existing.outageDurationMinutes == effectiveOutage &&
@@ -1312,7 +1335,16 @@ class LuzIslaRepository(
             val keptTokens = rawTokens.filter { it in validGroupIds }
             val updatedCsv = keptTokens.joinToString(",")
             if (keptTokens.size != rawTokens.size || updatedCsv != cycle.orderedGroupIdsCsv) {
-                cycle.copy(orderedGroupIdsCsv = updatedCsv)
+                val domain = cycle.toDomain()
+                val keptPairs = domain.orderedGroupIds.withIndex()
+                    .filter { it.value in validGroupIds }
+                RotationCycleEntity.fromDomain(
+                    domain.copy(
+                        orderedGroupIds = keptPairs.map { it.value },
+                        customPhaseOffsetsMinutes = keptPairs.map { domain.phaseOffsetForGroup(it.index) }
+                    ).normalized(),
+                    RecordOrigin.fromStored(cycle.dataOrigin)
+                )
             } else {
                 null
             }

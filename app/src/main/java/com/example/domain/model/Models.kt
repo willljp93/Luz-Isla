@@ -34,6 +34,11 @@ enum class RelationType {
     PERSONALIZADA
 }
 
+enum class CyclePhaseMode {
+    AUTOMATIC,
+    CUSTOM
+}
+
 enum class IntervalKind {
     SERVICE,
     OUTAGE
@@ -209,22 +214,97 @@ data class RotationCycle(
     val outageDurationMinutes: Int = 720,
     val referenceEpochMillis: Long,
     val orderedGroupIds: List<String> = emptyList(),
-    val isActive: Boolean = true
+    val isActive: Boolean = true,
+    // Desfase entre grupos: AUTOMATIC conserva el comportamiento histórico
+    // (cada grupo entra al terminar el servicio del anterior). CUSTOM usa
+    // customPhaseStepMinutes como paso base y customPhaseOffsetsMinutes,
+    // alineado con orderedGroupIds, como desfase exacto de cada grupo. Así un
+    // 6x6 escalonado cada 1 h puede tener un salto mayor donde lo publique la
+    // Empresa Eléctrica sin que se reescriba a índice * servicio.
+    val phaseMode: CyclePhaseMode = CyclePhaseMode.AUTOMATIC,
+    val customPhaseStepMinutes: Int? = null,
+    val customPhaseOffsetsMinutes: List<Int> = emptyList()
 ) {
+    val isCustomPhase: Boolean
+        get() = phaseMode == CyclePhaseMode.CUSTOM
+
+    val phaseStepMinutes: Int
+        get() = if (isCustomPhase) {
+            (customPhaseStepMinutes ?: serviceDurationMinutes).coerceAtLeast(0)
+        } else {
+            serviceDurationMinutes.coerceAtLeast(0)
+        }
+
     val totalCycleMinutes: Int
         get() = (serviceDurationMinutes + outageDurationMinutes).coerceAtLeast(1)
 
     val maxGroupsSupported: Int
-        get() = (totalCycleMinutes / serviceDurationMinutes.coerceAtLeast(1)).coerceAtLeast(1)
+        get() = if (isCustomPhase) {
+            // Con desfase personalizado los grupos pueden solaparse en servicio;
+            // la capacidad depende del paso elegido, no de la duración.
+            if (phaseStepMinutes <= 0) {
+                orderedGroupIds.size.coerceAtLeast(1)
+            } else {
+                (totalCycleMinutes / phaseStepMinutes).coerceAtLeast(1)
+            }
+        } else {
+            (totalCycleMinutes / serviceDurationMinutes.coerceAtLeast(1)).coerceAtLeast(1)
+        }
 
     val remainderMinutes: Int
-        get() = totalCycleMinutes % serviceDurationMinutes.coerceAtLeast(1)
+        get() = if (isCustomPhase) {
+            if (phaseStepMinutes <= 0) 0 else totalCycleMinutes % phaseStepMinutes
+        } else {
+            totalCycleMinutes % serviceDurationMinutes.coerceAtLeast(1)
+        }
 
     val effectiveOutageMinutes: Int
-        get() = maxOf(
-            outageDurationMinutes,
-            ((orderedGroupIds.size - 1).coerceAtLeast(0)) * serviceDurationMinutes
-        )
+        get() = if (isCustomPhase) {
+            // Nunca estirar la afectación en modo personalizado: 6x6 sigue 6 h
+            // aunque haya 7 grupos escalonados.
+            outageDurationMinutes
+        } else {
+            maxOf(
+                outageDurationMinutes,
+                ((orderedGroupIds.size - 1).coerceAtLeast(0)) * serviceDurationMinutes
+            )
+        }
+
+    fun phaseOffsetForGroup(index: Int): Int {
+        val safeIndex = index.coerceAtLeast(0)
+        return if (isCustomPhase) {
+            customPhaseOffsetsMinutes.getOrNull(safeIndex)?.coerceAtLeast(0)
+                ?: (safeIndex * phaseStepMinutes)
+        } else {
+            safeIndex * serviceDurationMinutes
+        }
+    }
+
+    /** Limpia ids y deja los desfases personalizados alineados con los grupos. */
+    fun normalized(): RotationCycle {
+        val cleanedIds = orderedGroupIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        return if (isCustomPhase) {
+            val step = phaseStepMinutes
+            copy(
+                orderedGroupIds = cleanedIds,
+                customPhaseStepMinutes = step,
+                customPhaseOffsetsMinutes = cleanedIds.indices.map { index ->
+                    // Los desfases vienen alineados con la lista original; si un
+                    // id duplicado/vacío se quitó, se conserva por posición del
+                    // id limpio en la lista original cuando sea posible.
+                    val originalIndex = orderedGroupIds.indexOfFirst { it.trim() == cleanedIds[index] }
+                    customPhaseOffsetsMinutes.getOrNull(originalIndex)?.coerceAtLeast(0)
+                        ?: (index * step)
+                }
+            )
+        } else {
+            copy(
+                orderedGroupIds = cleanedIds,
+                customPhaseStepMinutes = null,
+                customPhaseOffsetsMinutes = emptyList()
+            )
+        }
+    }
 }
 
 data class ScheduleSnapshot(

@@ -7,6 +7,9 @@ El proyecto sigue el esquema de versionado **`YYYY.MM.DD.N`** definido en `versi
 
 ## [Unreleased]
 
+### Agregado
+- **Desfase personalizado en ciclos rotativos**: el editor de ciclos permite elegir entre desfase Automático (cada grupo entra al terminar el anterior, como hasta ahora) y Personalizado, con minutos entre grupos y ajuste exacto del desfase de cada grupo. Así el esquema 6×6 con 7 grupos escalonados cada 1 hora publicado el 28/12/2026 se guarda sin que la app ajuste la afectación a 36 horas ni reescriba los desfases; el modo, el paso y los desfases se conservan en la base de datos y al exportar/importar JSON.
+
 ### Corregido
 - **Excepciones manuales y horarios por fecha visibles en el Calendario**: las barras de 24 horas y la lista de intervalos ahora distinguen visualmente las excepciones manuales y horarios por fecha (incluso cuando coinciden con el mismo estado del ciclo rotativo activo) mostrando su origen y motivo, y al tocar un intervalo en la vista detallada del Calendario y en la ficha de circuito se muestra la tarjeta completa del segmento seleccionado.
 

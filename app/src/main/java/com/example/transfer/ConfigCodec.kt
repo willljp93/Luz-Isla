@@ -2,6 +2,7 @@ package com.example.transfer
 
 import com.example.domain.model.Circuit
 import com.example.domain.model.CircuitRelation
+import com.example.domain.model.CyclePhaseMode
 import com.example.domain.model.ExplicitForecast
 import com.example.domain.model.FixedScheduleRule
 import com.example.domain.model.ManualException
@@ -238,21 +239,53 @@ object ConfigCodec {
             .distinctBy { it.code.trim().uppercase() }
             .map { it.copy(code = it.code.trim().uppercase()) }
 
+        val decodedGroups = parsed.groups.distinctBy { it.id }
+        val decodedCycles = parsed.cycles.distinctBy { it.id }
+            .map { inferCustomPhaseIfStaggered(it, decodedGroups) }
         val snapshot = ScheduleSnapshot(
             circuits = deduplicatedCircuits,
-            groups = parsed.groups.distinctBy { it.id },
+            groups = decodedGroups,
             fixedRules = parsed.fixedRules.distinctBy { it.id },
             explicitForecasts = parsed.explicitForecasts.distinctBy { it.id },
             manualExceptions = parsed.manualExceptions.distinctBy { it.id },
             relations = parsed.relations.distinctBy { it.id },
-            cycles = parsed.cycles.distinctBy { it.id }
+            cycles = decodedCycles
         )
         return DecodedConfigResult(
-            payload = parsed.copy(circuits = deduplicatedCircuits),
+            payload = parsed.copy(circuits = deduplicatedCircuits, cycles = decodedCycles),
             snapshot = snapshot,
             sha256Verified = shaStatus == Sha256Status.VERIFIED,
             sha256Status = shaStatus
         )
+    }
+
+    /**
+     * JSON anteriores al desfase personalizado no traen phaseMode, pero sí
+     * pueden traer grupos escalonados (ej. 6x6 cada 1 h). Si los desfases de
+     * los grupos no coinciden con el automático (índice * servicio), se
+     * infiere CUSTOM conservando los desfases exactos, para que editar y
+     * guardar el ciclo no los reescriba ni ajuste la afectación.
+     */
+    private fun inferCustomPhaseIfStaggered(
+        cycle: RotationCycle,
+        groups: List<ScheduleGroup>
+    ): RotationCycle {
+        val normalized = cycle.normalized()
+        if (normalized.isCustomPhase || normalized.orderedGroupIds.size < 2) return normalized
+        val groupsById = groups.associateBy { it.id }
+        val offsets = normalized.orderedGroupIds.map { gid ->
+            groupsById[gid]?.phaseOffsetMinutes ?: return normalized
+        }
+        val automaticOffsets = offsets.indices.map { it * normalized.serviceDurationMinutes }
+        if (offsets == automaticOffsets) return normalized
+        val step = offsets.zipWithNext { a, b -> b - a }
+            .filter { it > 0 }
+            .minOrNull() ?: normalized.serviceDurationMinutes
+        return normalized.copy(
+            phaseMode = CyclePhaseMode.CUSTOM,
+            customPhaseStepMinutes = step,
+            customPhaseOffsetsMinutes = offsets
+        ).normalized()
     }
 
     fun readBytesWithLimit(

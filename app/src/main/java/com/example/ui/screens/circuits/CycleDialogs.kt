@@ -53,6 +53,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.Circuit
+import com.example.domain.model.CyclePhaseMode
 import com.example.domain.model.RotationCycle
 import com.example.domain.model.ScheduleGroup
 import com.example.ui.components.CompactDialogTextField
@@ -91,7 +92,10 @@ fun CycleEditorDialog(
         refDateStr: String,
         refTimeStr: String,
         orderedGroupIds: List<String>,
-        isActive: Boolean
+        isActive: Boolean,
+        phaseMode: CyclePhaseMode,
+        customPhaseStepMinutes: Int?,
+        customPhaseOffsetsMinutes: List<Int>
     ) -> Unit
 ) {
     val seedCycle = existing ?: duplicateTemplate
@@ -125,6 +129,22 @@ fun CycleEditorDialog(
         )
     }
     var orderedGroupIds by remember { mutableStateOf(seedCycle?.orderedGroupIds ?: emptyList()) }
+    var phaseMode by remember { mutableStateOf(seedCycle?.phaseMode ?: CyclePhaseMode.AUTOMATIC) }
+    var customStepText by remember {
+        mutableStateOf((seedCycle?.customPhaseStepMinutes ?: 60).toString())
+    }
+    // Desfase exacto por grupo (minutos desde el inicio del ciclo). Se siembra
+    // del ciclo guardado o del phaseOffset que ya trae cada grupo, para no
+    // pisar un 6x6 escalonado al abrir el editor.
+    var customOffsets by remember {
+        mutableStateOf(
+            (seedCycle?.orderedGroupIds ?: emptyList()).mapIndexed { idx, gid ->
+                gid to (seedCycle?.customPhaseOffsetsMinutes?.getOrNull(idx)
+                    ?: groups.firstOrNull { it.id == gid }?.phaseOffsetMinutes
+                    ?: (idx * (seedCycle?.customPhaseStepMinutes ?: 60))).toString()
+            }.toMap()
+        )
+    }
     var isActive by remember {
         mutableStateOf(
             when {
@@ -138,7 +158,14 @@ fun CycleEditorDialog(
     val svcTotal = ((svcH.toIntOrNull() ?: 0) * 60 + (svcM.toIntOrNull() ?: 0)).coerceAtLeast(15)
     val outTotal = ((outH.toIntOrNull() ?: 0) * 60 + (outM.toIntOrNull() ?: 0)).coerceAtLeast(15)
     val totalCycle = svcTotal + outTotal
-    val maxGroups = (totalCycle / svcTotal).coerceAtLeast(1)
+    val customStep = (customStepText.toIntOrNull() ?: 60).coerceAtLeast(0)
+    val isCustomPhase = phaseMode == CyclePhaseMode.CUSTOM
+    val maxGroups = if (isCustomPhase) {
+        if (customStep <= 0) orderedGroupIds.size.coerceAtLeast(1)
+        else (totalCycle / customStep).coerceAtLeast(1)
+    } else {
+        (totalCycle / svcTotal).coerceAtLeast(1)
+    }
     val availableGroups = groups.filter { it.id !in orderedGroupIds }
 
     val duplicateCircuitsInCycle = remember(orderedGroupIds, groups, allCircuits) {
@@ -176,7 +203,16 @@ fun CycleEditorDialog(
                 refDate.toString(),
                 CircuitsViewModel.formatMinute24h(refMinute),
                 orderedGroupIds,
-                isActive
+                isActive,
+                phaseMode,
+                if (isCustomPhase) customStep else null,
+                if (isCustomPhase) {
+                    orderedGroupIds.mapIndexed { idx, gid ->
+                        (customOffsets[gid]?.toIntOrNull() ?: (idx * customStep)).coerceAtLeast(0)
+                    }
+                } else {
+                    emptyList()
+                }
             )
             onDismiss()
         }
@@ -226,6 +262,64 @@ fun CycleEditorDialog(
             )
         }
 
+        Text(
+            text = "Desfase entre grupos",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = !isCustomPhase,
+                onClick = { phaseMode = CyclePhaseMode.AUTOMATIC },
+                label = { Text("Automático") }
+            )
+            FilterChip(
+                selected = isCustomPhase,
+                onClick = {
+                    if (!isCustomPhase) {
+                        // Al pasar a personalizado se siembra desde el desfase
+                        // actual de cada grupo, no desde índice * servicio.
+                        customOffsets = orderedGroupIds.mapIndexed { idx, gid ->
+                            gid to (customOffsets[gid]
+                                ?: groups.firstOrNull { it.id == gid }?.phaseOffsetMinutes?.toString()
+                                ?: (idx * customStep).toString())
+                        }.toMap()
+                    }
+                    phaseMode = CyclePhaseMode.CUSTOM
+                },
+                label = { Text("Personalizado") }
+            )
+        }
+        if (isCustomPhase) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CompactDialogTextField(
+                    value = customStepText,
+                    onValueChange = { customStepText = it.filter { ch -> ch.isDigit() } },
+                    label = "Minutos entre grupos",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(
+                    onClick = {
+                        customOffsets = orderedGroupIds.mapIndexed { idx, gid ->
+                            gid to (idx * customStep).toString()
+                        }.toMap()
+                    }
+                ) {
+                    Text("Aplicar paso a todos")
+                }
+            }
+            Text(
+                text = "El paso es la base; puedes ajustar el desfase exacto de cada grupo abajo (ej. un salto mayor donde lo publique la Empresa Eléctrica).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
         // Live mathematical calculation banner
         Surface(
             shape = ExpressiveDialogTokens.SectionCardShape,
@@ -235,16 +329,23 @@ fun CycleEditorDialog(
         ) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "Capacidad calculada: admite hasta $maxGroups grupo(s) por rotación",
+                    text = if (isCustomPhase) {
+                        "Desfase personalizado: ${orderedGroupIds.size} grupo(s) escalonado(s), sin ajustar la afectación"
+                    } else {
+                        "Capacidad calculada: admite hasta $maxGroups grupo(s) por rotación"
+                    },
                     style = MaterialTheme.typography.labelMedium.asTabularNumeric(),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
                 Text(
-                    text = if (orderedGroupIds.size > maxGroups) {
-                        "Seleccionaste ${orderedGroupIds.size} grupos: la afectación se ajustará automáticamente a ${((orderedGroupIds.size - 1) * svcTotal) / 60}h para respetar el orden sin solapamientos."
-                    } else {
-                        "Cada grupo entra inmediatamente cuando finaliza el anterior (+${svcTotal / 60}h ${svcTotal % 60}m entre turnos)."
+                    text = when {
+                        isCustomPhase ->
+                            "Cada grupo entra según su desfase (paso base de $customStep min). La afectación se mantiene en ${outTotal / 60}h ${outTotal % 60}m aunque los servicios se solapen."
+                        orderedGroupIds.size > maxGroups ->
+                            "Seleccionaste ${orderedGroupIds.size} grupos: la afectación se ajustará automáticamente a ${((orderedGroupIds.size - 1) * svcTotal) / 60}h para respetar el orden sin solapamientos."
+                        else ->
+                            "Cada grupo entra inmediatamente cuando finaliza el anterior (+${svcTotal / 60}h ${svcTotal % 60}m entre turnos)."
                     },
                     style = MaterialTheme.typography.bodySmall.asTabularNumeric(),
                     color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -283,7 +384,11 @@ fun CycleEditorDialog(
         } else {
             orderedGroupIds.forEachIndexed { idx, gid ->
                 val grp = groups.firstOrNull { it.id == gid }
-                val offsetMin = idx * svcTotal
+                val offsetMin = if (isCustomPhase) {
+                    customOffsets[gid]?.toIntOrNull() ?: (idx * customStep)
+                } else {
+                    idx * svcTotal
+                }
                 Surface(
                     shape = ExpressiveDialogTokens.SectionCardShape,
                     color = MaterialTheme.colorScheme.surfaceContainer,
@@ -306,6 +411,17 @@ fun CycleEditorDialog(
                                 text = "Desfase: +${offsetMin / 60}h ${offsetMin % 60}m",
                                 style = MaterialTheme.typography.labelSmall.asTabularNumeric(),
                                 color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        if (isCustomPhase) {
+                            CompactDialogTextField(
+                                value = customOffsets[gid] ?: offsetMin.toString(),
+                                onValueChange = { raw ->
+                                    customOffsets = customOffsets + (gid to raw.filter { it.isDigit() })
+                                },
+                                label = "Desfase (min)",
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.width(110.dp)
                             )
                         }
                         val upInteraction = remember { MutableInteractionSource() }
@@ -399,7 +515,14 @@ fun CycleEditorDialog(
                 availableGroups.forEach { grp ->
                     FilterChip(
                         selected = false,
-                        onClick = { orderedGroupIds = orderedGroupIds + grp.id },
+                        onClick = {
+                            if (grp.id !in customOffsets) {
+                                val nextOffset = (orderedGroupIds.mapNotNull { customOffsets[it]?.toIntOrNull() }
+                                    .maxOrNull() ?: -customStep) + customStep
+                                customOffsets = customOffsets + (grp.id to nextOffset.coerceAtLeast(0).toString())
+                            }
+                            orderedGroupIds = orderedGroupIds + grp.id
+                        },
                         leadingIcon = {
                             Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         },
