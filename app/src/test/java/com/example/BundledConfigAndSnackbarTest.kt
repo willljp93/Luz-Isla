@@ -77,7 +77,7 @@ class BundledConfigAndSnackbarTest {
     }
 
     @Test
-    fun `bundled asset matches ConfCircuitos json byte for byte and decodes valid v26121901`() {
+    fun `bundled asset matches ConfCircuitos json byte for byte and decodes valid v26122801`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val assetBytes = context.assets.open(BundledConfigProvider.ASSET_FILE_NAME).use { it.readBytes() }
         val repoFile = File("../ConfCircuitos/luz_isla_config.json").takeIf { it.exists() }
@@ -92,14 +92,22 @@ class BundledConfigAndSnackbarTest {
 
         val bundled = BundledConfigProvider.decodeBytes(assetBytes)
         val snap = bundled.decoded.snapshot
-        assertEquals(26121901, bundled.decoded.payload.configVersion)
-        assertEquals("2026.12.19.1", bundled.decoded.payload.configVersionName)
+        assertEquals(26122801, bundled.decoded.payload.configVersion)
+        assertEquals("2026.12.28.1-6x6", bundled.decoded.payload.configVersionName)
         assertEquals(18, snap.circuits.size)
-        assertEquals(13, snap.groups.size)
-        assertEquals(3, snap.cycles.size)
+        assertEquals(20, snap.groups.size)
+        assertEquals(4, snap.cycles.size)
         assertEquals(3, snap.fixedRules.size)
         assertEquals(1, snap.relations.size)
         assertTrue(snap.cycles.any { it.name == "3h/9h" })
+        val cycle6x6 = snap.cycles.single { it.name == "6h/6h" }
+        assertTrue(cycle6x6.isActive)
+        assertEquals(com.example.domain.model.CyclePhaseMode.CUSTOM, cycle6x6.phaseMode)
+        assertEquals(60, cycle6x6.customPhaseStepMinutes)
+        assertEquals(listOf(0, 60, 120, 180, 360, 420, 480), cycle6x6.customPhaseOffsetsMinutes)
+        assertEquals(360, cycle6x6.effectiveOutageMinutes)
+        assertTrue(snap.explicitForecasts.isEmpty())
+        assertTrue(snap.manualExceptions.isEmpty())
         val primary = snap.circuits.first { it.code == "A220" }
         assertEquals("Los Paneles", primary.customName)
         assertTrue(primary.isPrimaryHome)
@@ -117,11 +125,11 @@ class BundledConfigAndSnackbarTest {
             val prefs = prefsRepo.getSnapshot()
 
             assertEquals(18, snap.circuits.size)
-            assertEquals(13, snap.groups.size)
-            assertEquals(3, snap.cycles.size)
-            assertEquals(26121901, prefs.activeConfigVersion)
-            assertEquals("2026.12.19.1", prefs.activeConfigVersionName)
-            assertEquals(26121901, prefs.lastRemoteConfigVersion)
+            assertEquals(20, snap.groups.size)
+            assertEquals(4, snap.cycles.size)
+            assertEquals(26122801, prefs.activeConfigVersion)
+            assertEquals("2026.12.28.1-6x6", prefs.activeConfigVersionName)
+            assertEquals(26122801, prefs.lastRemoteConfigVersion)
             assertTrue(prefs.lastRemoteJsonHash.isNotBlank())
             assertEquals("", prefs.pendingConfigChangeBannerVersion)
             assertEquals("", prefs.lastConfigChangeSummaryJson)
@@ -165,7 +173,7 @@ class BundledConfigAndSnackbarTest {
             val outcome = sync.syncFromUrl("https://example.com/luz_isla_config.json", forceApply = false)
             assertTrue("Older remote should be skipped as UpToDate, got $outcome", outcome is SyncOutcome.UpToDate)
             assertEquals(18, repo.getCurrentSnapshot().circuits.size)
-            assertEquals(26121901, prefsRepo.getSnapshot().activeConfigVersion)
+            assertEquals(26122801, prefsRepo.getSnapshot().activeConfigVersion)
         } finally {
             db.close()
         }
@@ -186,8 +194,8 @@ class BundledConfigAndSnackbarTest {
             )
             val newerPayload = ConfigCodec.snapshotToPayload(
                 snapshot = baseSnap.copy(circuits = baseSnap.circuits + added),
-                configVersion = 26122001,
-                configVersionName = "2026.12.20.1",
+                configVersion = 26122901,
+                configVersionName = "2026.12.29.1",
                 includePersonalData = false
             )
             val newerJson = ConfigCodec.encodeToJson(newerPayload, pretty = false)

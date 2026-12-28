@@ -73,6 +73,7 @@ La base de datos Room (`luz_isla.db`) se encuentra en **versión 7** con esquema
 - **v3 → v4**: añade `endDateEpochDay` a `manual_exceptions` para rangos continuos (`Desde` / `Hasta`).
 - **v4 → v5**: limpieza referencial de reglas, excepciones, relaciones, pronósticos y ciclos huérfanos.
 - **v5 → v6**: añade la columna `dataOrigin` (`RecordOrigin`: `LOCAL`, `REMOTE`, `LEGACY`) para reconciliar sincronizaciones remotas sin sobrescribir personalizaciones locales del usuario.
+- **v7 → v8**: añade `phaseMode`, `customPhaseStepMinutes` y `customPhaseOffsetsCsv` en `rotation_cycles` para el desfase personalizado por grupo; los ciclos existentes quedan en Automático.
 - **v6 → v7**: añade `memberCodesCsv` en `schedule_groups` y migra los códigos de `circuits.groupId` para soportar membresía de circuitos en múltiples ciclos rotativos manteniendo unicidad dentro de cada ciclo.
 
 ### Configuración base embebida, migración de preferencias y componentes UI
@@ -88,7 +89,7 @@ La base de datos Room (`luz_isla.db`) se encuentra en **versión 7** con esquema
 La carpeta pública [`ConfCircuitos/`](../ConfCircuitos/) contiene la configuración comunitaria predeterminada que además se embebe automáticamente en `assets/luz_isla_config.json` durante cada compilación y se sincroniza por HTTPS desde:
 `https://raw.githubusercontent.com/willljp93/Luz-Isla/main/ConfCircuitos/luz_isla_config.json`
 
-A la fecha de esta revisión documental, la base embebida actual (`configVersion = 26121901` / `2026.12.19.1`) contiene **18 circuitos**, **13 grupos**, **3 ciclos** (incluido `3h/9h`), **3 reglas fijas** y **1 relación**.
+A la fecha de esta revisión documental, la base embebida actual (`configVersion = 26122801` / `2026.12.28.1-6x6`) contiene **18 circuitos**, **20 grupos**, **4 ciclos** (activo el `6h/6h` del 28/12/2026 con `phaseMode = CUSTOM`, paso de 60 minutos y desfases `[0, 60, 120, 180, 360, 420, 480]`; históricos inactivos), **3 reglas fijas**, **1 relación** y ningún horario extraordinario por fecha ni excepción manual.
 
 ### Esquema ilustrativo (`schemaVersion = 1`)
 

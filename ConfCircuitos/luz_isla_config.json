@@ -1,8 +1,8 @@
 {
     "schemaVersion": 1,
-    "configVersion": 26121901,
-    "configVersionName": "2026.12.19.1",
-    "generatedAtIso": "2026-12-19T19:17:49.449Z",
+    "configVersion": 26122801,
+    "configVersionName": "2026.12.28.1-6x6",
+    "generatedAtIso": "2026-12-28T16:50:00-04:00",
     "sourceName": "Luz Isla",
     "includesPersonalData": true,
     "circuits": [
@@ -10,7 +10,7 @@
             "code": "A220",
             "customName": "Los Paneles",
             "comment": "paneles 1 y 2",
-            "groupId": "grp_67eed1cf",
+            "groupId": "grp_6x6_20261228_g5",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": true,
@@ -23,7 +23,7 @@
             "code": "A480",
             "customName": "",
             "comment": "",
-            "groupId": "grp_ba9037ab",
+            "groupId": "grp_6x6_20261228_g1",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
@@ -36,7 +36,7 @@
             "code": "A060",
             "customName": "",
             "comment": "",
-            "groupId": "grp_ba9037ab",
+            "groupId": "grp_6x6_20261228_g4",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
@@ -49,7 +49,7 @@
             "code": "A090",
             "customName": "",
             "comment": "",
-            "groupId": "grp_ba9037ab",
+            "groupId": "grp_6x6_20261228_g1",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
@@ -62,7 +62,7 @@
             "code": "A040",
             "customName": "",
             "comment": "",
-            "groupId": "grp_3e173876",
+            "groupId": "grp_6x6_20261228_g5",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
@@ -75,7 +75,7 @@
             "code": "A070",
             "customName": "",
             "comment": "",
-            "groupId": "grp_3e173876",
+            "groupId": "grp_6x6_20261228_g3",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
@@ -101,7 +101,7 @@
             "code": "A133",
             "customName": "",
             "comment": "",
-            "groupId": "grp_3e173876",
+            "groupId": "grp_6x6_20261228_g3",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
@@ -114,7 +114,7 @@
             "code": "A050",
             "customName": "",
             "comment": "",
-            "groupId": "grp_1005355c",
+            "groupId": "grp_6x6_20261228_g2",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
@@ -127,7 +127,7 @@
             "code": "A210",
             "customName": "Camilo",
             "comment": "",
-            "groupId": "grp_1005355c",
+            "groupId": "grp_6x6_20261228_g2",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": true,
@@ -140,7 +140,7 @@
             "code": "A310",
             "customName": "",
             "comment": "",
-            "groupId": "grp_1005355c",
+            "groupId": "grp_6x6_20261228_g6",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
@@ -192,7 +192,7 @@
             "code": "A330",
             "customName": "",
             "comment": "",
-            "groupId": "grp_1005355c",
+            "groupId": "grp_6x6_20261228_g6",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
@@ -205,7 +205,7 @@
             "code": "A340",
             "customName": "",
             "comment": "",
-            "groupId": "grp_1005355c",
+            "groupId": "grp_6x6_20261228_g6",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
@@ -218,7 +218,7 @@
             "code": "A010",
             "customName": "",
             "comment": "Mella Cítrico",
-            "groupId": "grp_1005355c",
+            "groupId": "grp_6x6_20261228_g6",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
@@ -231,7 +231,7 @@
             "code": "A147",
             "customName": "",
             "comment": "",
-            "groupId": "grp_67eed1cf",
+            "groupId": "grp_6x6_20261228_g7",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
@@ -250,7 +250,7 @@
             "outageDurationMinutes": 720,
             "referenceEpochMillis": 1797285600000,
             "phaseOffsetMinutes": 0,
-            "isActive": true,
+            "isActive": false,
             "memberCodes": [
                 "A090",
                 "A480"
@@ -264,7 +264,7 @@
             "outageDurationMinutes": 720,
             "referenceEpochMillis": 1797285600000,
             "phaseOffsetMinutes": 180,
-            "isActive": true,
+            "isActive": false,
             "memberCodes": [
                 "A040",
                 "A060"
@@ -278,7 +278,7 @@
             "outageDurationMinutes": 720,
             "referenceEpochMillis": 1797285600000,
             "phaseOffsetMinutes": 360,
-            "isActive": true,
+            "isActive": false,
             "memberCodes": [
                 "A010",
                 "A070",
@@ -296,7 +296,7 @@
             "outageDurationMinutes": 720,
             "referenceEpochMillis": 1797285600000,
             "phaseOffsetMinutes": 540,
-            "isActive": true,
+            "isActive": false,
             "memberCodes": [
                 "A050",
                 "A210"
@@ -310,7 +310,7 @@
             "outageDurationMinutes": 720,
             "referenceEpochMillis": 1797285600000,
             "phaseOffsetMinutes": 720,
-            "isActive": true,
+            "isActive": false,
             "memberCodes": [
                 "A147",
                 "A220"
@@ -324,7 +324,7 @@
             "outageDurationMinutes": 540,
             "referenceEpochMillis": 1797717600000,
             "phaseOffsetMinutes": 0,
-            "isActive": true,
+            "isActive": false,
             "memberCodes": [
                 "A060",
                 "A090",
@@ -339,7 +339,7 @@
             "outageDurationMinutes": 540,
             "referenceEpochMillis": 1797717600000,
             "phaseOffsetMinutes": 180,
-            "isActive": true,
+            "isActive": false,
             "memberCodes": [
                 "A040",
                 "A070",
@@ -354,7 +354,7 @@
             "outageDurationMinutes": 540,
             "referenceEpochMillis": 1797717600000,
             "phaseOffsetMinutes": 360,
-            "isActive": true,
+            "isActive": false,
             "memberCodes": [
                 "A010",
                 "A050",
@@ -372,7 +372,7 @@
             "outageDurationMinutes": 540,
             "referenceEpochMillis": 1797717600000,
             "phaseOffsetMinutes": 540,
-            "isActive": true,
+            "isActive": false,
             "memberCodes": [
                 "A147",
                 "A220"
@@ -386,7 +386,7 @@
             "outageDurationMinutes": 720,
             "referenceEpochMillis": 1797055200000,
             "phaseOffsetMinutes": 0,
-            "isActive": true,
+            "isActive": false,
             "memberCodes": [
                 "A060",
                 "A090",
@@ -401,7 +401,7 @@
             "outageDurationMinutes": 720,
             "referenceEpochMillis": 1797055200000,
             "phaseOffsetMinutes": 240,
-            "isActive": true,
+            "isActive": false,
             "memberCodes": [
                 "A040",
                 "A070",
@@ -416,7 +416,7 @@
             "outageDurationMinutes": 720,
             "referenceEpochMillis": 1797055200000,
             "phaseOffsetMinutes": 480,
-            "isActive": true,
+            "isActive": false,
             "memberCodes": [
                 "A010",
                 "A050",
@@ -434,10 +434,108 @@
             "outageDurationMinutes": 720,
             "referenceEpochMillis": 1797055200000,
             "phaseOffsetMinutes": 720,
-            "isActive": true,
+            "isActive": false,
             "memberCodes": [
                 "A147",
                 "A220"
+            ]
+        },
+        {
+            "id": "grp_6x6_20261228_g1",
+            "name": "6x6 G1",
+            "description": "28.12.26 Empresa Eléctrica 6x6",
+            "serviceDurationMinutes": 360,
+            "outageDurationMinutes": 360,
+            "referenceEpochMillis": 1798462800000,
+            "phaseOffsetMinutes": 0,
+            "isActive": true,
+            "memberCodes": [
+                "A480",
+                "A090"
+            ]
+        },
+        {
+            "id": "grp_6x6_20261228_g2",
+            "name": "6x6 G2",
+            "description": "28.12.26 Empresa Eléctrica 6x6",
+            "serviceDurationMinutes": 360,
+            "outageDurationMinutes": 360,
+            "referenceEpochMillis": 1798462800000,
+            "phaseOffsetMinutes": 60,
+            "isActive": true,
+            "memberCodes": [
+                "A210",
+                "A050"
+            ]
+        },
+        {
+            "id": "grp_6x6_20261228_g3",
+            "name": "6x6 G3",
+            "description": "28.12.26 Empresa Eléctrica 6x6",
+            "serviceDurationMinutes": 360,
+            "outageDurationMinutes": 360,
+            "referenceEpochMillis": 1798462800000,
+            "phaseOffsetMinutes": 120,
+            "isActive": true,
+            "memberCodes": [
+                "A070",
+                "A133"
+            ]
+        },
+        {
+            "id": "grp_6x6_20261228_g4",
+            "name": "6x6 G4",
+            "description": "28.12.26 Empresa Eléctrica 6x6",
+            "serviceDurationMinutes": 360,
+            "outageDurationMinutes": 360,
+            "referenceEpochMillis": 1798462800000,
+            "phaseOffsetMinutes": 180,
+            "isActive": true,
+            "memberCodes": [
+                "A060"
+            ]
+        },
+        {
+            "id": "grp_6x6_20261228_g5",
+            "name": "6x6 G5",
+            "description": "28.12.26 Empresa Eléctrica 6x6",
+            "serviceDurationMinutes": 360,
+            "outageDurationMinutes": 360,
+            "referenceEpochMillis": 1798462800000,
+            "phaseOffsetMinutes": 360,
+            "isActive": true,
+            "memberCodes": [
+                "A220",
+                "A040"
+            ]
+        },
+        {
+            "id": "grp_6x6_20261228_g6",
+            "name": "6x6 G6",
+            "description": "28.12.26 Empresa Eléctrica 6x6",
+            "serviceDurationMinutes": 360,
+            "outageDurationMinutes": 360,
+            "referenceEpochMillis": 1798462800000,
+            "phaseOffsetMinutes": 420,
+            "isActive": true,
+            "memberCodes": [
+                "A010",
+                "A310",
+                "A330",
+                "A340"
+            ]
+        },
+        {
+            "id": "grp_6x6_20261228_g7",
+            "name": "6x6 G7",
+            "description": "28.12.26 Empresa Eléctrica 6x6",
+            "serviceDurationMinutes": 360,
+            "outageDurationMinutes": 360,
+            "referenceEpochMillis": 1798462800000,
+            "phaseOffsetMinutes": 480,
+            "isActive": true,
+            "memberCodes": [
+                "A147"
             ]
         }
     ],
@@ -447,7 +545,7 @@
             "circuitCode": "A020",
             "daysOfWeekMask": 127,
             "startMinuteOfDay": 540,
-            "endMinuteOfDay": 1020,
+            "endMinuteOfDay": 1080,
             "validFromEpochDay": null,
             "validToEpochDay": null,
             "label": ""
@@ -457,7 +555,7 @@
             "circuitCode": "A030",
             "daysOfWeekMask": 127,
             "startMinuteOfDay": 540,
-            "endMinuteOfDay": 1020,
+            "endMinuteOfDay": 1080,
             "validFromEpochDay": null,
             "validToEpochDay": null,
             "label": ""
@@ -467,7 +565,7 @@
             "circuitCode": "A230",
             "daysOfWeekMask": 127,
             "startMinuteOfDay": 540,
-            "endMinuteOfDay": 1020,
+            "endMinuteOfDay": 1080,
             "validFromEpochDay": null,
             "validToEpochDay": null,
             "label": ""
@@ -500,7 +598,7 @@
                 "grp_33dfff74",
                 "grp_59fec450"
             ],
-            "isActive": true
+            "isActive": false
         },
         {
             "id": "cyc_3ca87d64",
@@ -515,7 +613,7 @@
                 "grp_9c4209dc",
                 "grp_91378c0f"
             ],
-            "isActive": true
+            "isActive": false
         },
         {
             "id": "cyc_b50672ae",
@@ -530,8 +628,37 @@
                 "grp_1005355c",
                 "grp_67eed1cf"
             ],
-            "isActive": true
+            "isActive": false
+        },
+        {
+            "id": "cyc_6x6_20261228",
+            "name": "6h/6h",
+            "description": "28.12.26",
+            "serviceDurationMinutes": 360,
+            "outageDurationMinutes": 360,
+            "referenceEpochMillis": 1798462800000,
+            "orderedGroupIds": [
+                "grp_6x6_20261228_g1",
+                "grp_6x6_20261228_g2",
+                "grp_6x6_20261228_g3",
+                "grp_6x6_20261228_g4",
+                "grp_6x6_20261228_g5",
+                "grp_6x6_20261228_g6",
+                "grp_6x6_20261228_g7"
+            ],
+            "isActive": true,
+            "phaseMode": "CUSTOM",
+            "customPhaseStepMinutes": 60,
+            "customPhaseOffsetsMinutes": [
+                0,
+                60,
+                120,
+                180,
+                360,
+                420,
+                480
+            ]
         }
     ],
-    "sha256": "f58f57f78d2bbd1b16f35d9cbb1375107ae77ec76793404d9380e2eb3d7b049a"
+    "sha256": "a4bec256b224c1f88359086e20b247964f1a76d7a21e0459302960ac71c93173"
 }
