@@ -1,8 +1,8 @@
 {
     "schemaVersion": 1,
-    "configVersion": 26123101,
-    "configVersionName": "2026.12.31.1-3x12",
-    "generatedAtIso": "2026-12-31T10:39:00-04:00",
+    "configVersion": 27010101,
+    "configVersionName": "2027.01.01.1-4x8",
+    "generatedAtIso": "2027-01-01T21:58:21-04:00",
     "sourceName": "Luz Isla",
     "includesPersonalData": true,
     "circuits": [
@@ -10,7 +10,7 @@
             "code": "A220",
             "customName": "Los Paneles",
             "comment": "paneles 1 y 2",
-            "groupId": "grp_3x12_20261231_g1",
+            "groupId": "grp_4x8_20270101_g3",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": true,
@@ -23,7 +23,7 @@
             "code": "A480",
             "customName": "",
             "comment": "",
-            "groupId": "grp_3x12_20261231_g3",
+            "groupId": "grp_4x8_20270101_g1",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
@@ -36,7 +36,7 @@
             "code": "A060",
             "customName": "",
             "comment": "",
-            "groupId": "grp_3x12_20261231_g5",
+            "groupId": "grp_4x8_20270101_g2",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
@@ -49,7 +49,7 @@
             "code": "A090",
             "customName": "",
             "comment": "",
-            "groupId": "grp_3x12_20261231_g3",
+            "groupId": "grp_4x8_20270101_g1",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
@@ -62,7 +62,7 @@
             "code": "A040",
             "customName": "",
             "comment": "",
-            "groupId": "grp_3x12_20261231_g1",
+            "groupId": "grp_4x8_20270101_g3",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
@@ -75,7 +75,7 @@
             "code": "A070",
             "customName": "",
             "comment": "",
-            "groupId": "grp_3x12_20261231_g5",
+            "groupId": "grp_4x8_20270101_g2",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
@@ -101,7 +101,7 @@
             "code": "A133",
             "customName": "",
             "comment": "",
-            "groupId": "grp_3x12_20261231_g5",
+            "groupId": "grp_4x8_20270101_g3",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
@@ -114,7 +114,7 @@
             "code": "A050",
             "customName": "",
             "comment": "",
-            "groupId": "grp_3x12_20261231_g4",
+            "groupId": "grp_4x8_20270101_g1",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
@@ -127,7 +127,7 @@
             "code": "A210",
             "customName": "Camilo",
             "comment": "",
-            "groupId": "grp_3x12_20261231_g4",
+            "groupId": "grp_4x8_20270101_g1",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": true,
@@ -140,7 +140,7 @@
             "code": "A310",
             "customName": "",
             "comment": "",
-            "groupId": "grp_3x12_20261231_g2",
+            "groupId": "grp_4x8_20270101_g2",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
@@ -152,7 +152,7 @@
         {
             "code": "A030",
             "customName": "",
-            "comment": "Fijo 1 · Diario 09:00–17:00",
+            "comment": "Fijo · Servicio diario 07:00–20:00",
             "groupId": null,
             "scheduleType": "FIXED",
             "isActive": true,
@@ -165,7 +165,7 @@
         {
             "code": "A230",
             "customName": "",
-            "comment": "Fijo 1 · Diario 09:00–17:00",
+            "comment": "Fijo · Servicio diario 07:00–20:00",
             "groupId": null,
             "scheduleType": "FIXED",
             "isActive": true,
@@ -178,7 +178,7 @@
         {
             "code": "A020",
             "customName": "",
-            "comment": "Fijo 2 · Diario 08:00–17:00",
+            "comment": "Fijo · Servicio diario 07:00–20:00",
             "groupId": null,
             "scheduleType": "FIXED",
             "isActive": true,
@@ -192,7 +192,7 @@
             "code": "A330",
             "customName": "",
             "comment": "",
-            "groupId": "grp_3x12_20261231_g2",
+            "groupId": "grp_4x8_20270101_g2",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
@@ -205,7 +205,7 @@
             "code": "A340",
             "customName": "",
             "comment": "",
-            "groupId": "grp_3x12_20261231_g2",
+            "groupId": "grp_4x8_20270101_g2",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
@@ -218,7 +218,7 @@
             "code": "A010",
             "customName": "",
             "comment": "Mella Cítrico",
-            "groupId": "grp_3x12_20261231_g2",
+            "groupId": "grp_4x8_20270101_g2",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
@@ -231,7 +231,7 @@
             "code": "A147",
             "customName": "",
             "comment": "",
-            "groupId": "grp_3x12_20261231_g2",
+            "groupId": "grp_4x8_20270101_g1",
             "scheduleType": "ROTATING",
             "isActive": true,
             "isFavorite": false,
@@ -546,7 +546,7 @@
             "outageDurationMinutes": 720,
             "referenceEpochMillis": 1798722000000,
             "phaseOffsetMinutes": 0,
-            "isActive": true,
+            "isActive": false,
             "memberCodes": [
                 "A040",
                 "A220"
@@ -560,7 +560,7 @@
             "outageDurationMinutes": 720,
             "referenceEpochMillis": 1798722000000,
             "phaseOffsetMinutes": 180,
-            "isActive": true,
+            "isActive": false,
             "memberCodes": [
                 "A147",
                 "A010",
@@ -577,7 +577,7 @@
             "outageDurationMinutes": 720,
             "referenceEpochMillis": 1798722000000,
             "phaseOffsetMinutes": 360,
-            "isActive": true,
+            "isActive": false,
             "memberCodes": [
                 "A480",
                 "A090"
@@ -591,7 +591,7 @@
             "outageDurationMinutes": 720,
             "referenceEpochMillis": 1798722000000,
             "phaseOffsetMinutes": 540,
-            "isActive": true,
+            "isActive": false,
             "memberCodes": [
                 "A050",
                 "A210"
@@ -605,11 +605,61 @@
             "outageDurationMinutes": 720,
             "referenceEpochMillis": 1798722000000,
             "phaseOffsetMinutes": 720,
-            "isActive": true,
+            "isActive": false,
             "memberCodes": [
                 "A070",
                 "A133",
                 "A060"
+            ]
+        },
+        {
+            "id": "grp_4x8_20270101_g1",
+            "name": "4h/8h G1",
+            "description": "01.01.27 reajuste 4h/8h",
+            "serviceDurationMinutes": 240,
+            "outageDurationMinutes": 480,
+            "referenceEpochMillis": 1798819200000,
+            "phaseOffsetMinutes": 0,
+            "isActive": true,
+            "memberCodes": [
+                "A480",
+                "A090",
+                "A147",
+                "A210",
+                "A050"
+            ]
+        },
+        {
+            "id": "grp_4x8_20270101_g2",
+            "name": "4h/8h G2",
+            "description": "01.01.27 reajuste 4h/8h",
+            "serviceDurationMinutes": 240,
+            "outageDurationMinutes": 480,
+            "referenceEpochMillis": 1798819200000,
+            "phaseOffsetMinutes": 240,
+            "isActive": true,
+            "memberCodes": [
+                "A060",
+                "A070",
+                "A310",
+                "A330",
+                "A340",
+                "A010"
+            ]
+        },
+        {
+            "id": "grp_4x8_20270101_g3",
+            "name": "4h/8h G3",
+            "description": "01.01.27 reajuste 4h/8h",
+            "serviceDurationMinutes": 240,
+            "outageDurationMinutes": 480,
+            "referenceEpochMillis": 1798819200000,
+            "phaseOffsetMinutes": 480,
+            "isActive": true,
+            "memberCodes": [
+                "A220",
+                "A040",
+                "A133"
             ]
         }
     ],
@@ -618,8 +668,8 @@
             "id": "fixed_a020",
             "circuitCode": "A020",
             "daysOfWeekMask": 127,
-            "startMinuteOfDay": 480,
-            "endMinuteOfDay": 1080,
+            "startMinuteOfDay": 420,
+            "endMinuteOfDay": 1200,
             "validFromEpochDay": null,
             "validToEpochDay": null,
             "label": ""
@@ -628,8 +678,8 @@
             "id": "fixed_a030",
             "circuitCode": "A030",
             "daysOfWeekMask": 127,
-            "startMinuteOfDay": 480,
-            "endMinuteOfDay": 1080,
+            "startMinuteOfDay": 420,
+            "endMinuteOfDay": 1200,
             "validFromEpochDay": null,
             "validToEpochDay": null,
             "label": ""
@@ -638,8 +688,8 @@
             "id": "fixed_a230",
             "circuitCode": "A230",
             "daysOfWeekMask": 127,
-            "startMinuteOfDay": 480,
-            "endMinuteOfDay": 1080,
+            "startMinuteOfDay": 420,
+            "endMinuteOfDay": 1200,
             "validFromEpochDay": null,
             "validToEpochDay": null,
             "label": ""
@@ -746,6 +796,20 @@
                 "grp_3x12_20261231_g3",
                 "grp_3x12_20261231_g4",
                 "grp_3x12_20261231_g5"
+            ],
+            "isActive": false
+        },
+        {
+            "id": "cyc_4x8_20270101",
+            "name": "4h/8h",
+            "description": "01.01.27 reajuste",
+            "serviceDurationMinutes": 240,
+            "outageDurationMinutes": 480,
+            "referenceEpochMillis": 1798819200000,
+            "orderedGroupIds": [
+                "grp_4x8_20270101_g1",
+                "grp_4x8_20270101_g2",
+                "grp_4x8_20270101_g3"
             ],
             "isActive": true
         }
